@@ -1,0 +1,11 @@
+{
+    "idf.adapterTargetName": "esp32s3",
+    "files.associations": {
+        "lvgl.h": "c",
+        "lv_hal.h": "c",
+        "lv_hal_disp.h": "c",
+        "lvgl_helpers.h": "c",
+        "lv_demo_widgets.h": "c",
+        "string.h": "c"
+    }
+}

@@ -1,0 +1,24 @@
+
+#define PACKET_BEACON         0x05
+#define PACKET_PING           0x06
+#define PACKET_ERROR          0x0f
+#define PACKET_REQUEST_ASYNC  0x09
+#define PACKET_RESPONSE       0x0a
+
+#define CMD_GET_MCP_VERSION   0x0000
+#define CMD_SET_REGISTER      0x0001
+#define CMD_GET_REGISTER      0x0002
+#define CMD_USER_COMMAND      0x0100
+
+#define RESPONSE_CODE_CMD_OK              0x00
+#define RESPONSE_CODE_CMD_NOK             0x01
+#define RESPONSE_CODE_CMD_UNKNOWN         0x02
+#define RESPONSE_CODE_RO_REG              0x04	
+#define RESPONSE_CODE_UNKNOWN_REG         0x05	
+#define RESPONSE_CODE_STRING_FORMAT       0x06
+#define RESPONSE_CODE_BAD_DATA_TYPE       0x07
+#define RESPONSE_CODE_NO_TXSYNC_SPACE     0x08
+#define RESPONSE_CODE_NO_TXASYNC_SPACE    0x09
+#define RESPONSE_CODE_WRONG_STRUCT_FORMAT 0x0a
+#define RESPONSE_CODE_WO_REG              0x0b
+#define RESPONSE_CODE_USER_CMD_NOT_IMPL   0x0d

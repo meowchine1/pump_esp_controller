@@ -1,0 +1,6 @@
+/build
+/out
+*.a
+*.o
+*.bin
+.vs/*
