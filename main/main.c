@@ -90,12 +90,13 @@ void uart_write(const char *data) {
 void app_main() {
 	//uart init and start data receive from MCDSK based board 
 	xTaskCreate(mcp_read_task, "uart_read_task", 12048, NULL, 10, NULL);
+	xTaskCreate(aspep_task, "aspep_task", 8096, NULL, 10, NULL);
 
 	/* If you want to use a task to create the graphic, you NEED to create a
 	 * Pinned task Otherwise there can be problem such as memory corruption and
 	 * so on. NOTE: When not using Wi-Fi nor Bluetooth you can pin the guiTask
 	 * to core 0 */
-//	xTaskCreatePinnedToCore(guiTask, "gui", 4096 * 2, NULL, 0, NULL, 1);
+	xTaskCreatePinnedToCore(guiTask, "gui", 4096 * 2, NULL, 0, NULL, 1);
 }
 
 /* Creates a semaphore to handle concurrent call to lvgl stuff

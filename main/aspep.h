@@ -373,6 +373,8 @@ enum STATES {
       void SENSOR_set_limit_warning(uint8_t sensor_type, uint32_t value);
       uint8_t mcp_stm_loop();
       void mcp_read_task(void *arg);
+      uint8_t mcp_stm_loop(void);
+      void aspep_task(void *arg); 
       void uart_write(const char *data);  
       
  //     uint8_t SENSOR_stm_uart_rx_callback();

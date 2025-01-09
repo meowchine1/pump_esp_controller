@@ -330,11 +330,11 @@ uint8_t SENSOR_stm_uart_rx_callback() {
     return 1;
 }
 */
-
+/*
 void uart_write(const char *data) {
 	uart_write_bytes(UART_NUM, data, strlen(data));
 }
-
+*/
 void mcp_read_task(void *arg) {
         uint8_t *data = (uint8_t *)malloc(BUF_SIZE);
         	mcp_init();
@@ -350,8 +350,15 @@ void mcp_read_task(void *arg) {
         vTaskDelete(NULL);
 }
 
-
-uint8_t mcp_stm_loop() {
+void aspep_task(void *arg) {
+        
+        while (1) {
+				//mcp_stm_loop();
+				vTaskDelay(10);
+        }
+        vTaskDelete(NULL);
+}
+uint8_t mcp_stm_loop(void) {
     char hexstring[255] = "";
 //    uint8_t nn = 0;
     uint8_t cc = 0;
