@@ -216,7 +216,17 @@ extern "C" {
 #define MC_REG_VBUS_MAX               ((119U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 119 was empty
 #define MC_REG_VBUS_MIN               ((120U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 120 was empty
 
+#define MC_REG_OIL_PRESSURE           ((121U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 121 was empty
+#define MC_REG_OIL_TEMPERATURE        ((122U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 122 was empty
+#define MC_REG_LINEAR_VAL             ((123U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 123 was empty
+#define MC_REG_FLOWMETER              ((124U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 124 was empty
+#define MC_REG_CROSS_STATE            ((125U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 124 was empty
+#define MC_REG_PUMP_PARAM1            ((126U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 124 was empty
+#define MC_REG_PUMP_PARAM2            ((127U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 124 was empty
+#define MC_REG_PUMP_PARAM3            ((128U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 124 was empty
+#define MC_REG_PUMP_PARAM4            ((129U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 124 was empty
 
+#define MC_REG_MOTOR_TEMPERATURE      ((130U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 120 was in Pocket share
 
 
 // TYPE_DATA_32BIT registers definition
@@ -247,6 +257,7 @@ extern "C" {
 #define MC_REG_SC_MAX_CURRENT         ((103U << ELT_IDENTIFIER_POS) | TYPE_DATA_32BIT )
 #define MC_REG_SC_STARTUP_SPEED       ((104U << ELT_IDENTIFIER_POS) | TYPE_DATA_32BIT )
 #define MC_REG_SC_STARTUP_ACC         ((105U << ELT_IDENTIFIER_POS) | TYPE_DATA_32BIT )
+#define MC_REG_MOTOR_POWER            ((109U << ELT_IDENTIFIER_POS) | TYPE_DATA_32BIT )
 
 #define MC_REG_FW_NAME                ((0U << ELT_IDENTIFIER_POS) | TYPE_DATA_STRING )
 #define MC_REG_CTRL_STAGE_NAME        ((1U << ELT_IDENTIFIER_POS) | TYPE_DATA_STRING )
@@ -317,16 +328,17 @@ typedef struct {
 } aspep_ctrl_buff_t;
 
 typedef struct {
+  uint32_t tx_data_type;
+  uint32_t rx_data_type;
+  uint16_t tx_data_length;
+  uint16_t rx_data_length;
+  uint8_t tx_header[4];
+  uint8_t tx_data[255];
+  uint8_t rx_data[255];
   aspep_state_t state;
   aspep_regs_t regs[MAX_REG];
   uint8_t regs_nums;
-  uint32_t tx_data_type;
-  uint8_t tx_header[4];
-  uint8_t tx_data[255];
-  uint16_t tx_data_length;
-  uint32_t rx_data_type;
-  uint8_t rx_data[255];
-  uint16_t rx_data_length;
+  uint8_t packet_sent;
 } aspep_t;
 
 enum SENSORS {
@@ -364,18 +376,18 @@ enum STATES {
 //      int beacon_last_state = STATE_ERROR;
 //	  int get_last_state = STATE_ERROR;
 //      int ping_last_state = STATE_ERROR;
-      void mcp_init();
-      uint32_t SENSOR_get_value(uint8_t sensor_type);
-      uint8_t SENSOR_get_state(uint8_t sensor_type);
-      uint32_t SENSOR_get_limit_error(uint8_t sensor_type);
-      uint32_t SENSOR_get_limit_warning(uint8_t sensor_type);
-      void SENSOR_set_limit_error(uint8_t sensor_type, uint32_t value);
-      void SENSOR_set_limit_warning(uint8_t sensor_type, uint32_t value);
-      uint8_t mcp_stm_loop();
+      void mcp_init(void);
+//      uint32_t SENSOR_get_value(uint8_t sensor_type);
+//      uint8_t SENSOR_get_state(uint8_t sensor_type);
+//      uint32_t SENSOR_get_limit_error(uint8_t sensor_type);
+ //     uint32_t SENSOR_get_limit_warning(uint8_t sensor_type);
+ //     void SENSOR_set_limit_error(uint8_t sensor_type, uint32_t value);
+ //     void SENSOR_set_limit_warning(uint8_t sensor_type, uint32_t value);
       void mcp_read_task(void *arg);
       uint8_t mcp_stm_loop(void);
-      void aspep_task(void *arg); 
-      void uart_write(const char *data);  
+ //     uint8_t send_mcp_packet(void);
+//      void aspep_task(void *arg); 
+//      void uart_write(const char *data);  
       
  //     uint8_t SENSOR_stm_uart_rx_callback();
 	// private:

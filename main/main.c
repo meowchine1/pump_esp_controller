@@ -89,8 +89,9 @@ void uart_write(const char *data) {
 
 void app_main() {
 	//uart init and start data receive from MCDSK based board 
-	xTaskCreate(mcp_read_task, "uart_read_task", 12048, NULL, 10, NULL);
-	xTaskCreate(aspep_task, "aspep_task", 8096, NULL, 10, NULL);
+	mcp_init();
+	xTaskCreate(mcp_read_task, "uart_read_task", 4096, NULL, configMAX_PRIORITIES - 1, NULL);
+	//xTaskCreate(aspep_task, "aspep_task", 4096, NULL, configMAX_PRIORITIES - 2, NULL);
 
 	/* If you want to use a task to create the graphic, you NEED to create a
 	 * Pinned task Otherwise there can be problem such as memory corruption and
