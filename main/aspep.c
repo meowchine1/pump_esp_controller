@@ -216,10 +216,15 @@ void create_data(void) {
   aspep_packet.regs[len++].id = MC_REG_LINEAR_VAL;
   aspep_packet.regs[len++].id = MC_REG_OIL_PRESSURE;
   aspep_packet.regs[len++].id = MC_REG_OIL_TEMPERATURE;
-  //aspep_packet.regs[len++].id = MC_REG_BUS_VOLTAGE;
+  aspep_packet.regs[len++].id = MC_REG_BUS_VOLTAGE;
   aspep_packet.regs[len++].id = MC_REG_HALL_SPEED;
   aspep_packet.regs[len++].id = MC_REG_MOTOR_TEMPERATURE;
   aspep_packet.regs[len++].id = MC_REG_FLOWMETER;
+  aspep_packet.regs[len++].id = MC_REG_STATUS;
+  aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM1;
+  aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM2;
+  aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM3;
+  aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM4;
   aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER;   //32 bit arrangement required
 
   aspep_packet.regs_nums = len;
@@ -340,21 +345,21 @@ uint8_t decode_reg_values(void) {
     }
   }
 
-  sensors[SENSOR_TEMP].value = aspep_packet.regs[0].value;
+//  sensors[SENSOR_TEMP].value = aspep_packet.regs[0].value;
   char str[50];
   sprintf(str, "%d", (int)aspep_packet.regs[0].value); // LINEAR
   lv_label_set_text(ui_Label3, str);
   sprintf(str, "Flow %d", (int)aspep_packet.regs[5].value); //FLOW
   lv_label_set_text(ui_Label4, str);
   
-  
+/*  
   sensors[SENSOR_VBUS_MAX].value = aspep_packet.regs[1].value;
   sensors[SENSOR_VBUS_MIN].value = aspep_packet.regs[2].value;
   sensors[SENSOR_FWD_ENERGY].value = (aspep_packet.regs[3].value);
   sensors[SENSOR_BCK_ENERGY].value = (aspep_packet.regs[4].value);
   sensors[SENSOR_FWD_TIME].value = (aspep_packet.regs[5].value) / 10;
   sensors[SENSOR_BCK_TIME].value = (aspep_packet.regs[6].value) / 10;
-
+*/
   return 1;
 }
 /*
