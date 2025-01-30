@@ -195,16 +195,15 @@ void create_data(void) {
   // список получаемых регситров в произвольном порядке
   /*
 7889 Linear
-7001 motor power
-7697 motor temperature
 7761 oil pressure
 7825 oil temperatue
 1425 bus voltage
 3857 hall speed
 7953 Flow meter
+7001 motor power
+7697 motor temperature
 */
-  
-
+ 
 /*aspep_packet.regs[len++].id = MC_REG_HEATS_TEMP;
   aspep_packet.regs[len++].id = MC_REG_VBUS_MAX;
   aspep_packet.regs[len++].id = MC_REG_VBUS_MIN;
@@ -226,7 +225,6 @@ void create_data(void) {
   aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM3;
   aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM4;
   aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER;   //32 bit arrangement required
-
   aspep_packet.regs_nums = len;
   union {
     uint16_t source;
@@ -270,7 +268,7 @@ uint8_t send_mcp_packet(void) {
   }
   for (int i = 0; i < (aspep_packet.tx_data_length); i++) {
     // sprintf(hexstring, "%02X", aspep_packet.tx_data[i]);
-    ESP_LOGI(LOG_TAG, "%02X", aspep_packet.tx_data[i]);
+    //ESP_LOGI(LOG_TAG, "%02X", aspep_packet.tx_data[i]);
   }
   hexstring[aspep_packet.tx_data_length] = 0;
   // ESP_LOGI(LOG_TAG, "%s", hexstring);
@@ -287,6 +285,7 @@ uint8_t send_mcp_packet(void) {
 }
 
 uint8_t decode_reg_values(void) {
+  char str[50];
   uint8_t el = 0;
   uint8_t ind = 4;
   uint8_t len_str;
@@ -299,17 +298,17 @@ uint8_t decode_reg_values(void) {
                (int)aspep_packet.regs[i].value);
     } else if ((aspep_packet.regs[i].id & TYPE_POS_MASK) == TYPE_DATA_16BIT) {
       aspep_packet.regs[i].value =
-          aspep_packet.rx_data[ind + 1] | (aspep_packet.rx_data[ind + 2] << 8U);
+          aspep_packet.rx_data[ind] | (aspep_packet.rx_data[ind + 1] << 8U);
       ind = ind + 2;
       ESP_LOGD(LOG_TAG, "REGID %d 16BIT %04X %d",
                (int)aspep_packet.regs[i].id | MOTOR_ID,
                (unsigned int)aspep_packet.regs[i].value,
                (int)aspep_packet.regs[i].value);
     } else if ((aspep_packet.regs[i].id & TYPE_POS_MASK) == TYPE_DATA_32BIT) {
-      aspep_packet.regs[i].value = aspep_packet.rx_data[ind + 1] |
-                                   (aspep_packet.rx_data[ind + 2] << 8U) |
-                                   (aspep_packet.rx_data[ind + 3] << 16U) |
-                                   (aspep_packet.rx_data[ind + 4] << 24U);
+      aspep_packet.regs[i].value = aspep_packet.rx_data[ind] |
+                                   (aspep_packet.rx_data[ind + 1] << 8U) |
+                                   (aspep_packet.rx_data[ind + 2] << 16U) |
+                                   (aspep_packet.rx_data[ind + 3] << 24U);
       ind = ind + 4;
       ESP_LOGD(LOG_TAG, "REGID %d 32BIT %08X %d",
                (int)aspep_packet.regs[i].id | MOTOR_ID,
@@ -346,10 +345,22 @@ uint8_t decode_reg_values(void) {
   }
 
 //  sensors[SENSOR_TEMP].value = aspep_packet.regs[0].value;
-  char str[50];
-  sprintf(str, "%d", (int)aspep_packet.regs[0].value); // LINEAR
+  float Torque = (float)aspep_packet.regs[11].value / 100;
+  sprintf(str, "Torque %.2f Nm", Torque); // LINEAR
+  lv_label_set_text(ui_Label2, str);
+
+  uint16_t Linear = 65536 - aspep_packet.regs[0].value ;
+//  291,2711111   7398,286219
+  float LinearInches, LinearSantims;
+  LinearInches = Linear / 7398.286219;
+  LinearSantims = Linear / 2912.711111;
+  sprintf(str, "L(lin) %.1fin / %.1fcm", LinearInches, LinearSantims); // LINEAR
   lv_label_set_text(ui_Label3, str);
-  sprintf(str, "Flow %d", (int)aspep_packet.regs[5].value); //FLOW
+  uint16_t FlowPulses = aspep_packet.regs[6].value;
+  float ElongInches, ElongSantims;
+  ElongInches = FlowPulses * 0.03107;
+  ElongSantims = FlowPulses * 0.07892;
+  sprintf(str, "L(oil) %.1fin / %.1fcm", ElongInches,ElongSantims); //FLOW
   lv_label_set_text(ui_Label4, str);
   
 /*  
@@ -423,7 +434,7 @@ void mcp_read_task(void *arg) {
                         200 / portTICK_PERIOD_MS); // portTICK_RATE_MS
     aspep_packet.rx_data_type = ((uint32_t)(aspep_packet.rx_data[0] & 0x0f));
     for (int i = 0; i < aspep_packet.rx_data_length; i++) {
-                ESP_LOGI(LOG_TAG, "%02X", aspep_packet.rx_data[i]);
+                //ESP_LOGI(LOG_TAG, "%02X", aspep_packet.rx_data[i]);
         }
     ESP_LOGD(LOG_TAG, "Recieved %d", aspep_packet.rx_data_length);
     /*if (aspep_packet.rx_data_length > 0) {
