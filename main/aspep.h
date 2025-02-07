@@ -341,6 +341,26 @@ typedef struct {
   uint8_t packet_sent;
 } aspep_t;
 
+typedef enum {
+	FW_NAME,
+	REGISTERS,
+	COMMAND,
+	NONE
+}requested_type_t;
+
+typedef enum {
+	REQUESTED,
+	PREPARED,
+	WAS_SENT,
+	RECIVED,
+}requested_status_t;
+
+typedef struct {
+	requested_type_t type;
+	requested_status_t status;
+	uint16_t command;
+} request_status_t;
+
 enum SENSORS {
     SENSOR_FWD_ENERGY,
     SENSOR_BCK_ENERGY,
@@ -369,31 +389,9 @@ enum STATES {
     STATE_CONNECTED,
     STATE_DISCONNECTED
 };
-
-// class SENSOR {
-//     public:
-//       SENSOR();
-//      int beacon_last_state = STATE_ERROR;
-//	  int get_last_state = STATE_ERROR;
-//      int ping_last_state = STATE_ERROR;
       void mcp_init(void);
-//      uint32_t SENSOR_get_value(uint8_t sensor_type);
-//      uint8_t SENSOR_get_state(uint8_t sensor_type);
-//      uint32_t SENSOR_get_limit_error(uint8_t sensor_type);
- //     uint32_t SENSOR_get_limit_warning(uint8_t sensor_type);
- //     void SENSOR_set_limit_error(uint8_t sensor_type, uint32_t value);
- //     void SENSOR_set_limit_warning(uint8_t sensor_type, uint32_t value);
       void mcp_read_task(void *arg);
       uint8_t mcp_stm_loop(void);
- //     uint8_t send_mcp_packet(void);
-//      void aspep_task(void *arg); 
-//      void uart_write(const char *data);  
-      
- //     uint8_t SENSOR_stm_uart_rx_callback();
-	// private:
-
-// };
-
 
 #ifdef __cplusplus
 }

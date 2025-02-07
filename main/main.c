@@ -13,11 +13,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+//#include "core/lv_event.h"
 #include "driver/gpio.h"
 #include "driver/uart.h"
 #include "esp_freertos_hooks.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "esp_log.h"
+
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -54,7 +57,8 @@
 static void lv_tick_task(void *arg);
 static void guiTask(void *pvParameter);
 static void create_demo_application(void);
-
+uint32_t  * user_data;
+extern request_status_t Requested;
 /**********************
  *   UART PREPARE
  **********************/
@@ -99,6 +103,18 @@ void app_main() {
 	 * to core 0 */
 	xTaskCreatePinnedToCore(guiTask, "gui", 4096 * 2, NULL, 0, NULL, 1);
 }
+
+
+   static void btn_event_handler(lv_event_t * e) {
+     Requested.type = COMMAND;
+     Requested.status = REQUESTED;
+     Requested.command = 2 - Requested.command;
+           ESP_LOGD(TAG, "PRESSED!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+  
+   }
+   
+
+
 
 /* Creates a semaphore to handle concurrent call to lvgl stuff
  * If you wish to call *any* lvgl function from other threads/tasks
@@ -187,7 +203,15 @@ static void guiTask(void *pvParameter) {
 
 	/* Create the demo application */
 	create_demo_application();
+	
 
+//-----------------------------------------------------------------------------
+   lv_obj_t *btn = lv_btn_create(lv_scr_act()); // Создаем кнопку
+   lv_obj_set_size(btn, 100, 50); // Задаем размер
+   lv_obj_align(btn, LV_ALIGN_CENTER, 0, 0); // Выравнивание по центру
+   //lv_obj_set_event_cb(btn, btn_event_handler); // Устанавливаем обработчик событий
+   lv_obj_add_event_cb(btn, btn_event_handler, LV_EVENT_PRESSED, user_data);   /* Assign an event callback */
+// ---------------------------------------------------------------------------------------   
 	while (1) {
 		/* Delay 1 tick (assumes FreeRTOS tick is 10ms */
 		vTaskDelay(pdMS_TO_TICKS(10));
