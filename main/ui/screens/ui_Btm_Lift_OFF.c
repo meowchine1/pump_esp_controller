@@ -4,6 +4,21 @@
 // Project name: Pump_Display_1
 
 #include "../ui.h"
+#include "aspep.h"
+#include "esp_log.h"
+#define TAG                     "LVGL"
+
+extern request_status_t Requested;
+
+static void btn_event_handler(lv_event_t * e) {
+     Requested.type = COMMAND;
+     Requested.status = REQUESTED;
+     Requested.command = 2 - Requested.command;
+           ESP_LOGD(TAG, "PRESSED!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+  
+   }
+   
+uint32_t  * user_data;
 
 void ui_Btm_Lift_OFF_screen_init(void)
 {
@@ -105,6 +120,8 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_align(ui_Btm_ON, LV_ALIGN_CENTER);
     lv_obj_add_flag(ui_Btm_ON, LV_OBJ_FLAG_ADV_HITTEST);     /// Flags
     lv_obj_clear_flag(ui_Btm_ON, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
+    lv_obj_add_event_cb(ui_Btm_ON, btn_event_handler, LV_EVENT_PRESSED, user_data);   /* Assign an event callback */
+
 
     ui_Button1 = lv_btn_create(ui_Btm_Lift_OFF);
     lv_obj_set_width(ui_Button1, 100);

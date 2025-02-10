@@ -57,8 +57,6 @@
 static void lv_tick_task(void *arg);
 static void guiTask(void *pvParameter);
 static void create_demo_application(void);
-uint32_t  * user_data;
-extern request_status_t Requested;
 /**********************
  *   UART PREPARE
  **********************/
@@ -105,15 +103,7 @@ void app_main() {
 }
 
 
-   static void btn_event_handler(lv_event_t * e) {
-     Requested.type = COMMAND;
-     Requested.status = REQUESTED;
-     Requested.command = 2 - Requested.command;
-           ESP_LOGD(TAG, "PRESSED!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-  
-   }
    
-
 
 
 /* Creates a semaphore to handle concurrent call to lvgl stuff
@@ -201,17 +191,10 @@ static void guiTask(void *pvParameter) {
 	ESP_ERROR_CHECK(
 		esp_timer_start_periodic(periodic_timer, LV_TICK_PERIOD_MS * 1000));
 
+
 	/* Create the demo application */
 	create_demo_application();
 	
-
-//-----------------------------------------------------------------------------
-   lv_obj_t *btn = lv_btn_create(lv_scr_act()); // Создаем кнопку
-   lv_obj_set_size(btn, 100, 50); // Задаем размер
-   lv_obj_align(btn, LV_ALIGN_CENTER, 0, 0); // Выравнивание по центру
-   //lv_obj_set_event_cb(btn, btn_event_handler); // Устанавливаем обработчик событий
-   lv_obj_add_event_cb(btn, btn_event_handler, LV_EVENT_PRESSED, user_data);   /* Assign an event callback */
-// ---------------------------------------------------------------------------------------   
 	while (1) {
 		/* Delay 1 tick (assumes FreeRTOS tick is 10ms */
 		vTaskDelay(pdMS_TO_TICKS(10));
