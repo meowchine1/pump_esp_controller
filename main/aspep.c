@@ -371,22 +371,26 @@ uint8_t decode_reg_values(void) {
 
   //  sensors[SENSOR_TEMP].value = aspep_packet.regs[0].value;
   float Torque = (float)aspep_packet.regs[11].value / 100;
-  sprintf(str, "Torque %.2f Nm", Torque); // LINEAR
-  lv_label_set_text(ui_Label2, str);
+  sprintf(str, "%.2f Nm", Torque); // LINEAR
+  lv_label_set_text(ui_TorqueNmLbl, str);
 
   uint16_t Linear = 65536 - aspep_packet.regs[0].value;
   //  291,2711111   7398,286219
   float LinearInches, LinearSantims;
   LinearInches = Linear / 7398.286219;
   LinearSantims = Linear / 2912.711111;
-  sprintf(str, "L(lin) %.1fin / %.1fcm", LinearInches, LinearSantims); // LINEAR
-  lv_label_set_text(ui_Label3, str);
+  sprintf(str, "%.1f", LinearSantims); // LINEAR
+  lv_label_set_text(ui_ElongCmLbl, str);
+  sprintf(str, "%.1f", LinearInches); // LINEAR
+  lv_label_set_text(ui_ElongInchLbl, str);
   uint16_t FlowPulses = aspep_packet.regs[6].value;
   float ElongInches, ElongSantims;
-  ElongInches = FlowPulses * 0.03107;
-  ElongSantims = FlowPulses * 0.07892;
-  sprintf(str, "L(oil) %.1fin / %.1fcm", ElongInches, ElongSantims); // FLOW
-  lv_label_set_text(ui_Label4, str);
+  ElongInches = FlowPulses * 0.03107F;
+  ElongSantims = FlowPulses * 0.07892F;
+  sprintf(str, "%.1f", ElongSantims); // FLOW cm
+  lv_label_set_text(ui_FlowCmLbl, str);
+  sprintf(str, "%.1f", ElongInches); // FLOW inch
+  lv_label_set_text(ui_FlowInchLbl, str);
 
   /*
     sensors[SENSOR_VBUS_MAX].value = aspep_packet.regs[1].value;
