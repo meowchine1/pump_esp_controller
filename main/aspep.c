@@ -44,7 +44,7 @@
 
 request_status_t Requested = {
 	.type = REGISTERS,
-	.status = 0,
+	.status = REQUESTED,
 	.command = 0
 };
 

@@ -7,27 +7,11 @@
 #include "aspep.h"
 #include "esp_log.h"
 #include <stdint.h>
-#define TAG                     "LVGL"
 
-extern request_status_t Requested;
-
-static void btn_event_handler(lv_event_t * e) {
-	static uint32_t color = 0xFF0000;
-     Requested.type = COMMAND;
-     Requested.status = REQUESTED;
-     Requested.command = 2 - Requested.command;
-     color = 0xFFFF00 - color;
-     lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
-     if (color == 0xFF0000){
-		     lv_label_set_text(ui_StartMotorLbl, "START\nMOTOR");
-	 }else{
-		     lv_label_set_text(ui_StartMotorLbl, "STOP\nMOTOR");
-	 }
-     ESP_LOGD(TAG, "PRESSED!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-  
-   }
-   
-uint32_t  * user_data;
+extern uint32_t * user_data;
+void btnStart_event_handler(lv_event_t * e);
+void btnValve1_event_handler(lv_event_t * e);
+void btnValve2_event_handler(lv_event_t * e);
 
 void ui_Btm_Lift_OFF_screen_init(void)
 {
@@ -205,7 +189,8 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_opa(ui_StartMotorBtn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_width(ui_StartMotorBtn, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
-	    lv_obj_add_event_cb(ui_StartMotorBtn, btn_event_handler, LV_EVENT_PRESSED, user_data);   /* Assign an event callback */
+	lv_obj_add_event_cb(ui_StartMotorBtn, btnStart_event_handler, LV_EVENT_PRESSED, user_data);   /* Assign an event callback */
+	    
     ui_StartMotorLbl = lv_label_create(ui_StartContainer);
     lv_obj_set_width(ui_StartMotorLbl, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_StartMotorLbl, LV_SIZE_CONTENT);    /// 1
@@ -240,6 +225,7 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_opa(ui_Valve1Btn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_width(ui_Valve1Btn, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
+	lv_obj_add_event_cb(ui_Valve1Btn, btnValve1_event_handler, LV_EVENT_PRESSED, user_data);   /* Assign an event callback */
 
     ui_Valve1Lbl = lv_label_create(ui_Valve1Container);
     lv_obj_set_width(ui_Valve1Lbl, LV_SIZE_CONTENT);   /// 1
@@ -275,6 +261,8 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_opa(ui_Valve2Btn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_width(ui_Valve2Btn, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
+	lv_obj_add_event_cb(ui_Valve2Btn, btnValve2_event_handler, LV_EVENT_PRESSED, user_data);   /* Assign an event callback */
+
 
     ui_Valve2Lbl = lv_label_create(ui_Valve2Container);
     lv_obj_set_width(ui_Valve2Lbl, LV_SIZE_CONTENT);   /// 1

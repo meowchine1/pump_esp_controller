@@ -51,6 +51,11 @@
 #define LV_TICK_PERIOD_MS       1
 #define portTICK_RATE_MS        30
 // #define fwef CONFIG_LV_HOR_RES_MAX
+#define TAG_LVGL                     "LVGL"
+extern request_status_t Requested;
+uint32_t  * user_data;
+
+
 /**********************
  *  STATIC PROTOTYPES
  **********************/
@@ -84,6 +89,58 @@ void uart_write(const char *data) {
 }
 
 */
+
+ void btnStart_event_handler(lv_event_t * e) {
+	 static uint32_t color = 0xFF0000;
+     Requested.type = COMMAND;
+     Requested.status = REQUESTED;
+          Requested.command = 2 - Requested.command;
+   /*  if ((Requested.command & 2) == 2) {
+		 Requested.command &= ~(1 << 1);
+	 }else {
+		 Requested.command |= 1 << 1;
+		 } */ 
+     color = 0xFFFF00 - color;
+     lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
+     if (color == 0xFF0000){
+		     lv_label_set_text(ui_StartMotorLbl, "START\nMOTOR");
+	 }else{
+		     lv_label_set_text(ui_StartMotorLbl, "STOP\nMOTOR");
+	 }
+     ESP_LOGD(TAG_LVGL, "PRESSED START 0x%04X color 0x%08X !!!!!!!!!",(unsigned int)Requested.command, (unsigned int)color);
+  
+   }
+   
+void btnValve1_event_handler(lv_event_t * e){
+	 static uint32_t color = 0x00FF00;
+     Requested.type = COMMAND;
+     Requested.status = REQUESTED;
+     if ((Requested.command & 4) == 4) {
+		 Requested.command &= ~(1 << 2);
+	 }else {
+		 Requested.command |= 1 << 2;
+		 }
+     color = 0xFFFF00 - color;
+     lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
+
+     ESP_LOGD(TAG_LVGL, "PRESSED VALVE 1 0x%04X color 0x%08X !!!!!!!!!", (unsigned int)Requested.command, (unsigned int)color);
+}
+
+void btnValve2_event_handler(lv_event_t * e){
+	 static uint32_t color = 0x00FF00;
+     Requested.type = COMMAND;
+     Requested.status = REQUESTED;
+     if ((Requested.command & 8) == 8) {
+		 Requested.command &= ~(1 << 3);
+	 }else {
+		 Requested.command |= 1 << 3;
+		 }
+     color = 0xFFFF00 - color;
+     lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
+
+     ESP_LOGD(TAG_LVGL, "PRESSED VALVE 2 0x%04X color 0x%08X !!!!!!!!!", (unsigned int)Requested.command, (unsigned int)color);
+}
+
 
 /**********************
  *   APPLICATION MAIN
