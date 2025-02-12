@@ -94,12 +94,11 @@ void uart_write(const char *data) {
 	 static uint32_t color = 0xFF0000;
      Requested.type = COMMAND;
      Requested.status = REQUESTED;
-          Requested.command = 2 - Requested.command;
-   /*  if ((Requested.command & 2) == 2) {
+     if ((Requested.command & 2) == 2) {
 		 Requested.command &= ~(1 << 1);
 	 }else {
 		 Requested.command |= 1 << 1;
-		 } */ 
+		 } 
      color = 0xFFFF00 - color;
      lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
      if (color == 0xFF0000){
