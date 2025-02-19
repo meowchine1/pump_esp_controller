@@ -310,7 +310,7 @@ typedef enum {
 
 typedef struct {
   uint16_t id;
-  //uint16_t type;
+  uint16_t type;
   uint32_t value;
   uint8_t str[255];
 } aspep_regs_t;

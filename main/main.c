@@ -92,14 +92,20 @@ void uart_write(const char *data) {
 
  void btnStart_event_handler(lv_event_t * e) {
 	 static uint32_t color = 0xFF0000;
-     Requested.type = COMMAND;
+	 static uint8_t state_start = 1;
+     switch (state_start) {
+	 case 1:
+		 Requested.command = 0x0002;
+		 state_start = 0;
+	 break;
+	 case 0:
+		 Requested.command = 0x0200;
+		 state_start = 1;
+	 break;
+	 }
      Requested.status = REQUESTED;
-     if ((Requested.command & 2) == 2) {
-		 Requested.command &= ~(1 << 1);
-	 }else {
-		 Requested.command |= 1 << 1;
-		 } 
-     color = 0xFFFF00 - color;
+	 Requested.type = COMMAND;
+	 color = 0xFFFF00 - color;
      lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
      if (color == 0xFF0000){
 		     lv_label_set_text(ui_StartMotorLbl, "START\nMOTOR");
@@ -107,18 +113,23 @@ void uart_write(const char *data) {
 		     lv_label_set_text(ui_StartMotorLbl, "STOP\nMOTOR");
 	 }
      ESP_LOGD(TAG_LVGL, "PRESSED START 0x%04X color 0x%08X !!!!!!!!!",(unsigned int)Requested.command, (unsigned int)color);
-  
    }
    
 void btnValve1_event_handler(lv_event_t * e){
 	 static uint32_t color = 0x00FF00;
-     Requested.type = COMMAND;
+     static uint8_t state_Valve1 = 1;
+     switch (state_Valve1) {
+	 case 1:
+		 Requested.command = 0x0004;
+		 state_Valve1 = 0;
+	 break;
+	 case 0:
+		 Requested.command = 0x0400;
+		 state_Valve1 = 1;
+	 break;
+	 }
      Requested.status = REQUESTED;
-     if ((Requested.command & 4) == 4) {
-		 Requested.command &= ~(1 << 2);
-	 }else {
-		 Requested.command |= 1 << 2;
-		 }
+     Requested.type = COMMAND;
      color = 0xFFFF00 - color;
      lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
 
@@ -127,13 +138,19 @@ void btnValve1_event_handler(lv_event_t * e){
 
 void btnValve2_event_handler(lv_event_t * e){
 	 static uint32_t color = 0x00FF00;
-     Requested.type = COMMAND;
+     static uint8_t state_Valve2 = 1;
+     switch (state_Valve2) {
+	 case 1:
+		 Requested.command = 0x0008;
+		 state_Valve2 = 0;
+	 break;
+	 case 0:
+		 Requested.command = 0x0800;
+		 state_Valve2 = 1;
+	 break; 
+     }
      Requested.status = REQUESTED;
-     if ((Requested.command & 8) == 8) {
-		 Requested.command &= ~(1 << 3);
-	 }else {
-		 Requested.command |= 1 << 3;
-		 }
+     Requested.type = COMMAND;
      color = 0xFFFF00 - color;
      lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
 

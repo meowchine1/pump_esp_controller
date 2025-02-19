@@ -50,7 +50,7 @@ request_status_t Requested = {
 
 void mcp_init(void) {
   const uart_config_t uart_config = {
-      .baud_rate = 1843200,
+      .baud_rate = 115200, //1843200,
       .data_bits = UART_DATA_8_BITS,
       .parity = UART_PARITY_DISABLE,
       .stop_bits = UART_STOP_BITS_1,
@@ -232,7 +232,7 @@ void create_data(void) {
     aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM2;
     aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM3;
     aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM4;
-    aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER; // 32 bit arrangement required //7001 motor power
+//    aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER; // 32 bit arrangement required //7001 motor power
     aspep_packet.regs_nums = len;
     ESP_LOGD(LOG_TAG, "REGISTERS");
     break;
@@ -240,6 +240,7 @@ void create_data(void) {
   //if (Requested.status == REQUESTED){
     aspep_packet.regs[len++].id = MC_REG_CROSS_STATE;
     aspep_packet.regs[len++].id = Requested.command; // here is only 1 register data of 16 bit value
+    Requested.command = 0;
     Requested.status = PREPARED;
     //}
     aspep_packet.regs_nums = len;
@@ -391,7 +392,9 @@ uint8_t decode_reg_values(void) {
   lv_label_set_text(ui_FlowCmLbl, str);
   sprintf(str, "%.1f", ElongInches); // FLOW inch
   lv_label_set_text(ui_FlowInchLbl, str);
-
+  uint16_t CrossState = aspep_packet.regs[7].value;
+  sprintf(str, "%04X", CrossState); // Cross state
+  lv_label_set_text(ui_Data, str);
   /*
     sensors[SENSOR_VBUS_MAX].value = aspep_packet.regs[1].value;
     sensors[SENSOR_VBUS_MIN].value = aspep_packet.regs[2].value;
