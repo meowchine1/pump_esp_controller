@@ -32,19 +32,22 @@ void Pressurepointer_Animation(lv_obj_t * TargetObject, int delay);
 // SCREEN: ui_Btm_Lift_OFF
 void ui_Btm_Lift_OFF_screen_init(void);
 extern lv_obj_t * ui_Btm_Lift_OFF;
-extern lv_obj_t * ui_Temp_ambient1;
-extern lv_obj_t * ui_Fluid_Temp;
 extern lv_obj_t * ui_Container2;
 extern lv_obj_t * ui_Data;
 extern lv_obj_t * ui_BT_WIFI_BAT;
 extern lv_obj_t * ui_GTI_Logo;
 extern lv_obj_t * ui_PressureVolLbl;
 extern lv_obj_t * ui_PressureLbl;
-extern lv_obj_t * ui_LinearLbl;
 extern lv_obj_t * ui_JackContainer;
 extern lv_obj_t * ui_Piston;
+extern lv_obj_t * ui_SliderPressure;
+extern lv_obj_t * ui_SliderLinear;
+extern lv_obj_t * ui_LinearLbl;
+extern lv_obj_t * ui_FlowLbl;
 extern lv_obj_t * ui_ElongInchLbl;
 extern lv_obj_t * ui_ElongCmLbl;
+extern lv_obj_t * ui_FlowCmLbl;
+extern lv_obj_t * ui_FlowInchLbl;
 extern lv_obj_t * ui_StartContainer;
 extern lv_obj_t * ui_StartMotorBtn;
 extern lv_obj_t * ui_StartMotorLbl;
@@ -54,20 +57,17 @@ extern lv_obj_t * ui_Valve1Lbl;
 extern lv_obj_t * ui_Valve2Container;
 extern lv_obj_t * ui_Valve2Btn;
 extern lv_obj_t * ui_Valve2Lbl;
-extern lv_obj_t * ui_Slider2;
-extern lv_obj_t * ui_Slider3;
-extern lv_obj_t * ui_FlowLbl;
-extern lv_obj_t * ui_FlowCmLbl;
-extern lv_obj_t * ui_FlowInchLbl;
 extern lv_obj_t * ui_SpeedLbl;
 extern lv_obj_t * ui_SpeedRPMLbl;
-extern lv_obj_t * ui_Slider4;
 extern lv_obj_t * ui_TorqueLbl;
 extern lv_obj_t * ui_TorqueNmLbl;
-extern lv_obj_t * ui_Fluid_Temp1;
-extern lv_obj_t * ui_Fluid_Temp2;
-extern lv_obj_t * ui_Slider1;
-extern lv_obj_t * ui_Slider5;
+extern lv_obj_t * ui_LabelTemperature;
+extern lv_obj_t * ui_LabelOilTemperature;
+extern lv_obj_t * ui_LabelMotorTemperature;
+extern lv_obj_t * ui_LabelBoardTemperature;
+extern lv_obj_t * ui_SliderBoardTemperature;
+extern lv_obj_t * ui_SliderOilTemperature;
+extern lv_obj_t * ui_SliderMotorTemperature;
 // CUSTOM VARIABLES
 
 // EVENTS
@@ -77,7 +77,7 @@ extern lv_obj_t * ui____initial_actions0;
 // IMAGES AND IMAGE SETS
 LV_IMG_DECLARE(ui_img_wf_bt_bat_icon_png);    // assets/WF_BT_Bat_icon.png
 LV_IMG_DECLARE(ui_img_company_header_png);    // assets/company header.png
-LV_IMG_DECLARE(ui_img_piston_tim_d_png);    // assets/Piston_Tim_D.png
+LV_IMG_DECLARE(ui_img_piston_tim_e_png);    // assets/Piston_Tim_E.png
 LV_IMG_DECLARE(ui_img_piston_tim_b_png);    // assets/Piston_Tim_B.png
 LV_IMG_DECLARE(ui_img_bg3_png);    // assets/bg3.png
 LV_IMG_DECLARE(ui_img_650324143);    // assets/dark-hexagonal-background-with-gradient-color_79603-1409.png

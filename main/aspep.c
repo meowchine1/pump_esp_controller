@@ -13,6 +13,8 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "hal/uart_types.h"
+#include "misc/lv_anim.h"
+#include "widgets/lv_slider.h"
 #include <stdint.h>
 #include <stdio.h>
 // #include
@@ -364,7 +366,7 @@ uint8_t decode_reg_values(void) {
       ESP_LOGD(LOG_TAG, "REGID %d STRING %s",
                aspep_packet.regs[i].id | MOTOR_ID, aspep_packet.regs[i].str);
     } else {
-      ESP_LOGD(LOG_TAG, "REGID %d ERROR TYPE %d", aspep_packet.regs[i].id,
+      ESP_LOGD(LOG_TAG, "REGID %d ERROR TYPE %d", aspep_packet.regs[i].id, // here receive 
                (aspep_packet.regs[i].id & TYPE_POS_MASK));
       return 0;
     }
@@ -375,14 +377,15 @@ uint8_t decode_reg_values(void) {
   sprintf(str, "%.2f Nm", Torque); // LINEAR
   lv_label_set_text(ui_TorqueNmLbl, str);
 
-  uint16_t Linear = 65536 - aspep_packet.regs[0].value;
+  uint16_t Linear = 65535 - aspep_packet.regs[0].value;
   //  291,2711111   7398,286219
   float LinearInches, LinearSantims;
-  LinearInches = Linear / 7398.286219;
-  LinearSantims = Linear / 2912.711111;
-  sprintf(str, "%.1f", LinearSantims); // LINEAR
+  LinearInches = Linear / 7398.286219F;
+  LinearSantims = Linear / 2912.711111F;
+  lv_slider_set_value(ui_SliderLinear, (int32_t) LinearSantims, LV_ANIM_OFF);
+  sprintf(str, "(cm) %.1f", LinearSantims); // LINEAR
   lv_label_set_text(ui_ElongCmLbl, str);
-  sprintf(str, "%.1f", LinearInches); // LINEAR
+  sprintf(str, "(Inch) %.1f", LinearInches); // LINEAR
   lv_label_set_text(ui_ElongInchLbl, str);
   uint16_t FlowPulses = aspep_packet.regs[6].value;
   float ElongInches, ElongSantims;
@@ -567,7 +570,7 @@ uint8_t mcp_stm_loop(void) {
         break;
       case 4:
         ESP_LOGE(LOG_TAG,
-                 "Bad Header: Verification of the CRCH field of the last "
+                 "Bad Header: Verification of the CRCH field of the last " // here receive
                  "packet received from the Controller failed. %s",
                  hexstring);
         break;
