@@ -29,7 +29,7 @@ lv_obj_t * ui_Container2;
 lv_obj_t * ui_Data;
 lv_obj_t * ui_BT_WIFI_BAT;
 lv_obj_t * ui_GTI_Logo;
-lv_obj_t * ui_PressureVolLbl;
+lv_obj_t * ui_PressureVolLblpsi;
 lv_obj_t * ui_PressureLbl;
 lv_obj_t * ui_JackContainer;
 lv_obj_t * ui_Piston;
@@ -41,6 +41,8 @@ lv_obj_t * ui_ElongInchLbl;
 lv_obj_t * ui_ElongCmLbl;
 lv_obj_t * ui_FlowCmLbl;
 lv_obj_t * ui_FlowInchLbl;
+lv_obj_t * ui_ElongCmValueLbl;
+lv_obj_t * ui_ElongInchValueLbl;
 lv_obj_t * ui_StartContainer;
 lv_obj_t * ui_StartMotorBtn;
 lv_obj_t * ui_StartMotorLbl;
@@ -61,6 +63,11 @@ lv_obj_t * ui_LabelBoardTemperature;
 lv_obj_t * ui_SliderBoardTemperature;
 lv_obj_t * ui_SliderOilTemperature;
 lv_obj_t * ui_SliderMotorTemperature;
+lv_obj_t * ui_PressureVolLblbar;
+lv_obj_t * ui_PressureLblpsi;
+lv_obj_t * ui_PressureLblbar;
+lv_obj_t * ui_PressureLblrpm;
+lv_obj_t * ui_PressureLblrpm1;
 // CUSTOM VARIABLES
 
 // EVENTS

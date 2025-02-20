@@ -376,7 +376,13 @@ uint8_t decode_reg_values(void) {
   float Torque = (float)aspep_packet.regs[11].value / 100;
   sprintf(str, "%.2f Nm", Torque); // LINEAR
   lv_label_set_text(ui_TorqueNmLbl, str);
-
+  sprintf(str, "%d",(uint16_t)aspep_packet.regs[4].value/6);
+  lv_label_set_text(ui_SpeedRPMLbl, str);
+  sprintf(str, "%d",(uint16_t)aspep_packet.regs[1].value/65);
+  lv_label_set_text(ui_PressureVolLblpsi, str);
+  sprintf(str, "%d",(uint16_t)aspep_packet.regs[1].value/20);
+  lv_label_set_text(ui_PressureVolLblbar, str);
+  
   uint16_t Linear = 65535 - aspep_packet.regs[0].value;
   //  291,2711111   7398,286219
   float LinearInches, LinearSantims;
