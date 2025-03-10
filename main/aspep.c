@@ -44,12 +44,16 @@
 #define TXD_PIN (GPIO_NUM_17)
 #define RXD_PIN (GPIO_NUM_18)
 
+#define L_LowPassFilterBW 4
+
+uint16_t ZeroL = 65535;
+uint16_t AvLinear= 0;
 request_status_t Requested = {
 	.type = REGISTERS,
 	.status = REQUESTED,
 	.command = 0
 };
-
+int32_t CtoF(uint32_t * C);
 void mcp_init(void) {
   const uart_config_t uart_config = {
       .baud_rate = 115200, //1843200,
@@ -234,6 +238,7 @@ void create_data(void) {
     aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM2;
     aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM3;
     aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM4;
+    aspep_packet.regs[len++].id = MC_REG_HEATS_TEMP;
 //    aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER; // 32 bit arrangement required //7001 motor power
     aspep_packet.regs_nums = len;
     ESP_LOGD(LOG_TAG, "REGISTERS");
@@ -374,25 +379,38 @@ uint8_t decode_reg_values(void) {
 
   //  sensors[SENSOR_TEMP].value = aspep_packet.regs[0].value;
   float Torque = (float)aspep_packet.regs[11].value / 100;
-  sprintf(str, "%.2f Nm", Torque); // LINEAR
-  lv_label_set_text(ui_TorqueNmLbl, str);
-  sprintf(str, "%d",(uint16_t)aspep_packet.regs[4].value/6);
+  sprintf(str, "%.2f", Torque); // LINEAR
+  lv_label_set_text(ui_TorqueNmValueLbl, str);
+  sprintf(str, "%d",(uint16_t)aspep_packet.regs[4].value/8); //Speed RPM
   lv_label_set_text(ui_SpeedRPMLbl, str);
-  sprintf(str, "%d",(uint16_t)aspep_packet.regs[1].value/65);
+  sprintf(str, "%d",(uint16_t)aspep_packet.regs[1].value/65); //Pressure
   lv_label_set_text(ui_PressureVolLblpsi, str);
-  sprintf(str, "%d",(uint16_t)aspep_packet.regs[1].value/20);
+  sprintf(str, "%d",(uint16_t)aspep_packet.regs[1].value/20); //Pressure
   lv_label_set_text(ui_PressureVolLblbar, str);
   
-  uint16_t Linear = 65535 - aspep_packet.regs[0].value;
+  uint16_t Linear = ZeroL - aspep_packet.regs[0].value;
   //  291,2711111   7398,286219
+  	
+  if (0xFFFFU == Linear){
+	  /* Nothing to do */
+  }
+  else
+  {
+	  uint32_t L_temp;
+      L_temp = (uint32_t)(L_LowPassFilterBW) - 1U;
+      L_temp *= (uint32_t)AvLinear;
+      L_temp += Linear;
+      L_temp /= (uint32_t)L_LowPassFilterBW;
+      AvLinear = (uint16_t)L_temp;
+	}
   float LinearInches, LinearSantims;
-  LinearInches = Linear / 7398.286219F;
-  LinearSantims = Linear / 2912.711111F;
+  LinearInches = AvLinear / 7398.286219F;
+  LinearSantims = AvLinear / 2912.711111F;
   lv_slider_set_value(ui_SliderLinear, (int32_t) LinearSantims, LV_ANIM_OFF);
-  sprintf(str, "(cm) %.1f", LinearSantims); // LINEAR
-  lv_label_set_text(ui_ElongCmLbl, str);
-  sprintf(str, "(Inch) %.1f", LinearInches); // LINEAR
-  lv_label_set_text(ui_ElongInchLbl, str);
+  sprintf(str, "%.1f", LinearSantims); // LINEAR
+  lv_label_set_text(ui_ElongCmValueLbl, str);
+  sprintf(str, "%.1f", LinearInches); // LINEAR
+  lv_label_set_text(ui_ElongInchValueLbl, str);
   uint16_t FlowPulses = aspep_packet.regs[6].value;
   float ElongInches, ElongSantims;
   ElongInches = FlowPulses * 0.03107F;
@@ -404,6 +422,11 @@ uint8_t decode_reg_values(void) {
   uint16_t CrossState = aspep_packet.regs[7].value;
   sprintf(str, "%04X", CrossState); // Cross state
   lv_label_set_text(ui_Data, str);
+  int32_t tF =  CtoF(&aspep_packet.regs[12].value);
+  lv_slider_set_value(ui_SliderBoardTemperature, (int32_t) aspep_packet.regs[12].value, LV_ANIM_OFF);
+  sprintf(str, "%d°C\n%d°F",(int)aspep_packet.regs[12].value, (int)tF); //Board temperature
+  lv_label_set_text(ui_LabelBoardTemperature, str);
+  
   /*
     sensors[SENSOR_VBUS_MAX].value = aspep_packet.regs[1].value;
     sensors[SENSOR_VBUS_MIN].value = aspep_packet.regs[2].value;
@@ -611,6 +634,11 @@ uint8_t mcp_stm_loop(void) {
   ESP_LOGD(LOG_TAG, "Tx sent %d", s);
   // vTaskDelay(20);
   return 1;
+}
+
+int32_t CtoF(uint32_t * C){  //celsius to fahrenheit
+
+	return (C[0] * 9 / 5) + 32;
 }
 /*
 uint32_t SENSOR_get_value(uint8_t sensor_type) {

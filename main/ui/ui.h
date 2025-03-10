@@ -15,19 +15,7 @@ extern "C" {
 #include "ui_helpers.h"
 #include "ui_events.h"
 
-void Particle1_Animation(lv_obj_t * TargetObject, int delay);
-void Particle2_Animation(lv_obj_t * TargetObject, int delay);
-void Particle3_Animation(lv_obj_t * TargetObject, int delay);
-void Fash_Animation(lv_obj_t * TargetObject, int delay);
-void Wave1_Animation(lv_obj_t * TargetObject, int delay);
-void Wave2_Animation(lv_obj_t * TargetObject, int delay);
-void Off_Animation(lv_obj_t * TargetObject, int delay);
-void On_Animation(lv_obj_t * TargetObject, int delay);
-void Map_Animation(lv_obj_t * TargetObject, int delay);
-void Knob_Animation(lv_obj_t * TargetObject, int delay);
-void Anim1_Animation(lv_obj_t * TargetObject, int delay);
-void Extending_Animation(lv_obj_t * TargetObject, int delay);
-void Pressurepointer_Animation(lv_obj_t * TargetObject, int delay);
+void LogoMove_Animation(lv_obj_t * TargetObject, int delay);
 
 // SCREEN: ui_Btm_Lift_OFF
 void ui_Btm_Lift_OFF_screen_init(void);
@@ -36,7 +24,6 @@ extern lv_obj_t * ui_Container2;
 extern lv_obj_t * ui_Data;
 extern lv_obj_t * ui_BT_WIFI_BAT;
 extern lv_obj_t * ui_GTI_Logo;
-extern lv_obj_t * ui_PressureVolLblpsi;
 extern lv_obj_t * ui_PressureLbl;
 extern lv_obj_t * ui_JackContainer;
 extern lv_obj_t * ui_Piston;
@@ -63,6 +50,7 @@ extern lv_obj_t * ui_SpeedLbl;
 extern lv_obj_t * ui_SpeedRPMLbl;
 extern lv_obj_t * ui_TorqueLbl;
 extern lv_obj_t * ui_TorqueNmLbl;
+extern lv_obj_t * ui_TorqueNmValueLbl;
 extern lv_obj_t * ui_LabelTemperature;
 extern lv_obj_t * ui_LabelOilTemperature;
 extern lv_obj_t * ui_LabelMotorTemperature;
@@ -73,12 +61,13 @@ extern lv_obj_t * ui_SliderMotorTemperature;
 extern lv_obj_t * ui_PressureVolLblbar;
 extern lv_obj_t * ui_PressureLblpsi;
 extern lv_obj_t * ui_PressureLblbar;
+extern lv_obj_t * ui_PressureVolLblpsi;
 extern lv_obj_t * ui_PressureLblrpm;
-extern lv_obj_t * ui_PressureLblrpm1;
 // CUSTOM VARIABLES
 
 // EVENTS
 
+void ui_event____initial_actions0(lv_event_t * e);
 extern lv_obj_t * ui____initial_actions0;
 
 // IMAGES AND IMAGE SETS
@@ -93,6 +82,9 @@ LV_IMG_DECLARE(ui_img_gti_logo350x30_png);    // assets/gti_logo350x30.png
 LV_IMG_DECLARE(ui_img_1916212264);    // assets/icons8-bluetooth-50.png
 LV_IMG_DECLARE(ui_img_1641366177);    // assets/icons8-line-64.png
 LV_IMG_DECLARE(ui_img_81144197);    // assets/result_dark-hexagonal-background-with-gradient-color_79603-1410.png
+
+// FONTS
+LV_FONT_DECLARE(ui_font_Consola_44);
 
 // UI INIT
 void ui_init(void);

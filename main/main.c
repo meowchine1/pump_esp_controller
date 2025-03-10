@@ -54,7 +54,8 @@
 #define TAG_LVGL                     "LVGL"
 extern request_status_t Requested;
 uint32_t  * user_data;
-
+extern uint16_t ZeroL;
+extern uint16_t AvLinear;
 
 /**********************
  *  STATIC PROTOTYPES
@@ -157,7 +158,11 @@ void btnValve2_event_handler(lv_event_t * e){
      ESP_LOGD(TAG_LVGL, "PRESSED VALVE 2 0x%04X color 0x%08X !!!!!!!!!", (unsigned int)Requested.command, (unsigned int)color);
 }
 
-
+void btnZeroLinear_event_handler(lv_event_t * e){
+	ZeroL = AvLinear;
+	
+	}
+	
 /**********************
  *   APPLICATION MAIN
  **********************/
