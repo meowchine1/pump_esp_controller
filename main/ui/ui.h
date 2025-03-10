@@ -63,6 +63,9 @@ extern lv_obj_t * ui_PressureLblpsi;
 extern lv_obj_t * ui_PressureLblbar;
 extern lv_obj_t * ui_PressureVolLblpsi;
 extern lv_obj_t * ui_PressureLblrpm;
+extern lv_obj_t * ui_ZeroLinearContainer;
+extern lv_obj_t * ui_ZeroLinearBtn;
+extern lv_obj_t * ui_ZeroLinearLbl;
 // CUSTOM VARIABLES
 
 // EVENTS
@@ -81,6 +84,7 @@ LV_IMG_DECLARE(ui_img_569261595);    // assets/dark-hexagonal-background-with-gr
 LV_IMG_DECLARE(ui_img_gti_logo350x30_png);    // assets/gti_logo350x30.png
 LV_IMG_DECLARE(ui_img_1916212264);    // assets/icons8-bluetooth-50.png
 LV_IMG_DECLARE(ui_img_1641366177);    // assets/icons8-line-64.png
+LV_IMG_DECLARE(ui_img_line19x4_png);    // assets/line19x4.png
 LV_IMG_DECLARE(ui_img_81144197);    // assets/result_dark-hexagonal-background-with-gradient-color_79603-1410.png
 
 // FONTS

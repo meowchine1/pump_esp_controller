@@ -56,6 +56,9 @@ lv_obj_t * ui_PressureLblpsi;
 lv_obj_t * ui_PressureLblbar;
 lv_obj_t * ui_PressureVolLblpsi;
 lv_obj_t * ui_PressureLblrpm;
+lv_obj_t * ui_ZeroLinearContainer;
+lv_obj_t * ui_ZeroLinearBtn;
+lv_obj_t * ui_ZeroLinearLbl;
 // CUSTOM VARIABLES
 
 // EVENTS
@@ -68,6 +71,7 @@ const lv_img_dsc_t * ui_imgset_1524632492[2] = {&ui_img_650324143, &ui_img_56926
 const lv_img_dsc_t * ui_imgset_gti_logo350x[1] = {&ui_img_gti_logo350x30_png};
 const lv_img_dsc_t * ui_imgset_1710764198[1] = {&ui_img_1916212264};
 const lv_img_dsc_t * ui_imgset_628560716[1] = {&ui_img_1641366177};
+const lv_img_dsc_t * ui_imgset_line19x[1] = {&ui_img_line19x4_png};
 const lv_img_dsc_t * ui_imgset_123581518[1] = {&ui_img_81144197};
 
 ///////////////////// TEST LVGL SETTINGS ////////////////////

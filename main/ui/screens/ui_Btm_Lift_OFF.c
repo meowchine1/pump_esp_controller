@@ -12,6 +12,7 @@ extern uint32_t * user_data;
 void btnStart_event_handler(lv_event_t * e);
 void btnValve1_event_handler(lv_event_t * e);
 void btnValve2_event_handler(lv_event_t * e);
+void btnZeroLinear_event_handler(lv_event_t * e);
 
 void ui_Btm_Lift_OFF_screen_init(void)
 {
@@ -95,7 +96,7 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_img_set_src(ui_Piston, &ui_img_piston_tim_b_png);
     lv_obj_set_width(ui_Piston, LV_SIZE_CONTENT);   /// 124
     lv_obj_set_height(ui_Piston, LV_SIZE_CONTENT);    /// 104
-    lv_obj_set_x(ui_Piston, -191);
+    lv_obj_set_x(ui_Piston, -185);
     lv_obj_set_y(ui_Piston, 55);
     lv_obj_set_align(ui_Piston, LV_ALIGN_CENTER);
     lv_obj_add_flag(ui_Piston, LV_OBJ_FLAG_ADV_HITTEST);     /// Flags
@@ -133,7 +134,7 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_width(ui_SliderLinear, 402);
     lv_obj_set_height(ui_SliderLinear, 6);
     lv_obj_set_x(ui_SliderLinear, 18);
-    lv_obj_set_y(ui_SliderLinear, -50);
+    lv_obj_set_y(ui_SliderLinear, -49);
     lv_obj_set_align(ui_SliderLinear, LV_ALIGN_CENTER);
     lv_obj_set_style_bg_color(ui_SliderLinear, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_SliderLinear, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -148,7 +149,7 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_width(ui_LinearLbl, LV_SIZE_CONTENT);   /// 157
     lv_obj_set_height(ui_LinearLbl, LV_SIZE_CONTENT);    /// 44
     lv_obj_set_x(ui_LinearLbl, 15);
-    lv_obj_set_y(ui_LinearLbl, -106);
+    lv_obj_set_y(ui_LinearLbl, -102);
     lv_obj_set_align(ui_LinearLbl, LV_ALIGN_LEFT_MID);
     lv_label_set_text(ui_LinearLbl, "Linear P");
     lv_obj_set_style_text_color(ui_LinearLbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -549,6 +550,39 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_style_text_color(ui_PressureLblrpm, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(ui_PressureLblrpm, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_font(ui_PressureLblrpm, &lv_font_montserrat_30, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    ui_ZeroLinearContainer = lv_obj_create(ui_Btm_Lift_OFF);
+    lv_obj_remove_style_all(ui_ZeroLinearContainer);
+    lv_obj_set_width(ui_ZeroLinearContainer, 126);
+    lv_obj_set_height(ui_ZeroLinearContainer, 39);
+    lv_obj_set_x(ui_ZeroLinearContainer, -320);
+    lv_obj_set_y(ui_ZeroLinearContainer, -31);
+    lv_obj_set_align(ui_ZeroLinearContainer, LV_ALIGN_CENTER);
+    lv_obj_clear_flag(ui_ZeroLinearContainer, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);      /// Flags
+
+    ui_ZeroLinearBtn = lv_btn_create(ui_ZeroLinearContainer);
+    lv_obj_set_width(ui_ZeroLinearBtn, 128);
+    lv_obj_set_height(ui_ZeroLinearBtn, 83);
+    lv_obj_set_x(ui_ZeroLinearBtn, 1);
+    lv_obj_set_y(ui_ZeroLinearBtn, -1);
+    lv_obj_set_align(ui_ZeroLinearBtn, LV_ALIGN_CENTER);
+    lv_obj_add_flag(ui_ZeroLinearBtn, LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
+    lv_obj_clear_flag(ui_ZeroLinearBtn, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
+    lv_obj_set_style_bg_color(ui_ZeroLinearBtn, lv_color_hex(0x0700FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(ui_ZeroLinearBtn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+	lv_obj_add_event_cb(ui_ZeroLinearBtn, btnZeroLinear_event_handler, LV_EVENT_PRESSED, user_data);   /* Assign an event callback */
+
+    ui_ZeroLinearLbl = lv_label_create(ui_ZeroLinearContainer);
+    lv_obj_set_width(ui_ZeroLinearLbl, LV_SIZE_CONTENT);   /// 1
+    lv_obj_set_height(ui_ZeroLinearLbl, LV_SIZE_CONTENT);    /// 1
+    lv_obj_set_x(ui_ZeroLinearLbl, 1);
+    lv_obj_set_y(ui_ZeroLinearLbl, -2);
+    lv_obj_set_align(ui_ZeroLinearLbl, LV_ALIGN_CENTER);
+    lv_label_set_text(ui_ZeroLinearLbl, ">0<");
+    lv_obj_set_style_text_color(ui_ZeroLinearLbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_opa(ui_ZeroLinearLbl, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_align(ui_ZeroLinearLbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_ZeroLinearLbl, &lv_font_montserrat_22, LV_PART_MAIN | LV_STATE_DEFAULT);
 
 
 }

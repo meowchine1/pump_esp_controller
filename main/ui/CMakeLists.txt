@@ -12,6 +12,7 @@ SET(SOURCES screens/ui_Btm_Lift_OFF.c
     images/ui_img_gti_logo350x30_png.c
     images/ui_img_1916212264.c
     images/ui_img_1641366177.c
+    images/ui_img_line19x4_png.c
     images/ui_img_81144197.c
     fonts/ui_font_Consola_44.c)
 
