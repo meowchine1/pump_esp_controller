@@ -46,7 +46,7 @@
 
 #define L_LowPassFilterBW 4
 
-uint16_t ZeroL = 65535;
+uint16_t ZeroL = 59577; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
 uint16_t AvLinear= 0;
 request_status_t Requested = {
 	.type = REGISTERS,
@@ -388,10 +388,9 @@ uint8_t decode_reg_values(void) {
   sprintf(str, "%d",(uint16_t)aspep_packet.regs[1].value/20); //Pressure
   lv_label_set_text(ui_PressureVolLblbar, str);
   
-  uint16_t Linear = ZeroL - aspep_packet.regs[0].value;
   //  291,2711111   7398,286219
   	
-  if (0xFFFFU == Linear){
+  if (0xFFFFU == aspep_packet.regs[0].value){
 	  /* Nothing to do */
   }
   else
@@ -399,13 +398,17 @@ uint8_t decode_reg_values(void) {
 	  uint32_t L_temp;
       L_temp = (uint32_t)(L_LowPassFilterBW) - 1U;
       L_temp *= (uint32_t)AvLinear;
-      L_temp += Linear;
+      L_temp += aspep_packet.regs[0].value;
       L_temp /= (uint32_t)L_LowPassFilterBW;
       AvLinear = (uint16_t)L_temp;
 	}
+  int32_t Linear = ZeroL - AvLinear;
+  if(Linear < 0) Linear = 0;
+  if(Linear > 65535) Linear = 65535;
   float LinearInches, LinearSantims;
-  LinearInches = AvLinear / 7398.286219F;
-  LinearSantims = AvLinear / 2912.711111F;
+  LinearInches = Linear * 8.86 / ZeroL;  // / 7398.286219F;
+  LinearSantims = Linear * 22.5 / ZeroL;   // / 2912.711111F; // 0 - ZeroL eq 0 - 22.5 cm | cm = 
+  lv_obj_set_x(ui_Piston, (-185 + (365*LinearSantims/22.5)));
   lv_slider_set_value(ui_SliderLinear, (int32_t) LinearSantims, LV_ANIM_OFF);
   sprintf(str, "%.1f", LinearSantims); // LINEAR
   lv_label_set_text(ui_ElongCmValueLbl, str);

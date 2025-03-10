@@ -159,7 +159,7 @@ void btnValve2_event_handler(lv_event_t * e){
 }
 
 void btnZeroLinear_event_handler(lv_event_t * e){
-	ZeroL = AvLinear;
+	ZeroL = AvLinear + 255; //offset to noise derivation
 	
 	}
 	
