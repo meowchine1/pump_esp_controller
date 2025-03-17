@@ -349,7 +349,7 @@ typedef enum {
 }requested_type_t;
 
 typedef enum {
-	REQUESTED,
+	COMMAND_REQUESTED,
 	PREPARED,
 	WAS_SENT,
 	RECIVED,

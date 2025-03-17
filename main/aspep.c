@@ -47,16 +47,13 @@
 #define L_LowPassFilterBW 4
 
 uint16_t ZeroL = 59577; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
-uint16_t AvLinear= 0;
+uint16_t AvLinear = 0;
 request_status_t Requested = {
-	.type = REGISTERS,
-	.status = REQUESTED,
-	.command = 0
-};
-int32_t CtoF(uint32_t * C);
+    .type = REGISTERS, .status = RECIVED, .command = 0};
+int32_t CtoF(uint32_t *C);
 void mcp_init(void) {
   const uart_config_t uart_config = {
-      .baud_rate = 115200, //1843200,
+      .baud_rate = 115200, // 1843200,
       .data_bits = UART_DATA_8_BITS,
       .parity = UART_PARITY_DISABLE,
       .stop_bits = UART_STOP_BITS_1,
@@ -68,7 +65,6 @@ void mcp_init(void) {
   uart_param_config(UART_NUM, &uart_config);
   uart_set_pin(UART_NUM, TXD_PIN, RXD_PIN, UART_PIN_NO_CHANGE,
                UART_PIN_NO_CHANGE);
-
 }
 
 static uint8_t const CRC4_Lookup8[] = {
@@ -173,6 +169,8 @@ void create_beacon(void) {
 }
 
 void create_ping(void) {
+  Requested.type = REGISTERS; // Если COMMAND не отработана и сброщено
+                              // соединение - начинаем с чтения регистров
   aspep_packet.tx_data_type = PING;
   aspep_packet.tx_data_length = 4;
   /*union {
@@ -189,7 +187,17 @@ uint16_t get_command(uint16_t command, uint16_t motor_id) {
   command |= motor_id;
   return command;
 }
-
+void check_command(void) {
+  if (Requested.status == COMMAND_REQUESTED) {
+    Requested.status = PREPARED;
+    Requested.type = COMMAND;
+  } else {
+    if (Requested.type == COMMAND) {
+      Requested.status = RECIVED;
+      Requested.type = REGISTERS;
+    }
+  }
+}
 void create_data(void) {
   uint32_t packet = 0;
   int len = 0;
@@ -203,8 +211,7 @@ void create_data(void) {
     uint32_t source;
     uint8_t res[4];
   } b32;
- 
-  
+
   /*  sensors[SENSOR_TEMP].value = aspep_packet.regs[0].value;
       sensors[SENSOR_VBUS_MAX].value = aspep_packet.regs[1].value;
       sensors[SENSOR_VBUS_MIN].value value = aspep_packet.regs[3].value;
@@ -231,7 +238,7 @@ void create_data(void) {
     aspep_packet.regs[len++].id = MC_REG_OIL_TEMPERATURE; // 7825 oil temperatue
     aspep_packet.regs[len++].id = MC_REG_BUS_VOLTAGE;     // 1425 bus voltage
     aspep_packet.regs[len++].id = MC_REG_HALL_SPEED;      // 3857 hall speed
-    aspep_packet.regs[len++].id = MC_REG_MOTOR_TEMPERATURE; // 7697 motor temperature
+    aspep_packet.regs[len++].id = MC_REG_MOTOR_TEMPERATURE;// 7697 motor temperature
     aspep_packet.regs[len++].id = MC_REG_FLOWMETER; // 7953 Flow meter
     aspep_packet.regs[len++].id = MC_REG_CROSS_STATE;
     aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM1;
@@ -239,38 +246,33 @@ void create_data(void) {
     aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM3;
     aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM4;
     aspep_packet.regs[len++].id = MC_REG_HEATS_TEMP;
-//    aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER; // 32 bit arrangement required //7001 motor power
+    //    aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER; // 32 bit
+    //    arrangement required //7001 motor power
     aspep_packet.regs_nums = len;
     ESP_LOGD(LOG_TAG, "REGISTERS");
-    break;
-  case COMMAND:
-  //if (Requested.status == REQUESTED){
-    aspep_packet.regs[len++].id = MC_REG_CROSS_STATE;
-    aspep_packet.regs[len++].id = Requested.command; // here is only 1 register data of 16 bit value
-    Requested.command = 0;
-    Requested.status = PREPARED;
-    //}
-    aspep_packet.regs_nums = len;
-    
-    ESP_LOGD(LOG_TAG, "COMMAND");
-    break;
-  case NONE:
-    aspep_packet.regs_nums = len;
-    break;
-  }
-
-  ind = 0;
-  if (Requested.type == COMMAND) {
-    aspep_packet.tx_data[ind++] =
-        (uint8_t)SET_DATA_ELEMENT & 0x00ff;
-    aspep_packet.tx_data[ind++] =
-        (uint8_t)SET_DATA_ELEMENT >> 8U;
-  } else {
     aspep_packet.tx_data[ind++] =
         (uint8_t)get_command(GET_DATA_ELEMENT, MOTOR_ID) & 0x00ff;
     aspep_packet.tx_data[ind++] =
         (uint8_t)get_command(GET_DATA_ELEMENT, MOTOR_ID) >> 8U;
+    break;
+  case COMMAND:
+    aspep_packet.regs[len++].id = MC_REG_CROSS_STATE;
+    aspep_packet.regs[len++].id = Requested.command; 
+    Requested.command = 0;
+    aspep_packet.regs_nums = len;
+    aspep_packet.tx_data[ind++] =
+        (uint8_t)get_command(SET_DATA_ELEMENT, MOTOR_ID) & 0x00ff;
+    aspep_packet.tx_data[ind++] =
+        (uint8_t)get_command(SET_DATA_ELEMENT, MOTOR_ID) >> 8U;
+
+    ESP_LOGD(LOG_TAG, "COMMAND");
+    break;
+  case NONE:
+  default:
+    aspep_packet.regs_nums = len;
+    break;
   }
+
   for (int i = 0; i < len; i++) {
     b16.source = aspep_packet.regs[i].id;
     aspep_packet.tx_data[ind++] = b16.res[0] | MOTOR_ID;
@@ -297,9 +299,9 @@ uint8_t send_mcp_packet(void) {
     ESP_LOGD(LOG_TAG, "TX_HEADER %s", hexstring);
   }
   for (int i = 0; i < (aspep_packet.tx_data_length); i++) {
-     sprintf(&hexstring[i * 2], "%02x", aspep_packet.tx_data[i]);
+    sprintf(&hexstring[i * 2], "%02x", aspep_packet.tx_data[i]);
   }
- // hexstring[aspep_packet.tx_data_length] = 0;
+  hexstring[aspep_packet.tx_data_length * 2] = 0;
   ESP_LOGD(LOG_TAG, "TX_PACKET %s", hexstring);
   if (DATA_PACKET == aspep_packet.tx_data_type) {
     uart_write_bytes(UART_NUM, aspep_packet.tx_header,
@@ -318,10 +320,6 @@ uint8_t decode_reg_values(void) {
   uint8_t el = 0;
   uint8_t ind = 4;
   uint8_t len_str;
-  if (Requested.type == COMMAND && Requested.status == WAS_SENT){
-	  Requested.type = REGISTERS;
-	 // Requested.type = COMMAND;
-	  }
   for (int i = 0; i < aspep_packet.regs_nums; i++) {
     if ((aspep_packet.regs[i].id & TYPE_POS_MASK) == TYPE_DATA_8BIT) { //.type
       aspep_packet.regs[i].value = aspep_packet.rx_data[ind++];
@@ -371,74 +369,82 @@ uint8_t decode_reg_values(void) {
       ESP_LOGD(LOG_TAG, "REGID %d STRING %s",
                aspep_packet.regs[i].id | MOTOR_ID, aspep_packet.regs[i].str);
     } else {
-      ESP_LOGD(LOG_TAG, "REGID %d ERROR TYPE %d", aspep_packet.regs[i].id, // here receive 
+      ESP_LOGD(LOG_TAG, "REGID %d ERROR TYPE %d",
+               aspep_packet.regs[i].id, // here receive
                (aspep_packet.regs[i].id & TYPE_POS_MASK));
       return 0;
     }
   }
+  float Torque;
+  switch (Requested.type) { // Received packet parsing 
+  case COMMAND:
+    // nothing
+    break;
+  case REGISTERS:
+    //  sensors[SENSOR_TEMP].value = aspep_packet.regs[0].value;
+    Torque = (float)aspep_packet.regs[11].value / 100;
+    sprintf(str, "%.2f", Torque); // LINEAR
+    lv_label_set_text(ui_TorqueNmValueLbl, str);
+    sprintf(str, "%d", (uint16_t)aspep_packet.regs[4].value / 8); // Speed RPM
+    lv_label_set_text(ui_SpeedRPMLbl, str);
+    sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value / 65); // Pressure
+    lv_label_set_text(ui_PressureVolLblpsi, str);
+    sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value / 20); // Pressure
+    lv_label_set_text(ui_PressureVolLblbar, str);
+    uint32_t L_temp;
+    L_temp = (uint32_t)(L_LowPassFilterBW)-1U;
+    L_temp *= (uint32_t)AvLinear;
+    L_temp += aspep_packet.regs[0].value;
+    L_temp /= (uint32_t)L_LowPassFilterBW;
+    AvLinear = (uint16_t)L_temp;
+    int32_t Linear = ZeroL - AvLinear;
+    if (Linear < 0)
+      Linear = 0;
+    if (Linear > 65535)
+      Linear = 65535;
+    float LinearInches, LinearSantims;    //  291,2711111   7398,286219
+    LinearInches = Linear * 8.86 / ZeroL; // / 7398.286219F;
+    LinearSantims = Linear * 22.5 /
+                    ZeroL; // / 2912.711111F; // 0 - ZeroL eq 0 - 22.5 cm | cm =
+    lv_obj_set_x(ui_Piston, (-185 + (365 * LinearSantims / 22.5)));
+    lv_slider_set_value(ui_SliderLinear, (int32_t)LinearSantims, LV_ANIM_OFF);
+    sprintf(str, "%.1f", LinearSantims); // LINEAR
+    lv_label_set_text(ui_ElongCmValueLbl, str);
+    sprintf(str, "%.1f", LinearInches); // LINEAR
+    lv_label_set_text(ui_ElongInchValueLbl, str);
+    uint16_t FlowPulses = aspep_packet.regs[6].value;
+    float ElongInches, ElongSantims;
+    ElongInches = FlowPulses * 0.03107F;
+    ElongSantims = FlowPulses * 0.07892F;
+    sprintf(str, "%.1f", ElongSantims); // FLOW cm
+    lv_label_set_text(ui_FlowCmLbl, str);
+    sprintf(str, "%.1f", ElongInches); // FLOW inch
+    lv_label_set_text(ui_FlowInchLbl, str);
+    uint16_t CrossState = aspep_packet.regs[7].value;
+    sprintf(str, "%04X", CrossState); // Cross state
+    lv_label_set_text(ui_Data, str);
+    int32_t tF = CtoF(&aspep_packet.regs[12].value);
+    lv_slider_set_value(ui_SliderBoardTemperature,
+                        (int32_t)aspep_packet.regs[12].value, LV_ANIM_OFF);
+    sprintf(str, "%d°C\n%d°F", (int)aspep_packet.regs[12].value,
+            (int)tF); // Board temperature
+    lv_label_set_text(ui_LabelBoardTemperature, str);
 
-  //  sensors[SENSOR_TEMP].value = aspep_packet.regs[0].value;
-  float Torque = (float)aspep_packet.regs[11].value / 100;
-  sprintf(str, "%.2f", Torque); // LINEAR
-  lv_label_set_text(ui_TorqueNmValueLbl, str);
-  sprintf(str, "%d",(uint16_t)aspep_packet.regs[4].value/8); //Speed RPM
-  lv_label_set_text(ui_SpeedRPMLbl, str);
-  sprintf(str, "%d",(uint16_t)aspep_packet.regs[1].value/65); //Pressure
-  lv_label_set_text(ui_PressureVolLblpsi, str);
-  sprintf(str, "%d",(uint16_t)aspep_packet.regs[1].value/20); //Pressure
-  lv_label_set_text(ui_PressureVolLblbar, str);
-  
-  //  291,2711111   7398,286219
-  	
-  if (0xFFFFU == aspep_packet.regs[0].value){
-	  /* Nothing to do */
+    /*
+      sensors[SENSOR_VBUS_MAX].value = aspep_packet.regs[1].value;
+      sensors[SENSOR_VBUS_MIN].value = aspep_packet.regs[2].value;
+      sensors[SENSOR_FWD_ENERGY].value = (aspep_packet.regs[3].value);
+      sensors[SENSOR_BCK_ENERGY].value = (aspep_packet.regs[4].value);
+      sensors[SENSOR_FWD_TIME].value = (aspep_packet.regs[5].value) / 10;
+      sensors[SENSOR_BCK_TIME].value = (aspep_packet.regs[6].value) / 10;
+    */
+
+    break;
+  case FW_NAME:
+  case NONE:
+  default:
+    break;
   }
-  else
-  {
-	  uint32_t L_temp;
-      L_temp = (uint32_t)(L_LowPassFilterBW) - 1U;
-      L_temp *= (uint32_t)AvLinear;
-      L_temp += aspep_packet.regs[0].value;
-      L_temp /= (uint32_t)L_LowPassFilterBW;
-      AvLinear = (uint16_t)L_temp;
-	}
-  int32_t Linear = ZeroL - AvLinear;
-  if(Linear < 0) Linear = 0;
-  if(Linear > 65535) Linear = 65535;
-  float LinearInches, LinearSantims;
-  LinearInches = Linear * 8.86 / ZeroL;  // / 7398.286219F;
-  LinearSantims = Linear * 22.5 / ZeroL;   // / 2912.711111F; // 0 - ZeroL eq 0 - 22.5 cm | cm = 
-  lv_obj_set_x(ui_Piston, (-185 + (365*LinearSantims/22.5)));
-  lv_slider_set_value(ui_SliderLinear, (int32_t) LinearSantims, LV_ANIM_OFF);
-  sprintf(str, "%.1f", LinearSantims); // LINEAR
-  lv_label_set_text(ui_ElongCmValueLbl, str);
-  sprintf(str, "%.1f", LinearInches); // LINEAR
-  lv_label_set_text(ui_ElongInchValueLbl, str);
-  uint16_t FlowPulses = aspep_packet.regs[6].value;
-  float ElongInches, ElongSantims;
-  ElongInches = FlowPulses * 0.03107F;
-  ElongSantims = FlowPulses * 0.07892F;
-  sprintf(str, "%.1f", ElongSantims); // FLOW cm
-  lv_label_set_text(ui_FlowCmLbl, str);
-  sprintf(str, "%.1f", ElongInches); // FLOW inch
-  lv_label_set_text(ui_FlowInchLbl, str);
-  uint16_t CrossState = aspep_packet.regs[7].value;
-  sprintf(str, "%04X", CrossState); // Cross state
-  lv_label_set_text(ui_Data, str);
-  int32_t tF =  CtoF(&aspep_packet.regs[12].value);
-  lv_slider_set_value(ui_SliderBoardTemperature, (int32_t) aspep_packet.regs[12].value, LV_ANIM_OFF);
-  sprintf(str, "%d°C\n%d°F",(int)aspep_packet.regs[12].value, (int)tF); //Board temperature
-  lv_label_set_text(ui_LabelBoardTemperature, str);
-  
-  /*
-    sensors[SENSOR_VBUS_MAX].value = aspep_packet.regs[1].value;
-    sensors[SENSOR_VBUS_MIN].value = aspep_packet.regs[2].value;
-    sensors[SENSOR_FWD_ENERGY].value = (aspep_packet.regs[3].value);
-    sensors[SENSOR_BCK_ENERGY].value = (aspep_packet.regs[4].value);
-    sensors[SENSOR_FWD_TIME].value = (aspep_packet.regs[5].value) / 10;
-    sensors[SENSOR_BCK_TIME].value = (aspep_packet.regs[6].value) / 10;
-  */
-  Requested.status = RECIVED;
   return 1;
 }
 /*
@@ -493,13 +499,13 @@ void uart_write(const char *data) {
 */
 void mcp_read_task(void *arg) {
 
-  esp_log_level_set(LOG_TAG, ESP_LOG_DEBUG);
+  // esp_log_level_set(LOG_TAG, ESP_LOG_DEBUG);
   while (1) {
-    mcp_stm_loop();
+    mcp_stm_loop(); // Подготовка соединения, отправка пакета
 
     aspep_packet.rx_data_length =
         uart_read_bytes(UART_NUM, aspep_packet.rx_data, RX_BUF_SIZE - 1,
-                        200 / portTICK_PERIOD_MS); // portTICK_RATE_MS
+                        300 / portTICK_PERIOD_MS); // portTICK_RATE_MS
     aspep_packet.rx_data_type = ((uint32_t)(aspep_packet.rx_data[0] & 0x0f));
     for (int i = 0; i < aspep_packet.rx_data_length; i++) {
       // ESP_LOGI(LOG_TAG, "%02X", aspep_packet.rx_data[i]);
@@ -529,11 +535,12 @@ uint8_t mcp_stm_loop(void) {
   //    uint8_t nn = 0;
   uint8_t cc = 0;
   aspep_packet.tx_data_length = 0;
-  for (int i = 0; i <= aspep_packet.rx_data_length; i++) {
+  for (int i = 0; i < aspep_packet.rx_data_length; i++) {
     // sprintf(hexstring, "%s %02X", hexstring, aspep_packet.rx_data[i]);
-    //sprintf(hexstring, "%02X", aspep_packet.rx_data[i]);
+    // sprintf(hexstring, "%02X", aspep_packet.rx_data[i]);
     sprintf(&hexstring[i * 2], "%02x", aspep_packet.rx_data[i]);
   }
+  hexstring[aspep_packet.rx_data_length * 2] = 0;
   // ESP_LOGI(LOG_TAG, "before switch state - %d", aspep_packet.state);
   switch (aspep_packet.state) {
   case ASPEP_IDLE: {
@@ -601,10 +608,12 @@ uint8_t mcp_stm_loop(void) {
                  hexstring);
         break;
       case 4:
-        ESP_LOGE(LOG_TAG,
-                 "Bad Header: Verification of the CRCH field of the last " // here receive
-                 "packet received from the Controller failed. %s",
-                 hexstring);
+        ESP_LOGE(
+            LOG_TAG,
+            "Bad Header: Verification of the CRCH field of the last " // here
+                                                                      // receive
+            "packet received from the Controller failed. %s",
+            hexstring);
         break;
       case 5:
         ESP_LOGE(LOG_TAG,
@@ -617,31 +626,33 @@ uint8_t mcp_stm_loop(void) {
         break;
       }
     } else if (ACK == aspep_packet.rx_data_type) {
-      ESP_LOGD(LOG_TAG, "ACK %s", hexstring);
+      ESP_LOGD(LOG_TAG, "ACK %s %d %d", hexstring, Requested.type, Requested.status);
       decode_reg_values();
+      check_command();
     } else {
       ESP_LOGD(LOG_TAG, "UNKNOWN TYPE %d  %s", (int)aspep_packet.rx_data_type,
                hexstring);
     }
-    create_data();
+    create_data(); // Новый запрос на создание пакета
+                   // ------------------------------------------------------------------------
     break;
   }
   default:
     ESP_LOGD(LOG_TAG, "UNKNOWN STATE %d  %s", aspep_packet.state, hexstring);
     break;
   }
-  ESP_LOGD(LOG_TAG, "State - %d, TXLEN - %d", aspep_packet.state,
-           aspep_packet.tx_data_length);
-  uint8_t s = send_mcp_packet();
-  Requested.status = WAS_SENT; // packet was sent
+  ESP_LOGD(LOG_TAG, "State - %d, TXLEN - %d %d %d", aspep_packet.state,
+           aspep_packet.tx_data_length, Requested.type, Requested.status);
+
+  uint8_t s = send_mcp_packet(); //
   ESP_LOGD(LOG_TAG, "Tx sent %d", s);
   // vTaskDelay(20);
   return 1;
 }
 
-int32_t CtoF(uint32_t * C){  //celsius to fahrenheit
+int32_t CtoF(uint32_t *C) { // celsius to fahrenheit
 
-	return (C[0] * 9 / 5) + 32;
+  return (C[0] * 9 / 5) + 32;
 }
 /*
 uint32_t SENSOR_get_value(uint8_t sensor_type) {

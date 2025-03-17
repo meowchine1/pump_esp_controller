@@ -104,8 +104,7 @@ void uart_write(const char *data) {
 		 state_start = 1;
 	 break;
 	 }
-     Requested.status = REQUESTED;
-	 Requested.type = COMMAND;
+     Requested.status = COMMAND_REQUESTED;
 	 color = 0xFFFF00 - color;
  //    lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
      if (color == 0xFF0000){
@@ -129,8 +128,7 @@ void btnValve1_event_handler(lv_event_t * e){
 		 state_Valve1 = 1;
 	 break;
 	 }
-     Requested.status = REQUESTED;
-     Requested.type = COMMAND;
+     Requested.status = COMMAND_REQUESTED;
      color = 0xFFFF00 - color;
  //    lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
 
@@ -150,8 +148,7 @@ void btnValve2_event_handler(lv_event_t * e){
 		 state_Valve2 = 1;
 	 break; 
      }
-     Requested.status = REQUESTED;
-     Requested.type = COMMAND;
+     Requested.status = COMMAND_REQUESTED;
      color = 0xFFFF00 - color;
 //     lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
 
@@ -170,7 +167,7 @@ void btnZeroLinear_event_handler(lv_event_t * e){
 void app_main() {
 	//uart init and start data receive from MCDSK based board 
 	mcp_init();
-	xTaskCreate(mcp_read_task, "uart_read_task", 4096, NULL, configMAX_PRIORITIES - 10, NULL);
+	xTaskCreate(mcp_read_task, "uart_read_task", 4096, NULL, configMAX_PRIORITIES - 25, NULL);
 	//xTaskCreate(aspep_task, "aspep_task", 4096, NULL, configMAX_PRIORITIES - 2, NULL);
 
 	/* If you want to use a task to create the graphic, you NEED to create a
