@@ -107,7 +107,7 @@ void uart_write(const char *data) {
      Requested.status = REQUESTED;
 	 Requested.type = COMMAND;
 	 color = 0xFFFF00 - color;
-     lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
+ //    lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
      if (color == 0xFF0000){
 		     lv_label_set_text(ui_StartMotorLbl, "START\nMOTOR");
 	 }else{
@@ -132,7 +132,7 @@ void btnValve1_event_handler(lv_event_t * e){
      Requested.status = REQUESTED;
      Requested.type = COMMAND;
      color = 0xFFFF00 - color;
-     lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
+ //    lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
 
      ESP_LOGD(TAG_LVGL, "PRESSED VALVE 1 0x%04X color 0x%08X !!!!!!!!!", (unsigned int)Requested.command, (unsigned int)color);
 }
@@ -153,7 +153,7 @@ void btnValve2_event_handler(lv_event_t * e){
      Requested.status = REQUESTED;
      Requested.type = COMMAND;
      color = 0xFFFF00 - color;
-     lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
+//     lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
 
      ESP_LOGD(TAG_LVGL, "PRESSED VALVE 2 0x%04X color 0x%08X !!!!!!!!!", (unsigned int)Requested.command, (unsigned int)color);
 }
@@ -170,7 +170,7 @@ void btnZeroLinear_event_handler(lv_event_t * e){
 void app_main() {
 	//uart init and start data receive from MCDSK based board 
 	mcp_init();
-	xTaskCreate(mcp_read_task, "uart_read_task", 4096, NULL, configMAX_PRIORITIES - 1, NULL);
+	xTaskCreate(mcp_read_task, "uart_read_task", 4096, NULL, configMAX_PRIORITIES - 10, NULL);
 	//xTaskCreate(aspep_task, "aspep_task", 4096, NULL, configMAX_PRIORITIES - 2, NULL);
 
 	/* If you want to use a task to create the graphic, you NEED to create a

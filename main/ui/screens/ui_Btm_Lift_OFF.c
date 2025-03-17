@@ -250,7 +250,7 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_x(ui_StartMotorBtn, 0);
     lv_obj_set_y(ui_StartMotorBtn, -2);
     lv_obj_set_align(ui_StartMotorBtn, LV_ALIGN_CENTER);
-    lv_obj_add_flag(ui_StartMotorBtn, LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
+    lv_obj_add_flag(ui_StartMotorBtn, LV_OBJ_FLAG_CHECKABLE | LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
     lv_obj_clear_flag(ui_StartMotorBtn, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
     lv_obj_set_style_bg_color(ui_StartMotorBtn, lv_color_hex(0x070606), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_StartMotorBtn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -258,8 +258,10 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_style_border_opa(ui_StartMotorBtn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_width(ui_StartMotorBtn, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
 	lv_obj_add_event_cb(ui_StartMotorBtn, btnStart_event_handler, LV_EVENT_PRESSED, user_data);   /* Assign an event callback */
-	    
-    ui_StartMotorLbl = lv_label_create(ui_StartContainer);
+    lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_CHECKED);
+    lv_obj_set_style_border_opa(ui_StartMotorBtn, 255, LV_PART_MAIN | LV_STATE_CHECKED);
+
+    ui_StartMotorLbl = lv_label_create(ui_StartMotorBtn);
     lv_obj_set_width(ui_StartMotorLbl, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_StartMotorLbl, LV_SIZE_CONTENT);    /// 1
     lv_obj_set_x(ui_StartMotorLbl, 1);
@@ -286,16 +288,19 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_x(ui_Valve1Btn, -1);
     lv_obj_set_y(ui_Valve1Btn, -2);
     lv_obj_set_align(ui_Valve1Btn, LV_ALIGN_CENTER);
-    lv_obj_add_flag(ui_Valve1Btn, LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
+    lv_obj_add_flag(ui_Valve1Btn, LV_OBJ_FLAG_CHECKABLE | LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
     lv_obj_clear_flag(ui_Valve1Btn, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
-    lv_obj_set_style_bg_color(ui_Valve1Btn, lv_color_hex(0x070606), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_color(ui_Valve1Btn, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_Valve1Btn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_clip_corner(ui_Valve1Btn, true, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_opa(ui_Valve1Btn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_width(ui_Valve1Btn, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
 	lv_obj_add_event_cb(ui_Valve1Btn, btnValve1_event_handler, LV_EVENT_PRESSED, user_data);   /* Assign an event callback */
+    lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_CHECKED);
+    lv_obj_set_style_border_opa(ui_Valve1Btn, 255, LV_PART_MAIN | LV_STATE_CHECKED);
 
-    ui_Valve1Lbl = lv_label_create(ui_Valve1Container);
+    ui_Valve1Lbl = lv_label_create(ui_Valve1Btn);
     lv_obj_set_width(ui_Valve1Lbl, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_Valve1Lbl, LV_SIZE_CONTENT);    /// 1
     lv_obj_set_x(ui_Valve1Lbl, 1);
@@ -322,7 +327,7 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_x(ui_Valve2Btn, -1);
     lv_obj_set_y(ui_Valve2Btn, -2);
     lv_obj_set_align(ui_Valve2Btn, LV_ALIGN_CENTER);
-    lv_obj_add_flag(ui_Valve2Btn, LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
+    lv_obj_add_flag(ui_Valve2Btn, LV_OBJ_FLAG_CHECKABLE | LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
     lv_obj_clear_flag(ui_Valve2Btn, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
     lv_obj_set_style_bg_color(ui_Valve2Btn, lv_color_hex(0x070606), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_Valve2Btn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -330,9 +335,10 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_style_border_opa(ui_Valve2Btn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_width(ui_Valve2Btn, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
 	lv_obj_add_event_cb(ui_Valve2Btn, btnValve2_event_handler, LV_EVENT_PRESSED, user_data);   /* Assign an event callback */
+    lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_CHECKED);
+    lv_obj_set_style_border_opa(ui_Valve2Btn, 255, LV_PART_MAIN | LV_STATE_CHECKED);
 
-
-    ui_Valve2Lbl = lv_label_create(ui_Valve2Container);
+    ui_Valve2Lbl = lv_label_create(ui_Valve2Btn);
     lv_obj_set_width(ui_Valve2Lbl, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_Valve2Lbl, LV_SIZE_CONTENT);    /// 1
     lv_obj_set_x(ui_Valve2Lbl, 1);
@@ -566,13 +572,15 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_x(ui_ZeroLinearBtn, 1);
     lv_obj_set_y(ui_ZeroLinearBtn, -1);
     lv_obj_set_align(ui_ZeroLinearBtn, LV_ALIGN_CENTER);
-    lv_obj_add_flag(ui_ZeroLinearBtn, LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
+    lv_obj_add_flag(ui_ZeroLinearBtn, LV_OBJ_FLAG_CHECKABLE | LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
     lv_obj_clear_flag(ui_ZeroLinearBtn, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
     lv_obj_set_style_bg_color(ui_ZeroLinearBtn, lv_color_hex(0x0700FF), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_ZeroLinearBtn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
 	lv_obj_add_event_cb(ui_ZeroLinearBtn, btnZeroLinear_event_handler, LV_EVENT_PRESSED, user_data);   /* Assign an event callback */
+    lv_obj_set_style_bg_color(ui_ZeroLinearBtn, lv_color_hex(0x06D9F1), LV_PART_MAIN | LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(ui_ZeroLinearBtn, 255, LV_PART_MAIN | LV_STATE_PRESSED);
 
-    ui_ZeroLinearLbl = lv_label_create(ui_ZeroLinearContainer);
+    ui_ZeroLinearLbl = lv_label_create(ui_ZeroLinearBtn);
     lv_obj_set_width(ui_ZeroLinearLbl, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_ZeroLinearLbl, LV_SIZE_CONTENT);    /// 1
     lv_obj_set_x(ui_ZeroLinearLbl, 1);
