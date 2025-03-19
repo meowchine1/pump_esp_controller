@@ -3,22 +3,26 @@
 #include "ui.h"
 #include "data_proc.h"
 
-
+#include "esp_log.h"
 extern aspep_t aspep_packet;
 extern request_status_t Requested;
-extern uint16_t ZeroL = 59577; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
-extern uint16_t AvLinear = 0;
-extern int32_t AvOilTemperature = 0;
-extern int32_t AvMotorTemperature = 0;
-extern int32_t AvBoardTemperature = 0;
+uint16_t ZeroL = 59577; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
+int16_t AvLinear = 0;
+int32_t AvOilTemperature = 0;
+int32_t AvMotorTemperature = 0;
+int32_t AvBoardTemperature = 0;
 
+extern uint16_t get_command(uint16_t command, uint16_t motor_id);
+extern uint32_t compute_header_crc(uint32_t headerPtr);
+
+static const char *LOG_TAG = "data_proc";
 int32_t CtoF(uint32_t *C) { // celsius to fahrenheit
 
   return (C[0] * 9 / 5) + 32;
 }
 
-void dataProc(void){
-  //ToDataProc
+void dataProc(void){ 
+  char str[50];
   float Torque;
   switch (Requested.type) { // Received packet parsing 
   case COMMAND:

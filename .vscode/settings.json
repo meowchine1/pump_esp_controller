@@ -9,6 +9,8 @@
         "string.h": "c",
         "ui.h": "c",
         "data_proc.h": "c",
-        "iosfwd": "c"
+        "iosfwd": "c",
+        "aspep.h": "c",
+        "stdio.h": "c"
     }
 }

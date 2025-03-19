@@ -48,11 +48,7 @@
 
  
 
-uint16_t ZeroL = 59577; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
-uint16_t AvLinear = 0;
-int32_t AvOilTemperature = 0;
-int32_t AvMotorTemperature = 0;
-int32_t AvBoardTemperature = 0;
+ 
 request_status_t Requested = {
     .type = REGISTERS, .status = RECIVED, .command = 0};
 int32_t CtoF(uint32_t *C);
@@ -116,7 +112,7 @@ static uint8_t const CRC4_Lookup4[] = {
 
 aspep_t aspep_packet;
 
-static const char *LOG_TAG = "sensor";
+static const char *LOG_TAG = "aspep";
 sensors_t sensors[SENSOR_LAST];
 
 uint32_t compute_header_crc(uint32_t headerPtr) {
@@ -229,8 +225,7 @@ uint8_t send_mcp_packet(void) {
   return sent;
 }
 
-uint8_t decode_reg_values(void) {
-  char str[50];
+uint8_t decode_reg_values(void) { 
   uint8_t el = 0;
   uint8_t ind = 4;
   uint8_t len_str;
@@ -271,8 +266,7 @@ uint8_t decode_reg_values(void) {
         ESP_LOGD(LOG_TAG, "ELS %s", aspep_packet.regs[i].str);
         el = aspep_packet.rx_data[ind++];
         // sprintf(aspep_packet.regs[i].str, "%s%c", aspep_packet.regs[i].str,
-        // (char)el);
-
+        // (char)el); 
         // sprintf(ch, "%c", (char)el);
         // aspep_packet.regs[i].str += ch;
 
