@@ -16,8 +16,7 @@ extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
 
 static const char *LOG_TAG = "data_proc";
-int32_t CtoF(uint32_t *C) { // celsius to fahrenheit
-
+int32_t CtoF(uint32_t *C) { // celsius to fahrenheit  
   return (C[0] * 9 / 5) + 32;
 }
 
