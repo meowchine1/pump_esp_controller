@@ -6,6 +6,9 @@
         "lv_hal_disp.h": "c",
         "lvgl_helpers.h": "c",
         "lv_demo_widgets.h": "c",
-        "string.h": "c"
+        "string.h": "c",
+        "ui.h": "c",
+        "data_proc.h": "c",
+        "iosfwd": "c"
     }
 }

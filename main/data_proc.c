@@ -1,0 +1,220 @@
+
+ 
+#include "ui.h"
+#include "data_proc.h"
+
+
+extern aspep_t aspep_packet;
+extern request_status_t Requested;
+extern uint16_t ZeroL = 59577; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
+extern uint16_t AvLinear = 0;
+extern int32_t AvOilTemperature = 0;
+extern int32_t AvMotorTemperature = 0;
+extern int32_t AvBoardTemperature = 0;
+
+int32_t CtoF(uint32_t *C) { // celsius to fahrenheit
+
+  return (C[0] * 9 / 5) + 32;
+}
+
+void dataProc(void){
+  //ToDataProc
+  float Torque;
+  switch (Requested.type) { // Received packet parsing 
+  case COMMAND:
+    // nothing
+    break;
+  case REGISTERS:
+    //  sensors[SENSOR_TEMP].value = aspep_packet.regs[0].value;
+    Torque = (float)aspep_packet.regs[11].value / 100;
+    sprintf(str, "%.2f", Torque); // LINEAR
+    lv_label_set_text(ui_TorqueNmValueLbl, str);
+    sprintf(str, "%d", (uint16_t)aspep_packet.regs[4].value / 8); // Speed RPM
+    lv_label_set_text(ui_SpeedRPMLbl, str);
+    sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value / 65); // Oil Pressure
+    lv_label_set_text(ui_PressureVolLblpsi, str);
+    sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value / 20); // Oil Pressure
+    lv_label_set_text(ui_PressureVolLblbar, str);
+    uint32_t OilTemp_temp; // Oil Temperature
+    OilTemp_temp = (uint32_t)(L_LowPassFilterBW)-1U;
+    OilTemp_temp *= (uint32_t)AvOilTemperature;
+    OilTemp_temp += aspep_packet.regs[2].value;
+    OilTemp_temp /= (uint32_t)L_LowPassFilterBW;
+    AvOilTemperature = (uint16_t)OilTemp_temp/ 426 - 40;  // In Celsium 
+    //sprintf(str, "%d°\r\n%d°",(int) AvOilTemperature, (int)AvOilTemperature * 5/9 + 32); // Oil Temperature
+    sprintf(str, "%d°",(int) AvOilTemperature); // Oil Temperature
+    lv_label_set_text(ui_LabelOilTemperature, str);
+    uint32_t MotorTemp_temp; // Motor Temperature
+    MotorTemp_temp = (uint32_t)(L_LowPassFilterBW)-1U;
+    MotorTemp_temp *= (uint32_t)AvMotorTemperature;
+    MotorTemp_temp += aspep_packet.regs[5].value;
+    MotorTemp_temp /= (uint32_t)L_LowPassFilterBW;
+    AvMotorTemperature = (uint16_t)MotorTemp_temp/ 387 - 151;  // In Celsium //Todo:
+//    sprintf(str, "%d°\r\n%d°", (int)AvMotorTemperature, (int)AvOilTemperature * 5/9 + 32); // Oil Temperature
+    sprintf(str, "%d°", (int)AvMotorTemperature); // Oil Temperature
+    lv_label_set_text(ui_LabelMotorTemperature, str);
+    uint32_t BoardTemp_temp; // Board Temperature
+    BoardTemp_temp = (uint32_t)(L_LowPassFilterBW)-1U;
+    BoardTemp_temp *= (uint32_t)AvBoardTemperature;
+    BoardTemp_temp += aspep_packet.regs[12].value;
+    BoardTemp_temp /= (uint32_t)L_LowPassFilterBW;
+    AvBoardTemperature = (uint16_t)BoardTemp_temp;  // In Celsium 
+    sprintf(str, "%d°C\r\n%d°F", (int)AvBoardTemperature, (int)AvOilTemperature * 5/9 + 32); // Oil Temperature
+    lv_label_set_text(ui_LabelBoardTemperature, str);
+    
+    
+    uint32_t L_temp; // Linear
+    L_temp = (uint32_t)(L_LowPassFilterBW)-1U;
+    L_temp *= (uint32_t)AvLinear;
+    L_temp += aspep_packet.regs[0].value;
+    L_temp /= (uint32_t)L_LowPassFilterBW;
+    AvLinear = (uint16_t)L_temp;
+    int32_t Linear = ZeroL - AvLinear;
+    if (Linear < 0)
+      Linear = 0;
+    if (Linear > 65535)
+      Linear = 65535;
+    float LinearInches, LinearSantims;    //  291,2711111   7398,286219
+    LinearInches = Linear * 8.86 / ZeroL; // / 7398.286219F;
+    LinearSantims = Linear * 22.5 /
+                    ZeroL; // / 2912.711111F; // 0 - ZeroL eq 0 - 22.5 cm | cm =
+    lv_obj_set_x(ui_Piston, (-185 + (365 * LinearSantims / 22.5)));
+    lv_slider_set_value(ui_SliderLinear, (int32_t)LinearSantims, LV_ANIM_OFF);
+    sprintf(str, "%.1f", LinearSantims); // LINEAR
+    lv_label_set_text(ui_ElongCmValueLbl, str);
+    sprintf(str, "%.1f", LinearInches); // LINEAR
+    lv_label_set_text(ui_ElongInchValueLbl, str);
+    uint16_t FlowPulses = aspep_packet.regs[6].value;
+    float ElongInches, ElongSantims;
+    ElongInches = FlowPulses * 0.03107F;
+    ElongSantims = FlowPulses * 0.07892F;
+    sprintf(str, "%.1f", ElongSantims); // FLOW cm
+    lv_label_set_text(ui_FlowCmLbl, str);
+    sprintf(str, "%.1f", ElongInches); // FLOW inch
+    lv_label_set_text(ui_FlowInchLbl, str);
+    uint16_t CrossState = aspep_packet.regs[7].value;
+    sprintf(str, "%04X", CrossState); // Cross state
+    lv_label_set_text(ui_Data, str);
+    int32_t tF = CtoF(&aspep_packet.regs[12].value);
+    lv_slider_set_value(ui_SliderBoardTemperature,
+                        (int32_t)aspep_packet.regs[12].value, LV_ANIM_OFF);
+    sprintf(str, "%d°C\n%d°F", (int)aspep_packet.regs[12].value,
+            (int)tF); // Board temperature
+    lv_label_set_text(ui_LabelBoardTemperature, str);
+
+    /*
+      sensors[SENSOR_VBUS_MAX].value = aspep_packet.regs[1].value;
+      sensors[SENSOR_VBUS_MIN].value = aspep_packet.regs[2].value;
+      sensors[SENSOR_FWD_ENERGY].value = (aspep_packet.regs[3].value);
+      sensors[SENSOR_BCK_ENERGY].value = (aspep_packet.regs[4].value);
+      sensors[SENSOR_FWD_TIME].value = (aspep_packet.regs[5].value) / 10;
+      sensors[SENSOR_BCK_TIME].value = (aspep_packet.regs[6].value) / 10;
+    */
+
+    break;
+  case FW_NAME:
+  case NONE:
+  default:
+    break;
+  }
+}
+
+void check_command(void) { //ToDataProc
+  if (Requested.status == COMMAND_REQUESTED) {
+    Requested.status = PREPARED;
+    Requested.type = COMMAND;
+  } else 
+    if (Requested.type == COMMAND) {
+      Requested.status = RECIVED;
+      Requested.type = REGISTERS;
+    }
+  }
+ 
+
+void create_data(void) { //ToDataProc
+  uint32_t packet = 0;
+  int len = 0;
+  int ind = 0;
+
+  union {
+    uint16_t source;
+    uint8_t res[2];
+  } b16;
+  union {
+    uint32_t source;
+    uint8_t res[4];
+  } b32;
+
+  /*  sensors[SENSOR_TEMP].value = aspep_packet.regs[0].value;
+      sensors[SENSOR_VBUS_MAX].value = aspep_packet.regs[1].value;
+      sensors[SENSOR_VBUS_MIN].value value = aspep_packet.regs[3].value;
+      sensors[SENSOR_BCK_ENERGY].value = aspep_packet.regs[4].value;
+      sensors[SENSOR_FWD_TIME].value = aspep_packet.regs[5].value;
+      sensors[SENSOR_BCK_TIME].value = aspep_packet.regs[6].value;
+   // список получаемых регситров в произвольном порядке
+        aspep_packet.regs[len++].id = MC_REG_HEATS_TEMP;
+          aspep_packet.regs[len++].id = MC_REG_VBUS_MAX;
+          aspep_packet.regs[len++].id = MC_REG_VBUS_MIN;
+          aspep_packet.regs[len++].id = MC_REG_NRGFRWD;
+          aspep_packet.regs[len++].id = MC_REG_NRGBACK;
+          aspep_packet.regs[len++].id = MC_REG_CUTTING_TIME;
+          aspep_packet.regs[len++].id = MC_REG_REVERSE_TIME;*/
+  switch (Requested.type) {
+  case FW_NAME:
+    aspep_packet.regs[len++].id = MC_REG_FW_NAME;
+    aspep_packet.regs_nums = len;
+    ESP_LOGD(LOG_TAG, "FW_NAME");
+    break;
+  case REGISTERS:
+    aspep_packet.regs[len++].id = MC_REG_LINEAR_VAL;      // 7889 Linear
+    aspep_packet.regs[len++].id = MC_REG_OIL_PRESSURE;    // 7761 oil pressure
+    aspep_packet.regs[len++].id = MC_REG_OIL_TEMPERATURE; // 7825 oil temperatue
+    aspep_packet.regs[len++].id = MC_REG_BUS_VOLTAGE;     // 1425 bus voltage
+    aspep_packet.regs[len++].id = MC_REG_HALL_SPEED;      // 3857 hall speed
+    aspep_packet.regs[len++].id = MC_REG_MOTOR_TEMPERATURE;// 7697 motor temperature
+    aspep_packet.regs[len++].id = MC_REG_FLOWMETER; // 7953 Flow meter
+    aspep_packet.regs[len++].id = MC_REG_CROSS_STATE;
+    aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM1;
+    aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM2;
+    aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM3;
+    aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM4;
+    aspep_packet.regs[len++].id = MC_REG_HEATS_TEMP;
+    //    aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER; // 32 bit
+    //    arrangement required //7001 motor power
+    aspep_packet.regs_nums = len;
+    ESP_LOGD(LOG_TAG, "REGISTERS");
+    aspep_packet.tx_data[ind++] =
+        (uint8_t)get_command(GET_DATA_ELEMENT, MOTOR_ID) & 0x00ff;
+    aspep_packet.tx_data[ind++] =
+        (uint8_t)get_command(GET_DATA_ELEMENT, MOTOR_ID) >> 8U;
+    break;
+  case COMMAND:
+    aspep_packet.regs[len++].id = MC_REG_CROSS_STATE;
+    aspep_packet.regs[len++].id = Requested.command; 
+    Requested.command = 0;
+    aspep_packet.regs_nums = len;
+    aspep_packet.tx_data[ind++] =
+        (uint8_t)get_command(SET_DATA_ELEMENT, MOTOR_ID) & 0x00ff;
+    aspep_packet.tx_data[ind++] =
+        (uint8_t)get_command(SET_DATA_ELEMENT, MOTOR_ID) >> 8U;
+
+    ESP_LOGD(LOG_TAG, "COMMAND");
+    break;
+  case NONE:
+  default:
+    aspep_packet.regs_nums = len;
+    break;
+  }
+
+  for (int i = 0; i < len; i++) {
+    b16.source = aspep_packet.regs[i].id;
+    aspep_packet.tx_data[ind++] = b16.res[0] | MOTOR_ID;
+    aspep_packet.tx_data[ind++] = b16.res[1];
+  }
+  aspep_packet.tx_data_length = ind;
+  aspep_packet.tx_data_type = DATA_PACKET;
+  packet = (DATA_PACKET | (((uint32_t)aspep_packet.tx_data_length) << 4U));
+  packet = compute_header_crc(packet);
+  b32.source = packet;
+  memcpy(aspep_packet.tx_header, b32.res, sizeof(b32.res));
+}

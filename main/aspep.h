@@ -9,6 +9,9 @@ extern "C" {
 #endif
 
 
+#define L_LowPassFilterBW 4
+
+
 #define MAX_REG 16                   // Максимальное число регистров при обьединении в пакет 
 
 #define MOTOR_ID 1
