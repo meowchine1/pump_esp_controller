@@ -48,6 +48,9 @@
 
 uint16_t ZeroL = 59577; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
 uint16_t AvLinear = 0;
+int32_t AvOilTemperature = 0;
+int32_t AvMotorTemperature = 0;
+int32_t AvBoardTemperature = 0;
 request_status_t Requested = {
     .type = REGISTERS, .status = RECIVED, .command = 0};
 int32_t CtoF(uint32_t *C);
@@ -164,7 +167,7 @@ void create_beacon(void) {
   } data;
   data.u = __bswap_32(0x05c30060);
   //memcpy(aspep_packet.tx_data, data.r, aspep_packet.tx_data_length);*/
-  *(uint32_t *)aspep_packet.tx_data = __bswap_32(0x05c30060);
+  *(uint32_t *)aspep_packet.tx_data = __bswap_32(0x05c30060); // По уму это значение надо получить от МС издесь использовать - при смене версии протокола перестанет работать
   //*(uint32_t *)aspep_packet.tx_data = (0x05c30060);
 }
 
@@ -187,7 +190,7 @@ uint16_t get_command(uint16_t command, uint16_t motor_id) {
   command |= motor_id;
   return command;
 }
-void check_command(void) {
+void check_command(void) { //ToDataProc
   if (Requested.status == COMMAND_REQUESTED) {
     Requested.status = PREPARED;
     Requested.type = COMMAND;
@@ -198,7 +201,7 @@ void check_command(void) {
     }
   }
 }
-void create_data(void) {
+void create_data(void) { //ToDataProc
   uint32_t packet = 0;
   int len = 0;
   int ind = 0;
@@ -375,6 +378,7 @@ uint8_t decode_reg_values(void) {
       return 0;
     }
   }
+  //ToDataProc
   float Torque;
   switch (Requested.type) { // Received packet parsing 
   case COMMAND:
@@ -387,11 +391,39 @@ uint8_t decode_reg_values(void) {
     lv_label_set_text(ui_TorqueNmValueLbl, str);
     sprintf(str, "%d", (uint16_t)aspep_packet.regs[4].value / 8); // Speed RPM
     lv_label_set_text(ui_SpeedRPMLbl, str);
-    sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value / 65); // Pressure
+    sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value / 65); // Oil Pressure
     lv_label_set_text(ui_PressureVolLblpsi, str);
-    sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value / 20); // Pressure
+    sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value / 20); // Oil Pressure
     lv_label_set_text(ui_PressureVolLblbar, str);
-    uint32_t L_temp;
+    uint32_t OilTemp_temp; // Oil Temperature
+    OilTemp_temp = (uint32_t)(L_LowPassFilterBW)-1U;
+    OilTemp_temp *= (uint32_t)AvOilTemperature;
+    OilTemp_temp += aspep_packet.regs[2].value;
+    OilTemp_temp /= (uint32_t)L_LowPassFilterBW;
+    AvOilTemperature = (uint16_t)OilTemp_temp/ 426 - 40;  // In Celsium 
+    //sprintf(str, "%d°\r\n%d°",(int) AvOilTemperature, (int)AvOilTemperature * 5/9 + 32); // Oil Temperature
+    sprintf(str, "%d°",(int) AvOilTemperature); // Oil Temperature
+    lv_label_set_text(ui_LabelOilTemperature, str);
+    uint32_t MotorTemp_temp; // Motor Temperature
+    MotorTemp_temp = (uint32_t)(L_LowPassFilterBW)-1U;
+    MotorTemp_temp *= (uint32_t)AvMotorTemperature;
+    MotorTemp_temp += aspep_packet.regs[5].value;
+    MotorTemp_temp /= (uint32_t)L_LowPassFilterBW;
+    AvMotorTemperature = (uint16_t)MotorTemp_temp/ 387 - 151;  // In Celsium //Todo:
+//    sprintf(str, "%d°\r\n%d°", (int)AvMotorTemperature, (int)AvOilTemperature * 5/9 + 32); // Oil Temperature
+    sprintf(str, "%d°", (int)AvMotorTemperature); // Oil Temperature
+    lv_label_set_text(ui_LabelMotorTemperature, str);
+    uint32_t BoardTemp_temp; // Board Temperature
+    BoardTemp_temp = (uint32_t)(L_LowPassFilterBW)-1U;
+    BoardTemp_temp *= (uint32_t)AvBoardTemperature;
+    BoardTemp_temp += aspep_packet.regs[12].value;
+    BoardTemp_temp /= (uint32_t)L_LowPassFilterBW;
+    AvBoardTemperature = (uint16_t)BoardTemp_temp;  // In Celsium 
+    sprintf(str, "%d°C\r\n%d°F", (int)AvBoardTemperature, (int)AvOilTemperature * 5/9 + 32); // Oil Temperature
+    lv_label_set_text(ui_LabelBoardTemperature, str);
+    
+    
+    uint32_t L_temp; // Linear
     L_temp = (uint32_t)(L_LowPassFilterBW)-1U;
     L_temp *= (uint32_t)AvLinear;
     L_temp += aspep_packet.regs[0].value;
