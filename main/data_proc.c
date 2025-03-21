@@ -7,7 +7,7 @@
 #include "widgets/lv_slider.h"
 extern aspep_t aspep_packet;
 extern request_status_t Requested;
-float ZeroL = 59578.181818F; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
+uint16_t ZeroL = 59578; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
 uint16_t AvLinear = 0;
 uint32_t AvOilTemperature = 0;
 uint32_t AvMotorTemperature = 0;
@@ -61,13 +61,12 @@ void dataProc(void){
     //ESP_LOGD(LOG_TAG, "MotorTemperature %d", (int)Temperature);
     lv_label_set_text(ui_LabelMotorTemperature, str);
     lv_slider_set_value(ui_SliderMotorTemperature, Temperature, LV_ANIM_OFF); 
-    uint32_t BoardTemp_temp; // Board Temperature
-    BoardTemp_temp = (uint32_t)(L_LowPassFilterBW)-1U;
-    BoardTemp_temp *= (uint32_t)AvBoardTemperature;
-    BoardTemp_temp += aspep_packet.regs[12].value;
-    BoardTemp_temp /= (uint32_t)L_LowPassFilterBW;
-    AvBoardTemperature = (uint16_t)BoardTemp_temp;  // In Celsium 
-    sprintf(str, "%d°C\n%d°F", (int)AvBoardTemperature, (int)(AvOilTemperature * 9 / 5) + 32); // Oil Temperature
+    
+    lv_slider_set_value(ui_SliderBoardTemperature, (int32_t)aspep_packet.regs[12].value, LV_ANIM_OFF);
+    sprintf(str, "%d°\n%d°", (int)aspep_packet.regs[12].value, (int)(aspep_packet.regs[12].value * 9 / 5)+32); // Board temperature
+    lv_label_set_text(ui_LabelBoardTemperature, str);
+
+
     lv_label_set_text(ui_LabelBoardTemperature, str);
     lv_slider_set_value(ui_SliderBoardTemperature, Temperature, LV_ANIM_OFF); 
     
@@ -77,7 +76,7 @@ void dataProc(void){
     L_temp += aspep_packet.regs[0].value;
     L_temp /= (uint32_t)L_LowPassFilterBW;
     AvLinear = (uint16_t)L_temp;
-    float Linear = ZeroL - AvLinear;
+    int32_t Linear = ZeroL - AvLinear;
     if (Linear < 0)
       Linear = 0;
     if (Linear > 65535)
@@ -87,7 +86,7 @@ void dataProc(void){
     LinearSantims = Linear * 22.5F / ZeroL; //  2912.711111F; // 0 - ZeroL eq 0 - 22.5 cm | cm =
     lv_obj_set_x(ui_Piston, (int16_t)((365 * LinearSantims / 22.5F)-185));
     lv_slider_set_value(ui_SliderLinear, (int32_t)LinearSantims*10, LV_ANIM_OFF);
-     ESP_LOGD(LOG_TAG, "LinearSlider %.3f", LinearSantims*10);
+     ESP_LOGD(LOG_TAG, "LinearSlider %.2f", LinearSantims);
     sprintf(str, "%.1f", LinearSantims); // LINEAR
     lv_label_set_text(ui_ElongCmValueLbl, str);
     sprintf(str, "%.1f", LinearInches); // LINEAR
@@ -103,13 +102,6 @@ void dataProc(void){
     uint16_t CrossState = aspep_packet.regs[7].value;
     sprintf(str, "%04X", CrossState); // Cross state
     lv_label_set_text(ui_Data, str);
-    int32_t tF = CtoF((int32_t*)&aspep_packet.regs[12].value);
-    lv_slider_set_value(ui_SliderBoardTemperature,
-                        (int32_t)aspep_packet.regs[12].value, LV_ANIM_OFF);
-    sprintf(str, "%d°C\n%d°F", (int)aspep_packet.regs[12].value,
-            (int)tF); // Board temperature
-    lv_label_set_text(ui_LabelBoardTemperature, str);
-
     /*
       sensors[SENSOR_VBUS_MAX].value = aspep_packet.regs[1].value;
       sensors[SENSOR_VBUS_MIN].value = aspep_packet.regs[2].value;

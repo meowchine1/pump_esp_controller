@@ -156,11 +156,10 @@ void btnValve2_event_handler(lv_event_t * e){
 }
 
 void btnZeroLinear_event_handler(lv_event_t * e){
-	ZeroL = AvLinear + 255; //offset to noise derivation
+	ZeroL = AvLinear; 
 	Requested.command = 0x0100;
     Requested.status = COMMAND_REQUESTED;
-	
-	}
+}
 	
 /**********************
  *   APPLICATION MAIN
