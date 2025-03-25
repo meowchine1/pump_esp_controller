@@ -41,7 +41,6 @@ lv_obj_t * ui_LabelTemperature;
 lv_obj_t * ui_LabelOilTemperature;
 lv_obj_t * ui_LabelMotorTemperature;
 lv_obj_t * ui_LabelBoardTemperature;
-lv_obj_t * ui_LabelTemperature1;
 lv_obj_t * ui_Valve2Container;
 lv_obj_t * ui_Valve2Btn;
 lv_obj_t * ui_Valve2Lbl;
