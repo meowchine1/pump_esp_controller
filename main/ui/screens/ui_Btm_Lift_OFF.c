@@ -314,51 +314,66 @@ void ui_Btm_Lift_OFF_screen_init(void)
 
     ui_TmperatureContainer = lv_obj_create(ui_Btm_Lift_OFF);
     lv_obj_remove_style_all(ui_TmperatureContainer);
-    lv_obj_set_width(ui_TmperatureContainer, 109);
+    lv_obj_set_width(ui_TmperatureContainer, 128);
     lv_obj_set_height(ui_TmperatureContainer, 69);
-    lv_obj_set_x(ui_TmperatureContainer, 341);
-    lv_obj_set_y(ui_TmperatureContainer, -65);
+    lv_obj_set_x(ui_TmperatureContainer, 333);
+    lv_obj_set_y(ui_TmperatureContainer, -62);
     lv_obj_set_align(ui_TmperatureContainer, LV_ALIGN_CENTER);
     lv_obj_clear_flag(ui_TmperatureContainer, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);      /// Flags
 
     ui_LabelTemperature = lv_label_create(ui_TmperatureContainer);
     lv_obj_set_width(ui_LabelTemperature, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_LabelTemperature, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_LabelTemperature, 5);
-    lv_obj_set_y(ui_LabelTemperature, 0);
-    lv_label_set_text(ui_LabelTemperature, "  Temperature\nOil Motor Board");
+    lv_obj_set_x(ui_LabelTemperature, -6);
+    lv_obj_set_y(ui_LabelTemperature, -40);
+    lv_obj_set_align(ui_LabelTemperature, LV_ALIGN_BOTTOM_RIGHT);
+    lv_label_set_text(ui_LabelTemperature, "  Temperature  \nOil Motor Board");
     lv_obj_set_style_text_color(ui_LabelTemperature, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(ui_LabelTemperature, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_align(ui_LabelTemperature, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_font(ui_LabelTemperature, &lv_font_montserrat_12, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_LabelOilTemperature = lv_label_create(ui_TmperatureContainer);
-    lv_obj_set_width(ui_LabelOilTemperature, 26);
+    lv_obj_set_width(ui_LabelOilTemperature, LV_SIZE_CONTENT);   /// 26
     lv_obj_set_height(ui_LabelOilTemperature, LV_SIZE_CONTENT);    /// 1
     lv_obj_set_x(ui_LabelOilTemperature, -72);
     lv_obj_set_y(ui_LabelOilTemperature, 0);
     lv_obj_set_align(ui_LabelOilTemperature, LV_ALIGN_BOTTOM_RIGHT);
-    lv_label_set_text(ui_LabelOilTemperature, "20°\n68°");
+    lv_label_set_text(ui_LabelOilTemperature, "000°\n000°");
     lv_obj_set_style_text_color(ui_LabelOilTemperature, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(ui_LabelOilTemperature, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_LabelMotorTemperature = lv_label_create(ui_TmperatureContainer);
-    lv_obj_set_width(ui_LabelMotorTemperature, 26);
+    lv_obj_set_width(ui_LabelMotorTemperature, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_LabelMotorTemperature, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_LabelMotorTemperature, -40);
+    lv_obj_set_x(ui_LabelMotorTemperature, -36);
     lv_obj_set_y(ui_LabelMotorTemperature, 0);
     lv_obj_set_align(ui_LabelMotorTemperature, LV_ALIGN_BOTTOM_RIGHT);
-    lv_label_set_text(ui_LabelMotorTemperature, "20°\n68°");
+    lv_label_set_text(ui_LabelMotorTemperature, "000°\n000°");
     lv_obj_set_style_text_color(ui_LabelMotorTemperature, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(ui_LabelMotorTemperature, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_LabelBoardTemperature = lv_label_create(ui_TmperatureContainer);
-    lv_obj_set_width(ui_LabelBoardTemperature, 35);
+    lv_obj_set_width(ui_LabelBoardTemperature, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_LabelBoardTemperature, LV_SIZE_CONTENT);    /// 1
+    lv_obj_set_x(ui_LabelBoardTemperature, 1);
+    lv_obj_set_y(ui_LabelBoardTemperature, 0);
     lv_obj_set_align(ui_LabelBoardTemperature, LV_ALIGN_BOTTOM_RIGHT);
-    lv_label_set_text(ui_LabelBoardTemperature, "20°C\n68°F");
+    lv_label_set_text(ui_LabelBoardTemperature, "000°\n000°");
     lv_obj_set_style_text_color(ui_LabelBoardTemperature, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(ui_LabelBoardTemperature, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    ui_LabelTemperature1 = lv_label_create(ui_TmperatureContainer);
+    lv_obj_set_width(ui_LabelTemperature1, LV_SIZE_CONTENT);   /// 1
+    lv_obj_set_height(ui_LabelTemperature1, LV_SIZE_CONTENT);    /// 1
+    lv_obj_set_x(ui_LabelTemperature1, -112);
+    lv_obj_set_y(ui_LabelTemperature1, -3);
+    lv_obj_set_align(ui_LabelTemperature1, LV_ALIGN_BOTTOM_RIGHT);
+    lv_label_set_text(ui_LabelTemperature1, "C\nF");
+    lv_obj_set_style_text_color(ui_LabelTemperature1, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_opa(ui_LabelTemperature1, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_align(ui_LabelTemperature1, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_LabelTemperature1, &lv_font_montserrat_12, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_Valve2Container = lv_obj_create(ui_Btm_Lift_OFF);
     lv_obj_remove_style_all(ui_Valve2Container);
@@ -465,9 +480,9 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_x(ui_SliderBoardTemperature, 379);
     lv_obj_set_y(ui_SliderBoardTemperature, 31);
     lv_obj_set_align(ui_SliderBoardTemperature, LV_ALIGN_CENTER);
-    lv_obj_set_style_bg_color(ui_SliderBoardTemperature, lv_color_hex(0xFFFF00), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_color(ui_SliderBoardTemperature, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_SliderBoardTemperature, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_grad_color(ui_SliderBoardTemperature, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_grad_color(ui_SliderBoardTemperature, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_grad_dir(ui_SliderBoardTemperature, LV_GRAD_DIR_VER, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     lv_obj_set_style_bg_color(ui_SliderBoardTemperature, lv_color_hex(0x0B00FF), LV_PART_KNOB | LV_STATE_DEFAULT);
@@ -483,9 +498,9 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_x(ui_SliderOilTemperature, 309);
     lv_obj_set_y(ui_SliderOilTemperature, 31);
     lv_obj_set_align(ui_SliderOilTemperature, LV_ALIGN_CENTER);
-    lv_obj_set_style_bg_color(ui_SliderOilTemperature, lv_color_hex(0xFFFF00), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_color(ui_SliderOilTemperature, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_SliderOilTemperature, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_grad_color(ui_SliderOilTemperature, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_grad_color(ui_SliderOilTemperature, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_grad_dir(ui_SliderOilTemperature, LV_GRAD_DIR_VER, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     lv_obj_set_style_bg_color(ui_SliderOilTemperature, lv_color_hex(0x0B00FF), LV_PART_KNOB | LV_STATE_DEFAULT);
@@ -501,9 +516,9 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_x(ui_SliderMotorTemperature, 344);
     lv_obj_set_y(ui_SliderMotorTemperature, 31);
     lv_obj_set_align(ui_SliderMotorTemperature, LV_ALIGN_CENTER);
-    lv_obj_set_style_bg_color(ui_SliderMotorTemperature, lv_color_hex(0xFFFF00), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_color(ui_SliderMotorTemperature, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_SliderMotorTemperature, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_grad_color(ui_SliderMotorTemperature, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_grad_color(ui_SliderMotorTemperature, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_grad_dir(ui_SliderMotorTemperature, LV_GRAD_DIR_VER, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     lv_obj_set_style_bg_color(ui_SliderMotorTemperature, lv_color_hex(0x0B00FF), LV_PART_KNOB | LV_STATE_DEFAULT);
