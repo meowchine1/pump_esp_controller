@@ -22,7 +22,7 @@ int32_t CtoF(int32_t *C) { // celsius to fahrenheit
 }
 
 void dataProc(void){ 
-  char str[50];
+  char str[80];
   float Torque;
   switch (Requested.type) { // Received packet parsing 
   case COMMAND:
@@ -35,16 +35,19 @@ void dataProc(void){
     lv_label_set_text(ui_TorqueNmValueLbl, str);
     sprintf(str, "%d", (uint16_t)aspep_packet.regs[4].value / 8); // Speed RPM
     lv_label_set_text(ui_SpeedRPMLbl, str);
-    sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value / 65); // Oil Pressure // todo: определить значения делителей
+    uint16_t pressure_psi = aspep_packet.regs[1].value * 10 / 58;
+    lv_slider_set_value(ui_SliderPressure, pressure_psi, LV_ANIM_OFF); 
+    sprintf(str, "%d", (uint16_t)pressure_psi); // Oil Pressure // todo: определить значения делителей
     lv_label_set_text(ui_PressureVolLblpsi, str);
-    sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value / 20); // Oil Pressure
+    sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value / 84); // Oil Pressure
     lv_label_set_text(ui_PressureVolLblbar, str);
-    uint32_t OilTemp_temp; // Oil Temperature
-    OilTemp_temp = (uint32_t)(L_LowPassFilterBW)-1U;
-    OilTemp_temp *= (uint32_t)AvOilTemperature;
-    OilTemp_temp += aspep_packet.regs[2].value;
-    OilTemp_temp /= (uint32_t)L_LowPassFilterBW;
-    AvOilTemperature = (uint16_t)OilTemp_temp;  
+    //uint32_t OilTemp_temp; // Oil Temperature
+    //OilTemp_temp = (uint32_t)(L_LowPassFilterBW)-1U;
+    //OilTemp_temp *= (uint32_t)AvOilTemperature;
+    //OilTemp_temp += aspep_packet.regs[2].value;
+    //OilTemp_temp /= (uint32_t)L_LowPassFilterBW;
+    //AvOilTemperature = (uint16_t)OilTemp_temp;  
+    AvOilTemperature = aspep_packet.regs[2].value;  
     int32_t Temperature = AvOilTemperature / 425 - 40;// In Celsium 
     sprintf(str, "%d°\n%d°",(int) Temperature, (int)(Temperature * 9 / 5) + 32); // Oil Temperature
     //ESP_LOGD(LOG_TAG, "OilTemperature %d", (int)Temperature);
@@ -70,12 +73,13 @@ void dataProc(void){
     lv_label_set_text(ui_LabelBoardTemperature, str);
     lv_slider_set_value(ui_SliderBoardTemperature, Temperature, LV_ANIM_OFF); 
     
-    uint32_t L_temp; // Linear
-    L_temp = (uint32_t)(L_LowPassFilterBW)-1U;
-    L_temp *= (uint32_t)AvLinear;
-    L_temp += aspep_packet.regs[0].value;
-    L_temp /= (uint32_t)L_LowPassFilterBW;
-    AvLinear = (uint16_t)L_temp;
+    //uint32_t L_temp; // Linear
+    //L_temp = (uint32_t)(L_LowPassFilterBW)-1U;
+    //L_temp *= (uint32_t)AvLinear;
+    //L_temp += aspep_packet.regs[0].value;
+    //L_temp /= (uint32_t)L_LowPassFilterBW;
+    //AvLinear = (uint16_t)L_temp;
+    AvLinear = aspep_packet.regs[0].value;
     int32_t Linear = ZeroL - AvLinear;
     if (Linear < 0)
       Linear = 0;
@@ -93,14 +97,20 @@ void dataProc(void){
     lv_label_set_text(ui_ElongInchValueLbl, str);
     uint16_t FlowPulses = aspep_packet.regs[6].value;
     float ElongInches, ElongSantims;
-    ElongInches = FlowPulses * 0.0078564305F; // 0,015712861f - для одного цилиндра 
+    ElongInches = FlowPulses *  0.0078564305F; // 0,015712861f - для одного цилиндра 
     ElongSantims = FlowPulses * 0.01995533347F; 
+    //ElongInches = FlowPulses *  0.007572524F; // Retract
+    //ElongSantims = FlowPulses * 0.019234212F;
     sprintf(str, "%.1f", ElongSantims); // FLOW cm
     lv_label_set_text(ui_FlowCmLbl, str);
     sprintf(str, "%.1f", ElongInches); // FLOW inch
     lv_label_set_text(ui_FlowInchLbl, str);
     uint16_t CrossState = aspep_packet.regs[7].value;
-    sprintf(str, "%04X", CrossState); // Cross state
+    uint16_t Vbat = aspep_packet.regs[3].value;
+    uint16_t Tcpu = aspep_packet.regs[8].value/1000;
+    uint16_t Vcpu = aspep_packet.regs[9].value;
+    uint16_t Vref = aspep_packet.regs[10].value;
+    sprintf(str, "%04X\nBat %dV Cross %d°\nVbat %dmV Vref %dmV", CrossState, Vbat, Tcpu, Vcpu, Vref); // Cross state
     lv_label_set_text(ui_Data, str);
     /*
       sensors[SENSOR_VBUS_MAX].value = aspep_packet.regs[1].value;
