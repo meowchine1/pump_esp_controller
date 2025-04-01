@@ -12,7 +12,7 @@ uint16_t AvLinear = 0;
 uint32_t AvOilTemperature = 0;
 uint32_t AvMotorTemperature = 0;
 uint32_t AvBoardTemperature = 0;
-
+uint16_t CrossState;
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
 
@@ -105,7 +105,7 @@ void dataProc(void){
     lv_label_set_text(ui_FlowCmLbl, str);
     sprintf(str, "%.1f", ElongInches); // FLOW inch
     lv_label_set_text(ui_FlowInchLbl, str);
-    uint16_t CrossState = aspep_packet.regs[7].value;
+    CrossState = aspep_packet.regs[7].value;
     uint16_t Vbat = aspep_packet.regs[3].value;
     uint16_t Tcpu = aspep_packet.regs[8].value/1000;
     uint16_t Vcpu = aspep_packet.regs[9].value;

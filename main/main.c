@@ -14,6 +14,7 @@
 #include <string.h>
 
 //#include "core/lv_event.h"
+#include "core/lv_obj.h"
 #include "driver/gpio.h"
 #include "driver/uart.h"
 #include "esp_freertos_hooks.h"
@@ -28,6 +29,8 @@
 #include "aspep.h"
 #include "lvgl.h"
 #include "lvgl_helpers.h"
+#include "disp_proc.h"
+#include "data_proc.h"
 
 #ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
 #if defined CONFIG_LV_USE_DEMO_WIDGETS
@@ -92,72 +95,42 @@ void uart_write(const char *data) {
 */
 
  void btnStart_event_handler(lv_event_t * e) {
-	 static uint32_t color = 0xFF0000;
-	 static uint8_t state_start = 1;
-     switch (state_start) {
-	 case 1:
-		 Requested.command = 0x0002;
-		 state_start = 0;
-	 break;
-	 case 0:
-		 Requested.command = 0x0200;
-		 state_start = 1;
-	 break;
+	 if(LV_STATE_CHECKED == lv_obj_get_state(ui_StartMotorBtn)){
+	 	Requested.command = SET_BIT(CrossState, ButtonMotorPressed); 
+	 }
+	 if(LV_STATE_DEFAULT == lv_obj_get_state(ui_StartMotorBtn)){
+		Requested.command = CLEAR_BIT(CrossState, ButtonMotorPressed);  
 	 }
      Requested.status = COMMAND_REQUESTED;
-	 color = 0xFFFF00 - color;
- //    lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
-     if (color == 0xFF0000){
-		     lv_label_set_text(ui_StartMotorLbl, "START\nMOTOR");
-	 }else{
-		     lv_label_set_text(ui_StartMotorLbl, "STOP\nMOTOR");
-	 }
-     ESP_LOGD(TAG_LVGL, "PRESSED START 0x%04X color 0x%08X !!!!!!!!!",(unsigned int)Requested.command, (unsigned int)color);
+     ESP_LOGD(TAG_LVGL, "PRESSED MOTOR");
    }
    
 void btnValve1_event_handler(lv_event_t * e){
-	 static uint32_t color = 0x00FF00;
-     static uint8_t state_Valve1 = 1;
-     switch (state_Valve1) {
-	 case 1:
-		 Requested.command = 0x0004;
-		 state_Valve1 = 0;
-	 break;
-	 case 0:
-		 Requested.command = 0x0400;
-		 state_Valve1 = 1;
-	 break;
+	 if(LV_STATE_CHECKED == lv_obj_get_state(ui_Valve1Btn)){
+	 	Requested.command = SET_BIT(CrossState, ButtonElongPressed); 
+	 }
+	 if(LV_STATE_DEFAULT == lv_obj_get_state(ui_Valve1Btn)){
+		Requested.command = CLEAR_BIT(CrossState, ButtonElongPressed); 
 	 }
      Requested.status = COMMAND_REQUESTED;
-     color = 0xFFFF00 - color;
- //    lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
-
-     ESP_LOGD(TAG_LVGL, "PRESSED VALVE 1 0x%04X color 0x%08X !!!!!!!!!", (unsigned int)Requested.command, (unsigned int)color);
+     ESP_LOGD(TAG_LVGL, "PRESSED VALVE 1 ");
 }
 
 void btnValve2_event_handler(lv_event_t * e){
-	 static uint32_t color = 0x00FF00;
-     static uint8_t state_Valve2 = 1;
-     switch (state_Valve2) {
-	 case 1:
-		 Requested.command = 0x0008;
-		 state_Valve2 = 0;
-	 break;
-	 case 0:
-		 Requested.command = 0x0800;
-		 state_Valve2 = 1;
-	 break; 
-     }
+	 if(LV_STATE_CHECKED == lv_obj_get_state(ui_Valve2Btn)){
+	 	Requested.command = SET_BIT(CrossState, ButtonRetractPressed); 
+	 }
+	 if(LV_STATE_DEFAULT == lv_obj_get_state(ui_Valve2Btn)){
+		Requested.command = CLEAR_BIT(CrossState, ButtonRetractPressed); 
+	 }
      Requested.status = COMMAND_REQUESTED;
-     color = 0xFFFF00 - color;
-//     lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
-
-     ESP_LOGD(TAG_LVGL, "PRESSED VALVE 2 0x%04X color 0x%08X !!!!!!!!!", (unsigned int)Requested.command, (unsigned int)color);
+     ESP_LOGD(TAG_LVGL, "PRESSED VALVE 2 ");
 }
 
 void btnZeroLinear_event_handler(lv_event_t * e){
 	ZeroL = AvLinear; 
-	Requested.command = 0x0100;
+	Requested.command = SET_BIT(CrossState, ZeroLinear_cmd);
+	//Requested.command = 0x0100;
     Requested.status = COMMAND_REQUESTED;
 }
 	
