@@ -5,7 +5,7 @@
 
 #include "ui.h"
 #include "ui_helpers.h"
-
+#include "esp_log.h"
 ///////////////////// VARIABLES ////////////////////
 void LogoMove_Animation(lv_obj_t * TargetObject, int delay);
 
@@ -35,6 +35,7 @@ void ui_event_StartMotorBtn(lv_event_t * e);
 lv_obj_t * ui_StartMotorBtn;
 lv_obj_t * ui_StartMotorLbl;
 lv_obj_t * ui_Valve1Container;
+void ui_event_Valve1Btn(lv_event_t * e);
 lv_obj_t * ui_Valve1Btn;
 lv_obj_t * ui_Valve1Lbl;
 lv_obj_t * ui_TmperatureContainer;
@@ -44,6 +45,7 @@ lv_obj_t * ui_LabelMotorTemperature;
 lv_obj_t * ui_LabelBoardTemperature;
 lv_obj_t * ui_LabelTemperature1;
 lv_obj_t * ui_Valve2Container;
+void ui_event_Valve2Btn(lv_event_t * e);
 lv_obj_t * ui_Valve2Btn;
 lv_obj_t * ui_Valve2Lbl;
 lv_obj_t * ui_SpeedLbl;
@@ -60,6 +62,7 @@ lv_obj_t * ui_PressureLblbar;
 lv_obj_t * ui_PressureVolLblpsi;
 lv_obj_t * ui_PressureLblrpm;
 lv_obj_t * ui_ZeroLinearContainer;
+void ui_event_ZeroLinearBtn(lv_event_t * e);
 lv_obj_t * ui_ZeroLinearBtn;
 lv_obj_t * ui_ZeroLinearLbl;
 // CUSTOM VARIABLES
@@ -115,9 +118,48 @@ void ui_event_StartMotorBtn(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * target = lv_event_get_target(e);
+    ESP_LOGD("TEST", "PRESSED MOTOR %d", event_code);
 
     if(event_code == LV_EVENT_VALUE_CHANGED &&  lv_obj_has_state(target, LV_STATE_CHECKED)) {
-        btnStart_event_handler(e);
+        btnMotor_checked(e);
+    }
+    if(event_code == LV_EVENT_VALUE_CHANGED &&  !lv_obj_has_state(target, LV_STATE_CHECKED)) {
+        btnMotor_unchecked(e);
+    }
+}
+
+void ui_event_Valve1Btn(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+    lv_obj_t * target = lv_event_get_target(e);
+
+    if(event_code == LV_EVENT_VALUE_CHANGED &&  lv_obj_has_state(target, LV_STATE_CHECKED)) {
+        btnValve1_checked(e);
+    }
+    if(event_code == LV_EVENT_VALUE_CHANGED &&  !lv_obj_has_state(target, LV_STATE_CHECKED)) {
+        btnValve1_unchecked(e);
+    }
+}
+
+void ui_event_Valve2Btn(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+    lv_obj_t * target = lv_event_get_target(e);
+
+    if(event_code == LV_EVENT_VALUE_CHANGED &&  lv_obj_has_state(target, LV_STATE_CHECKED)) {
+        btnValve2_checked(e);
+    }
+    if(event_code == LV_EVENT_VALUE_CHANGED &&  !lv_obj_has_state(target, LV_STATE_CHECKED)) {
+        btnValve2_unchecked(e);
+    }
+}
+
+void ui_event_ZeroLinearBtn(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+
+    if(event_code == LV_EVENT_CLICKED) {
+        btnZeroLinear_event_handler(e);
     }
 }
 

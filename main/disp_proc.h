@@ -17,3 +17,13 @@
 #define	ValveRetractActiv			0x2000  //13
 #define	MotorRun					0x4000  //14
 #define	Reserved					0x8000  //15
+
+
+
+void btnStartON(void);
+void btnStartOFF(void);
+void btnValve1ON(void);
+void btnValve1OFF(void);
+void btnValve2ON(void);
+void btnValve2OFF(void);
+void btnZeroLinear(void);

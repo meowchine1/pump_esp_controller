@@ -50,11 +50,11 @@
 /*********************
  *      DEFINES
  *********************/
-#define TAG                     "LVGL"
+#define TAG                     "MAIN:"
 #define LV_TICK_PERIOD_MS       1
 #define portTICK_RATE_MS        30
 // #define fwef CONFIG_LV_HOR_RES_MAX
-#define TAG_LVGL                     "LVGL"
+#define TAG_LVGL                     "LVGL:"
 extern request_status_t Requested;
 uint32_t  * user_data;
 extern uint16_t ZeroL;
@@ -94,48 +94,7 @@ void uart_write(const char *data) {
 
 */
 
- void btnStart_event_handler(lv_event_t * e) {
-	 lv_state_t state = lv_obj_get_state(ui_StartMotorBtn);
-	 if(READ_BIT(state,LV_STATE_CHECKED == LV_STATE_CHECKED)){
-	 	Requested.command = SET_BIT(CrossState, ButtonMotorPressed); 
-	 	lv_label_set_text(ui_StartMotorLbl, "STOP\nMOTOR");
-	 }else{
-		Requested.command = CLEAR_BIT(CrossState, ButtonMotorPressed);  
-	 	lv_label_set_text(ui_StartMotorLbl, "START\nMOTOR");
-	 }
-     Requested.status = COMMAND_REQUESTED;
-     ESP_LOGD(TAG_LVGL, "PRESSED MOTOR %d", (int) state);
-   }
-   
-void btnValve1_event_handler(lv_event_t * e){
-	 lv_state_t state = lv_obj_get_state(ui_Valve1Btn);
-	 if(LV_STATE_CHECKED == READ_BIT(state,LV_STATE_CHECKED)){
-	 	Requested.command = SET_BIT(CrossState, ButtonElongPressed); 
-	 }else{
-		Requested.command = CLEAR_BIT(CrossState, ButtonElongPressed); 
-	 }
-     Requested.status = COMMAND_REQUESTED;
-     ESP_LOGD(TAG_LVGL, "PRESSED VALVE 1 %d", (int) state);
-}
-
-void btnValve2_event_handler(lv_event_t * e){
-	 lv_state_t state = lv_obj_get_state(ui_Valve2Btn);
-	 if(LV_STATE_CHECKED == READ_BIT(state,LV_STATE_CHECKED)){
-	 	Requested.command = SET_BIT(CrossState, ButtonRetractPressed); 
-	 }else{
-		Requested.command = CLEAR_BIT(CrossState, ButtonRetractPressed); 
-	 }
-     Requested.status = COMMAND_REQUESTED;
-     ESP_LOGD(TAG_LVGL, "PRESSED VALVE 2 ");
-}
-
-void btnZeroLinear_event_handler(lv_event_t * e){
-	ZeroL = AvLinear; 
-	Requested.command = SET_BIT(CrossState, ZeroLinear_cmd);
-	//Requested.command = 0x0100;
-    Requested.status = COMMAND_REQUESTED;
-}
-	
+ 	
 /**********************
  *   APPLICATION MAIN
  **********************/

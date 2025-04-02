@@ -4,8 +4,55 @@
 // Project name: Pump_Display_1
 
 #include "ui.h"
+#include "disp_proc.h"
+
 
 void btnStart_event_handler(lv_event_t * e)
 {
 	// Your code here
+}
+
+void btnValve1_event_handler(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnValve2_event_handler(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnZeroLinear_event_handler(lv_event_t * e)
+{
+	void btnZeroLinear(void);
+}
+
+void btnMotor_checked(lv_event_t * e)
+{
+	void btnStartON(void);
+}
+
+void btnMotor_unchecked(lv_event_t * e)
+{
+	void btnStartOFF(void);
+}
+
+void btnValve1_checked(lv_event_t * e)
+{
+	void btnValve1ON(void);
+}
+
+void btnValve1_unchecked(lv_event_t * e)
+{
+	void btnValve1OFF(void);
+}
+
+void btnValve2_checked(lv_event_t * e)
+{
+	void btnValve2ON(void);
+}
+
+void btnValve2_unchecked(lv_event_t * e)
+{
+	void btnValve2OFF(void);
 }

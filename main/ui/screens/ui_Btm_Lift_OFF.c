@@ -4,15 +4,6 @@
 // Project name: Pump_Display_1
 
 #include "../ui.h"
-#include "aspep.h"
-#include "esp_log.h"
-#include <stdint.h>
-
-extern uint32_t * user_data;
-void btnStart_event_handler(lv_event_t * e);
-void btnValve1_event_handler(lv_event_t * e);
-void btnValve2_event_handler(lv_event_t * e);
-void btnZeroLinear_event_handler(lv_event_t * e);
 
 void ui_Btm_Lift_OFF_screen_init(void)
 {
@@ -611,5 +602,8 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_style_text_font(ui_ZeroLinearLbl, &lv_font_montserrat_22, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     lv_obj_add_event_cb(ui_StartMotorBtn, ui_event_StartMotorBtn, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(ui_Valve1Btn, ui_event_Valve1Btn, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(ui_Valve2Btn, ui_event_Valve2Btn, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(ui_ZeroLinearBtn, ui_event_ZeroLinearBtn, LV_EVENT_ALL, NULL);
 
 }
