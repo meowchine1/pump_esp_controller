@@ -95,32 +95,34 @@ void uart_write(const char *data) {
 */
 
  void btnStart_event_handler(lv_event_t * e) {
-	 if(LV_STATE_CHECKED == lv_obj_get_state(ui_StartMotorBtn)){
+	 lv_state_t state = lv_obj_get_state(ui_StartMotorBtn);
+	 if(READ_BIT(state,LV_STATE_CHECKED == LV_STATE_CHECKED)){
 	 	Requested.command = SET_BIT(CrossState, ButtonMotorPressed); 
-	 }
-	 if(LV_STATE_DEFAULT == lv_obj_get_state(ui_StartMotorBtn)){
+	 	lv_label_set_text(ui_StartMotorLbl, "STOP\nMOTOR");
+	 }else{
 		Requested.command = CLEAR_BIT(CrossState, ButtonMotorPressed);  
+	 	lv_label_set_text(ui_StartMotorLbl, "START\nMOTOR");
 	 }
      Requested.status = COMMAND_REQUESTED;
-     ESP_LOGD(TAG_LVGL, "PRESSED MOTOR");
+     ESP_LOGD(TAG_LVGL, "PRESSED MOTOR %d", (int) state);
    }
    
 void btnValve1_event_handler(lv_event_t * e){
-	 if(LV_STATE_CHECKED == lv_obj_get_state(ui_Valve1Btn)){
+	 lv_state_t state = lv_obj_get_state(ui_Valve1Btn);
+	 if(LV_STATE_CHECKED == READ_BIT(state,LV_STATE_CHECKED)){
 	 	Requested.command = SET_BIT(CrossState, ButtonElongPressed); 
-	 }
-	 if(LV_STATE_DEFAULT == lv_obj_get_state(ui_Valve1Btn)){
+	 }else{
 		Requested.command = CLEAR_BIT(CrossState, ButtonElongPressed); 
 	 }
      Requested.status = COMMAND_REQUESTED;
-     ESP_LOGD(TAG_LVGL, "PRESSED VALVE 1 ");
+     ESP_LOGD(TAG_LVGL, "PRESSED VALVE 1 %d", (int) state);
 }
 
 void btnValve2_event_handler(lv_event_t * e){
-	 if(LV_STATE_CHECKED == lv_obj_get_state(ui_Valve2Btn)){
+	 lv_state_t state = lv_obj_get_state(ui_Valve2Btn);
+	 if(LV_STATE_CHECKED == READ_BIT(state,LV_STATE_CHECKED)){
 	 	Requested.command = SET_BIT(CrossState, ButtonRetractPressed); 
-	 }
-	 if(LV_STATE_DEFAULT == lv_obj_get_state(ui_Valve2Btn)){
+	 }else{
 		Requested.command = CLEAR_BIT(CrossState, ButtonRetractPressed); 
 	 }
      Requested.status = COMMAND_REQUESTED;
