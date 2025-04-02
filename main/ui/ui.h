@@ -38,6 +38,7 @@ extern lv_obj_t * ui_FlowInchLbl;
 extern lv_obj_t * ui_ElongCmValueLbl;
 extern lv_obj_t * ui_ElongInchValueLbl;
 extern lv_obj_t * ui_StartContainer;
+void ui_event_StartMotorBtn(lv_event_t * e);
 extern lv_obj_t * ui_StartMotorBtn;
 extern lv_obj_t * ui_StartMotorLbl;
 extern lv_obj_t * ui_Valve1Container;

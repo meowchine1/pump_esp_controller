@@ -31,6 +31,7 @@ lv_obj_t * ui_FlowInchLbl;
 lv_obj_t * ui_ElongCmValueLbl;
 lv_obj_t * ui_ElongInchValueLbl;
 lv_obj_t * ui_StartContainer;
+void ui_event_StartMotorBtn(lv_event_t * e);
 lv_obj_t * ui_StartMotorBtn;
 lv_obj_t * ui_StartMotorLbl;
 lv_obj_t * ui_Valve1Container;
@@ -110,6 +111,16 @@ void LogoMove_Animation(lv_obj_t * TargetObject, int delay)
 }
 
 ///////////////////// FUNCTIONS ////////////////////
+void ui_event_StartMotorBtn(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+    lv_obj_t * target = lv_event_get_target(e);
+
+    if(event_code == LV_EVENT_VALUE_CHANGED &&  lv_obj_has_state(target, LV_STATE_CHECKED)) {
+        btnStart_event_handler(e);
+    }
+}
+
 void ui_event____initial_actions0(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);

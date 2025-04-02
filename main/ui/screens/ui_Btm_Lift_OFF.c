@@ -257,7 +257,6 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_opa(ui_StartMotorBtn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_width(ui_StartMotorBtn, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
-	lv_obj_add_event_cb(ui_StartMotorBtn, btnStart_event_handler, LV_EVENT_PRESSED, user_data);   /* Assign an event callback */
     lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_CHECKED);
     lv_obj_set_style_border_opa(ui_StartMotorBtn, 255, LV_PART_MAIN | LV_STATE_CHECKED);
 
@@ -296,7 +295,6 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_opa(ui_Valve1Btn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_width(ui_Valve1Btn, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
-	lv_obj_add_event_cb(ui_Valve1Btn, btnValve1_event_handler, LV_EVENT_PRESSED, user_data);   /* Assign an event callback */
     lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_CHECKED);
     lv_obj_set_style_border_opa(ui_Valve1Btn, 255, LV_PART_MAIN | LV_STATE_CHECKED);
 
@@ -397,7 +395,6 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_opa(ui_Valve2Btn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_width(ui_Valve2Btn, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
-	lv_obj_add_event_cb(ui_Valve2Btn, btnValve2_event_handler, LV_EVENT_PRESSED, user_data);   /* Assign an event callback */
     lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_CHECKED);
     lv_obj_set_style_border_opa(ui_Valve2Btn, 255, LV_PART_MAIN | LV_STATE_CHECKED);
 
@@ -598,7 +595,6 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_clear_flag(ui_ZeroLinearBtn, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
     lv_obj_set_style_bg_color(ui_ZeroLinearBtn, lv_color_hex(0x0700FF), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_ZeroLinearBtn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-	lv_obj_add_event_cb(ui_ZeroLinearBtn, btnZeroLinear_event_handler, LV_EVENT_PRESSED, user_data);   /* Assign an event callback */
     lv_obj_set_style_bg_color(ui_ZeroLinearBtn, lv_color_hex(0x06D9F1), LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(ui_ZeroLinearBtn, 255, LV_PART_MAIN | LV_STATE_PRESSED);
 
@@ -614,5 +610,6 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_style_text_align(ui_ZeroLinearLbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_font(ui_ZeroLinearLbl, &lv_font_montserrat_22, LV_PART_MAIN | LV_STATE_DEFAULT);
 
+    lv_obj_add_event_cb(ui_StartMotorBtn, ui_event_StartMotorBtn, LV_EVENT_ALL, NULL);
 
 }
