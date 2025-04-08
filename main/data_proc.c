@@ -1,8 +1,9 @@
 
  
+#include "core/lv_obj.h"
 #include "ui.h"
 #include "data_proc.h"
-
+#include "lvgl.h"
 #include "esp_log.h"
 #include "widgets/lv_slider.h"
 extern aspep_t aspep_packet;
@@ -12,14 +13,15 @@ uint16_t AvLinear = 0;
 uint32_t AvOilTemperature = 0;
 uint32_t AvMotorTemperature = 0;
 uint32_t AvBoardTemperature = 0;
-uint16_t CrossState;
+uint16_t CrossState = 0; 
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
 
-static const char *LOG_TAG = "DATA:";
+static const char *LOG_TAG = "DATA";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit  
   return (*C * 9 / 5) + 32;
 }
+extern void CheckCrossStatesChanges(void);
 
 void dataProc(void){ 
   char str[80];
@@ -105,7 +107,9 @@ void dataProc(void){
     lv_label_set_text(ui_FlowCmLbl, str);
     sprintf(str, "%.1f", ElongInches); // FLOW inch
     lv_label_set_text(ui_FlowInchLbl, str);
-    CrossState = aspep_packet.regs[7].value;
+//    CrossState = aspep_packet.regs[7].value;
+    // Check states changes
+    CheckCrossStatesChanges();
     uint16_t Vbat = aspep_packet.regs[3].value;
     uint16_t Tcpu = aspep_packet.regs[8].value/1000;
     uint16_t Vcpu = aspep_packet.regs[9].value;
@@ -133,10 +137,11 @@ void check_command(void) { //ToDataProc
   if (Requested.status == COMMAND_REQUESTED) {
     Requested.status = PREPARED;
     Requested.type = COMMAND;
-  } else 
+  } else {
     if (Requested.type == COMMAND) {
       Requested.status = RECIVED;
       Requested.type = REGISTERS;
+      }
     }
   }
  

@@ -118,7 +118,6 @@ void ui_event_StartMotorBtn(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * target = lv_event_get_target(e);
-    ESP_LOGD("TEST", "PRESSED MOTOR %d", event_code);
 
     if(event_code == LV_EVENT_VALUE_CHANGED &&  lv_obj_has_state(target, LV_STATE_CHECKED)) {
         btnMotor_checked(e);
@@ -158,7 +157,7 @@ void ui_event_ZeroLinearBtn(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
 
-    if(event_code == LV_EVENT_CLICKED) {
+    if(event_code == LV_EVENT_PRESSED) {
         btnZeroLinear_event_handler(e);
     }
 }

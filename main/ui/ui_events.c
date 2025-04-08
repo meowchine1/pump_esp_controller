@@ -24,35 +24,35 @@ void btnValve2_event_handler(lv_event_t * e)
 
 void btnZeroLinear_event_handler(lv_event_t * e)
 {
-	void btnZeroLinear(void);
+	btnZeroLinear();
 }
 
 void btnMotor_checked(lv_event_t * e)
 {
-	void btnStartON(void);
+	btnStartON();
 }
 
 void btnMotor_unchecked(lv_event_t * e)
 {
-	void btnStartOFF(void);
+	btnStartOFF();
 }
 
 void btnValve1_checked(lv_event_t * e)
 {
-	void btnValve1ON(void);
+	btnValve1ON();
 }
 
 void btnValve1_unchecked(lv_event_t * e)
 {
-	void btnValve1OFF(void);
+	btnValve1OFF();
 }
 
 void btnValve2_checked(lv_event_t * e)
 {
-	void btnValve2ON(void);
+	btnValve2ON();
 }
 
 void btnValve2_unchecked(lv_event_t * e)
 {
-	void btnValve2OFF(void);
+	btnValve2OFF();
 }
