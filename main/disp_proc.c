@@ -12,8 +12,27 @@ extern aspep_t aspep_packet;
 extern uint32_t millis(void);
 extern uint16_t CrossState;
 
+void ButtonStates(void) {
+  if ((lv_obj_has_state(ui_StartMotorBtn, LV_STATE_CHECKED) == true)) {
+    SET_BIT(CrossState, ButtonMotorDisp);
+  } else {
+    CLEAR_BIT(CrossState, ButtonMotorDisp);
+  }
+  if ((lv_obj_has_state(ui_Valve1Btn, LV_STATE_CHECKED) == true)) {
+    SET_BIT(CrossState, ButtonElongDisp);
+  } else {
+    CLEAR_BIT(CrossState, ButtonElongDisp);
+  }
+  if ((lv_obj_has_state(ui_Valve2Btn, LV_STATE_CHECKED) == true)) {
+    SET_BIT(CrossState, ButtonRetractDisp);
+  } else {
+    CLEAR_BIT(CrossState, ButtonRetractDisp);
+  }
+}
+
 void btnStartON(void) {
-  SET_BIT(CrossState, ButtonMotor0);
+  SET_BIT(CrossState, ButtonMotorDisp);
+  //  ButtonStates();
   Requested.command = CrossState;
   lv_label_set_text(ui_StartMotorLbl, "STOP\nMOTOR");
   Requested.status = COMMAND_REQUESTED;
@@ -21,7 +40,8 @@ void btnStartON(void) {
 }
 
 void btnStartOFF(void) {
-  CLEAR_BIT(CrossState, ButtonMotor0);
+  CLEAR_BIT(CrossState, ButtonMotorDisp);
+  //  ButtonStates();
   Requested.command = CrossState;
   lv_label_set_text(ui_StartMotorLbl, "START\nMOTOR");
   Requested.status = COMMAND_REQUESTED;
@@ -29,28 +49,32 @@ void btnStartOFF(void) {
 }
 
 void btnValve1ON(void) {
-  SET_BIT(CrossState, ButtonElong0);
+  SET_BIT(CrossState, ButtonElongDisp);
+  //  ButtonStates();
   Requested.command = CrossState;
   Requested.status = COMMAND_REQUESTED;
   ESP_LOGD(TAG, "PRESSED VALVE 1 ON");
 }
 
 void btnValve1OFF(void) {
-  CLEAR_BIT(CrossState, ButtonElong0);
+  CLEAR_BIT(CrossState, ButtonElongDisp);
+  //  ButtonStates();
   Requested.command = CrossState;
   Requested.status = COMMAND_REQUESTED;
   ESP_LOGD(TAG, "PRESSED VALVE 1 OFF");
 }
 
 void btnValve2ON(void) {
-  SET_BIT(CrossState, ButtonRetract0);
+  SET_BIT(CrossState, ButtonRetractDisp);
+  //  ButtonStates();
   Requested.command = CrossState;
   Requested.status = COMMAND_REQUESTED;
   ESP_LOGD(TAG, "PRESSED VALVE 2 ON");
 }
 
 void btnValve2OFF(void) {
-  CLEAR_BIT(CrossState, ButtonRetract0);
+  CLEAR_BIT(CrossState, ButtonRetractDisp);
+  //  ButtonStates();
   Requested.command = CrossState;
   Requested.status = COMMAND_REQUESTED;
   ESP_LOGD(TAG, "PRESSED VALVE 2 ");
@@ -67,63 +91,44 @@ void btnZeroLinear(void) {
 void CheckCrossStatesChanges(void) {
   uint16_t param = aspep_packet.regs[7].value;
   // Manage new states
-  if (READ_BIT(CrossState, (ButtonMotor1 | ButtonElong1 | ButtonRetract1)) ==
-      READ_BIT(param, (ButtonMotor1 | ButtonElong1 | ButtonRetract1))) {
+  if (READ_BIT(CrossState, StrobeMC) == READ_BIT(param, StrobeMC)) {
     // nothing
   } else {
-    // Включение кнопки со стороны МС или Remote
-    if ((READ_BIT(CrossState, ButtonMotor1) == 0) && // пришел запрос
-        (READ_BIT(param, ButtonMotor1) == ButtonMotor1)) { // на поднятие кнопки
-      SET_BIT(CrossState, ButtonMotor1);
-      if (READ_BIT(CrossState, ButtonMotor0) == 0) { // кнопка Мотор не нажата
-        SET_BIT(CrossState, ButtonMotor0); // статус кнопки сменили
-        lv_obj_add_state(ui_StartMotorBtn, LV_STATE_CHECKED);
-        lv_label_set_text(ui_StartMotorLbl, "STOP\nMOTOR"); // изменение надписи
-      }
+	  if(READ_BIT(param, StrobeMC) == StrobeMC){
+		  SET_BIT(CrossState, StrobeMC);
+	  }else{
+		  CLEAR_BIT(CrossState, StrobeMC);
+	  }
+    // Enable Motor Button
+    if (READ_BIT(param, ButtonMotorDisp) == ButtonMotorDisp) {
+      SET_BIT(CrossState, ButtonMotorDisp);
+      lv_obj_add_state(ui_StartMotorBtn, LV_STATE_CHECKED);
+      lv_label_set_text(ui_StartMotorLbl, "STOP\nMOTOR"); // изменение надписи
+    } else {
+      // Disable Motor Button
+      CLEAR_BIT(CrossState, ButtonMotorDisp);
+      lv_obj_clear_state(ui_StartMotorBtn, LV_STATE_CHECKED);
+      lv_label_set_text(ui_StartMotorLbl, "START\nMOTOR"); // изменение надписи
     }
-    // Выключение кнопки со стороны МС или Remote
-    if ((READ_BIT(CrossState, ButtonMotor1) == ButtonMotor1) &&
-        (READ_BIT(param, ButtonMotor1) == 0)) {
-      CLEAR_BIT(CrossState, ButtonMotor1);
-      if (READ_BIT(CrossState, ButtonMotor0) == ButtonMotor0) {
-        CLEAR_BIT(CrossState, ButtonMotor0);
-        lv_obj_clear_state(ui_StartMotorBtn, LV_STATE_CHECKED);
-        lv_label_set_text(ui_StartMotorLbl, "START\nMOTOR");
-      }
+
+    
+    if (READ_BIT(param, ButtonElongDisp) == ButtonElongDisp) {
+      SET_BIT(CrossState, ButtonElongDisp);
+      lv_obj_add_state(ui_Valve1Btn, LV_STATE_CHECKED);
+    } else {
+      // Disable Elongation Button
+      CLEAR_BIT(CrossState, ButtonElongDisp);
+      lv_obj_clear_state(ui_Valve1Btn, LV_STATE_CHECKED);
     }
-    if ((READ_BIT(CrossState, ButtonElong1) == 0) &&
-        (READ_BIT(param, ButtonElong1) == ButtonElong1)) {
-      SET_BIT(CrossState, ButtonElong1);
-      if (READ_BIT(CrossState, ButtonElong0) == 0) {
-        SET_BIT(CrossState, ButtonElong0);
-        lv_obj_add_state(ui_Valve1Btn, LV_STATE_CHECKED);
-      }
+    // Enable Retract Button
+    if (READ_BIT(param, ButtonRetractDisp) == ButtonRetractDisp) {
+      SET_BIT(CrossState, ButtonRetractDisp);
+      lv_obj_add_state(ui_Valve2Btn, LV_STATE_CHECKED);
+    } else {
+      // Disable Retract Button
+      CLEAR_BIT(CrossState, ButtonRetractDisp);
+      lv_obj_clear_state(ui_Valve2Btn, LV_STATE_CHECKED);
     }
-    if ((READ_BIT(CrossState, ButtonElong1) == ButtonElong1) &&
-        (READ_BIT(param, ButtonElong1) == 0)) {
-      CLEAR_BIT(CrossState, ButtonElong1);
-      if (READ_BIT(CrossState, ButtonElong0) == ButtonElong0) {
-        CLEAR_BIT(CrossState, ButtonElong0);
-        lv_obj_clear_state(ui_Valve1Btn, LV_STATE_CHECKED);
-      }
-    }
-    if ((READ_BIT(CrossState, ButtonRetract1) == 0) &&
-        (READ_BIT(param, ButtonRetract1) == ButtonRetract1)) {
-      SET_BIT(CrossState, ButtonRetract1);
-      if ((READ_BIT(CrossState, ButtonRetract0) == 0)) {
-        SET_BIT(CrossState, ButtonRetract0);
-        lv_obj_clear_state(ui_Valve2Btn, LV_STATE_CHECKED);
-      }
-    }
-    if ((READ_BIT(CrossState, ButtonRetract1) == ButtonRetract1) &&
-        (READ_BIT(param, ButtonRetract1) == 0)) {
-      CLEAR_BIT(CrossState, ButtonRetract1);
-      if ((READ_BIT(CrossState, ButtonRetract0) == 0)) {
-        CLEAR_BIT(CrossState, ButtonRetract0);
-        lv_obj_clear_state(ui_Valve2Btn, LV_STATE_CHECKED);
-      }
-    }
-    // in the end we set new value
     ESP_LOGD("CHECK", "CrossState %04X param %04X", CrossState, param);
     Requested.command = CrossState;
     Requested.status = COMMAND_REQUESTED;
