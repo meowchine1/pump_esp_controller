@@ -277,13 +277,15 @@ void FT81x_init(void)
 	if(EVE_init())
 	{
 		tft_active = 1;
-
+		
 		EVE_memWrite8(REG_PWM_DUTY, 0x58);	/* setup backlight, range is from 40 = off to 0x80 = max */
-
+//		EVE_memWrite8(REG_ROTATE, 0x1); //get only 180 screen rotation instead both disp&touch - trying cmd_rotate
+ 	
 		touch_calibrate();
 
 		EVE_cmd_memset(SCREEN_BITMAP_ADDR, BLACK, SCREEN_BUFFER_SIZE);		// clear screen buffer
 		EVE_cmd_execute();
+		EVE_cmd_setrotate(1);
 
 		TFT_bitmap_display();	// set DL for fullscreen bitmap display
 	}

@@ -167,7 +167,7 @@ static void guiTask(void *pvParameter) {
 
 #if defined CONFIG_DISPLAY_ORIENTATION_PORTRAIT ||                             \
 	defined CONFIG_DISPLAY_ORIENTATION_PORTRAIT_INVERTED
-	disp_drv.rotated = 1;
+	//disp_drv.rotated = 1;
 #endif
 	// #mycode
 	disp_drv.hor_res = 800; // Set horizontal resolution (example)
