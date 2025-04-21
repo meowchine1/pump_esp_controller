@@ -130,7 +130,7 @@ void CheckCrossStatesChanges(void) {
       lv_obj_clear_state(ui_Valve2Btn, LV_STATE_CHECKED);
     }
     ESP_LOGD("CHECK", "CrossState %04X param %04X", CrossState, param);
-    Requested.command = CrossState;
-    Requested.status = COMMAND_REQUESTED;
+//    Requested.command = CrossState;
+//    Requested.status = COMMAND_REQUESTED;
   }
 }
