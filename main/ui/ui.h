@@ -22,9 +22,8 @@ void ui_Btm_Lift_OFF_screen_init(void);
 extern lv_obj_t * ui_Btm_Lift_OFF;
 extern lv_obj_t * ui_Container2;
 extern lv_obj_t * ui_Data;
-extern lv_obj_t * ui_BT_WIFI_BAT;
+extern lv_obj_t * ui_BatteryVolumeLbl;
 extern lv_obj_t * ui_GTI_Logo;
-extern lv_obj_t * ui_PressureLbl;
 extern lv_obj_t * ui_JackContainer;
 extern lv_obj_t * ui_Piston;
 extern lv_obj_t * ui_SliderPressure;
@@ -37,41 +36,42 @@ extern lv_obj_t * ui_FlowCmLbl;
 extern lv_obj_t * ui_FlowInchLbl;
 extern lv_obj_t * ui_ElongCmValueLbl;
 extern lv_obj_t * ui_ElongInchValueLbl;
-extern lv_obj_t * ui_StartContainer;
-void ui_event_StartMotorBtn(lv_event_t * e);
-extern lv_obj_t * ui_StartMotorBtn;
-extern lv_obj_t * ui_StartMotorLbl;
-extern lv_obj_t * ui_Valve1Container;
-void ui_event_Valve1Btn(lv_event_t * e);
-extern lv_obj_t * ui_Valve1Btn;
-extern lv_obj_t * ui_Valve1Lbl;
 extern lv_obj_t * ui_TmperatureContainer;
 extern lv_obj_t * ui_LabelTemperature;
 extern lv_obj_t * ui_LabelOilTemperature;
 extern lv_obj_t * ui_LabelMotorTemperature;
 extern lv_obj_t * ui_LabelBoardTemperature;
 extern lv_obj_t * ui_LabelTemperature1;
-extern lv_obj_t * ui_Valve2Container;
-void ui_event_Valve2Btn(lv_event_t * e);
-extern lv_obj_t * ui_Valve2Btn;
-extern lv_obj_t * ui_Valve2Lbl;
+extern lv_obj_t * ui_SliderBoardTemperature;
+extern lv_obj_t * ui_SliderOilTemperature;
+extern lv_obj_t * ui_SliderMotorTemperature;
 extern lv_obj_t * ui_SpeedLbl;
 extern lv_obj_t * ui_SpeedRPMLbl;
 extern lv_obj_t * ui_TorqueLbl;
 extern lv_obj_t * ui_TorqueNmLbl;
 extern lv_obj_t * ui_TorqueNmValueLbl;
-extern lv_obj_t * ui_SliderBoardTemperature;
-extern lv_obj_t * ui_SliderOilTemperature;
-extern lv_obj_t * ui_SliderMotorTemperature;
+extern lv_obj_t * ui_PressureLbl;
 extern lv_obj_t * ui_PressureVolLblbar;
 extern lv_obj_t * ui_PressureLblpsi;
 extern lv_obj_t * ui_PressureLblbar;
 extern lv_obj_t * ui_PressureVolLblpsi;
 extern lv_obj_t * ui_PressureLblrpm;
+extern lv_obj_t * ui_StartContainer;
+void ui_event_StartMotorBtn(lv_event_t * e);
+extern lv_obj_t * ui_StartMotorBtn;
+extern lv_obj_t * ui_StartMotorLbl;
 extern lv_obj_t * ui_ZeroLinearContainer;
 void ui_event_ZeroLinearBtn(lv_event_t * e);
 extern lv_obj_t * ui_ZeroLinearBtn;
 extern lv_obj_t * ui_ZeroLinearLbl;
+extern lv_obj_t * ui_Valve1Container;
+void ui_event_Valve1Btn(lv_event_t * e);
+extern lv_obj_t * ui_Valve1Btn;
+extern lv_obj_t * ui_Valve1Lbl;
+extern lv_obj_t * ui_Valve2Container;
+void ui_event_Valve2Btn(lv_event_t * e);
+extern lv_obj_t * ui_Valve2Btn;
+extern lv_obj_t * ui_Valve2Lbl;
 // CUSTOM VARIABLES
 
 // EVENTS
@@ -80,7 +80,7 @@ void ui_event____initial_actions0(lv_event_t * e);
 extern lv_obj_t * ui____initial_actions0;
 
 // IMAGES AND IMAGE SETS
-LV_IMG_DECLARE(ui_img_wf_bt_bat_icon_png);    // assets/WF_BT_Bat_icon.png
+LV_IMG_DECLARE(ui_img_battery_png);    // assets/battery.png
 LV_IMG_DECLARE(ui_img_company_header_png);    // assets/company header.png
 LV_IMG_DECLARE(ui_img_piston_tim_e_png);    // assets/Piston_Tim_E.png
 LV_IMG_DECLARE(ui_img_piston_tim_b_png);    // assets/Piston_Tim_B.png
@@ -95,6 +95,7 @@ LV_IMG_DECLARE(ui_img_81144197);    // assets/result_dark-hexagonal-background-w
 
 // FONTS
 LV_FONT_DECLARE(ui_font_Consola_44);
+LV_FONT_DECLARE(ui_font_Consola_84);
 
 // UI INIT
 void ui_init(void);

@@ -15,9 +15,8 @@ void ui_Btm_Lift_OFF_screen_init(void);
 lv_obj_t * ui_Btm_Lift_OFF;
 lv_obj_t * ui_Container2;
 lv_obj_t * ui_Data;
-lv_obj_t * ui_BT_WIFI_BAT;
+lv_obj_t * ui_BatteryVolumeLbl;
 lv_obj_t * ui_GTI_Logo;
-lv_obj_t * ui_PressureLbl;
 lv_obj_t * ui_JackContainer;
 lv_obj_t * ui_Piston;
 lv_obj_t * ui_SliderPressure;
@@ -30,41 +29,42 @@ lv_obj_t * ui_FlowCmLbl;
 lv_obj_t * ui_FlowInchLbl;
 lv_obj_t * ui_ElongCmValueLbl;
 lv_obj_t * ui_ElongInchValueLbl;
-lv_obj_t * ui_StartContainer;
-void ui_event_StartMotorBtn(lv_event_t * e);
-lv_obj_t * ui_StartMotorBtn;
-lv_obj_t * ui_StartMotorLbl;
-lv_obj_t * ui_Valve1Container;
-void ui_event_Valve1Btn(lv_event_t * e);
-lv_obj_t * ui_Valve1Btn;
-lv_obj_t * ui_Valve1Lbl;
 lv_obj_t * ui_TmperatureContainer;
 lv_obj_t * ui_LabelTemperature;
 lv_obj_t * ui_LabelOilTemperature;
 lv_obj_t * ui_LabelMotorTemperature;
 lv_obj_t * ui_LabelBoardTemperature;
 lv_obj_t * ui_LabelTemperature1;
-lv_obj_t * ui_Valve2Container;
-void ui_event_Valve2Btn(lv_event_t * e);
-lv_obj_t * ui_Valve2Btn;
-lv_obj_t * ui_Valve2Lbl;
+lv_obj_t * ui_SliderBoardTemperature;
+lv_obj_t * ui_SliderOilTemperature;
+lv_obj_t * ui_SliderMotorTemperature;
 lv_obj_t * ui_SpeedLbl;
 lv_obj_t * ui_SpeedRPMLbl;
 lv_obj_t * ui_TorqueLbl;
 lv_obj_t * ui_TorqueNmLbl;
 lv_obj_t * ui_TorqueNmValueLbl;
-lv_obj_t * ui_SliderBoardTemperature;
-lv_obj_t * ui_SliderOilTemperature;
-lv_obj_t * ui_SliderMotorTemperature;
+lv_obj_t * ui_PressureLbl;
 lv_obj_t * ui_PressureVolLblbar;
 lv_obj_t * ui_PressureLblpsi;
 lv_obj_t * ui_PressureLblbar;
 lv_obj_t * ui_PressureVolLblpsi;
 lv_obj_t * ui_PressureLblrpm;
+lv_obj_t * ui_StartContainer;
+void ui_event_StartMotorBtn(lv_event_t * e);
+lv_obj_t * ui_StartMotorBtn;
+lv_obj_t * ui_StartMotorLbl;
 lv_obj_t * ui_ZeroLinearContainer;
 void ui_event_ZeroLinearBtn(lv_event_t * e);
 lv_obj_t * ui_ZeroLinearBtn;
 lv_obj_t * ui_ZeroLinearLbl;
+lv_obj_t * ui_Valve1Container;
+void ui_event_Valve1Btn(lv_event_t * e);
+lv_obj_t * ui_Valve1Btn;
+lv_obj_t * ui_Valve1Lbl;
+lv_obj_t * ui_Valve2Container;
+void ui_event_Valve2Btn(lv_event_t * e);
+lv_obj_t * ui_Valve2Btn;
+lv_obj_t * ui_Valve2Lbl;
 // CUSTOM VARIABLES
 
 // EVENTS
@@ -127,6 +127,15 @@ void ui_event_StartMotorBtn(lv_event_t * e)
     }
 }
 
+void ui_event_ZeroLinearBtn(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+
+    if(event_code == LV_EVENT_PRESSED) {
+        btnZeroLinear_event_handler(e);
+    }
+}
+
 void ui_event_Valve1Btn(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
@@ -150,15 +159,6 @@ void ui_event_Valve2Btn(lv_event_t * e)
     }
     if(event_code == LV_EVENT_VALUE_CHANGED &&  !lv_obj_has_state(target, LV_STATE_CHECKED)) {
         btnValve2_unchecked(e);
-    }
-}
-
-void ui_event_ZeroLinearBtn(lv_event_t * e)
-{
-    lv_event_code_t event_code = lv_event_get_code(e);
-
-    if(event_code == LV_EVENT_PRESSED) {
-        btnZeroLinear_event_handler(e);
     }
 }
 

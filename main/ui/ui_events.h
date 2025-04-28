@@ -12,11 +12,11 @@ extern "C" {
 
 void btnMotor_checked(lv_event_t * e);
 void btnMotor_unchecked(lv_event_t * e);
+void btnZeroLinear_event_handler(lv_event_t * e);
 void btnValve1_checked(lv_event_t * e);
 void btnValve1_unchecked(lv_event_t * e);
 void btnValve2_checked(lv_event_t * e);
 void btnValve2_unchecked(lv_event_t * e);
-void btnZeroLinear_event_handler(lv_event_t * e);
 
 #ifdef __cplusplus
 } /*extern "C"*/

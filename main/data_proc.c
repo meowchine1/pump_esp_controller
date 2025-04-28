@@ -37,11 +37,11 @@ void dataProc(void){
     lv_label_set_text(ui_TorqueNmValueLbl, str);
     sprintf(str, "%d", (uint16_t)aspep_packet.regs[4].value / 8); // Speed RPM
     lv_label_set_text(ui_SpeedRPMLbl, str);
-    uint16_t pressure_psi = aspep_packet.regs[1].value * 10 / 58;
+    uint32_t pressure_psi = (uint32_t)aspep_packet.regs[1].value * 1000 / 4016;
     lv_slider_set_value(ui_SliderPressure, pressure_psi, LV_ANIM_OFF); 
     sprintf(str, "%d", (uint16_t)pressure_psi); // Oil Pressure // todo: определить значения делителей
     lv_label_set_text(ui_PressureVolLblpsi, str);
-    sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value / 84); // Oil Pressure
+    sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value * 100 / 5825); // Oil Pressure
     lv_label_set_text(ui_PressureVolLblbar, str);
     //uint32_t OilTemp_temp; // Oil Temperature
     //OilTemp_temp = (uint32_t)(L_LowPassFilterBW)-1U;
@@ -111,10 +111,12 @@ void dataProc(void){
     // Check states changes
     CheckCrossStatesChanges();
     uint16_t Vbat = aspep_packet.regs[3].value;
+    sprintf(str, "%dv", Vbat);
+    lv_label_set_text(ui_BatteryVolumeLbl, str);
     uint16_t Tcpu = aspep_packet.regs[8].value/1000;
     uint16_t Vcpu = aspep_packet.regs[9].value;
     uint16_t Vref = aspep_packet.regs[10].value;
-    sprintf(str, "%04X\nBat %dV Cross %d°\nVbat %dmV Vref %dmV", CrossState, Vbat, Tcpu, Vcpu, Vref); // Cross state
+    sprintf(str, "%04X\nBat  Cross %d°\nVbat %dmV Vref %dmV", CrossState, Tcpu, Vcpu, Vref); // Cross state
     lv_label_set_text(ui_Data, str);
     /*
       sensors[SENSOR_VBUS_MAX].value = aspep_packet.regs[1].value;
