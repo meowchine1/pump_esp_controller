@@ -1,11 +1,16 @@
 
  
 #include "core/lv_obj.h"
-#include "ui.h"
+#include "extra/widgets/chart/lv_chart.h"
 #include "data_proc.h"
 #include "lvgl.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "widgets/lv_slider.h"
+//#include <iomanip>
+#include <sys/_intsup.h>
+
+#define DATA_POINTS 40
 extern aspep_t aspep_packet;
 extern request_status_t Requested;
 uint16_t ZeroL = 59578; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
@@ -16,12 +21,18 @@ uint32_t AvBoardTemperature = 0;
 uint16_t CrossState = 0; 
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
-
 static const char *LOG_TAG = "DATA";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit  
   return (*C * 9 / 5) + 32;
 }
 extern void CheckCrossStatesChanges(void);
+lv_chart_series_t *pressure_series;
+lv_chart_series_t *linear_series;
+
+//init series in UI screen
+//pressure_series = lv_chart_add_series(ui_Chart1, lv_color_hex(0xFF0018), LV_CHART_AXIS_SECONDARY_Y);;
+//linear_series = lv_chart_add_series(ui_Chart1, lv_color_hex(0x0C00FF), LV_CHART_AXIS_PRIMARY_Y);;
+
 
 void dataProc(void){ 
   char str[80];
@@ -109,6 +120,29 @@ void dataProc(void){
     lv_label_set_text(ui_FlowInchLbl, str);
 //    CrossState = aspep_packet.regs[7].value;
     // Check states changes
+    static uint32_t oldtime = 0;
+    static uint32_t curtime = 0;
+    curtime = esp_timer_get_time();
+	
+	// Массивы для хранения данных
+	//static int pressure_data[DATA_POINTS] = {0};
+	//static int linear_data[DATA_POINTS] = {0};
+	static int index = 0;
+
+    if (curtime - oldtime > 500){
+		oldtime = curtime;
+		//pressure_data[index] = (int)pressure_psi/1000;
+		//if(pressure_data[index] > 9) pressure_data[index] = 9;
+		//linear_data[index] = (int)LinearInches;
+		//if(linear_data[index] >9 ) linear_data[index] = 9;
+		index++;
+		if (index > 39) index = 0;
+    // Добавление новых данных в график
+    lv_chart_set_value_by_id(ui_Chart1, pressure_series, index, (int)pressure_psi / 100);
+    lv_chart_set_value_by_id(ui_Chart1, linear_series, index, (int)LinearInches * 10);
+   // Обновление графика
+    lv_chart_refresh(ui_Chart1);
+	}
     CheckCrossStatesChanges();
     uint16_t Vbat = aspep_packet.regs[3].value;
     sprintf(str, "%dv", Vbat);
