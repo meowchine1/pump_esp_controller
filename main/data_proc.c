@@ -10,7 +10,7 @@
 //#include <iomanip>
 #include <sys/_intsup.h>
 
-#define DATA_POINTS 40
+#define DATA_POINTS 240
 extern aspep_t aspep_packet;
 extern request_status_t Requested;
 uint16_t ZeroL = 59578; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
@@ -129,14 +129,14 @@ void dataProc(void){
 	//static int linear_data[DATA_POINTS] = {0};
 	static int index = 0;
 
-    if (curtime - oldtime > 500){
+    if (curtime - oldtime > 250){
 		oldtime = curtime;
 		//pressure_data[index] = (int)pressure_psi/1000;
 		//if(pressure_data[index] > 9) pressure_data[index] = 9;
 		//linear_data[index] = (int)LinearInches;
 		//if(linear_data[index] >9 ) linear_data[index] = 9;
 		index++;
-		if (index > 39) index = 0;
+		if (index >= DATA_POINTS) index = 0;
     // Добавление новых данных в график
     lv_chart_set_value_by_id(ui_Chart1, pressure_series, index, (int)pressure_psi / 100);
     lv_chart_set_value_by_id(ui_Chart1, linear_series, index, (int)LinearInches * 10);

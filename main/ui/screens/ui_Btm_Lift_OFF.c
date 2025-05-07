@@ -72,11 +72,14 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_y(ui_Chart1, -200);
     lv_obj_set_align(ui_Chart1, LV_ALIGN_CENTER);
     lv_chart_set_type(ui_Chart1, LV_CHART_TYPE_LINE);
-    lv_chart_set_point_count(ui_Chart1, 40);
-    lv_chart_set_axis_tick(ui_Chart1, LV_CHART_AXIS_PRIMARY_X, 5, 2, 20, 4, true, 50);
+    lv_chart_set_point_count(ui_Chart1, 240);
+    lv_chart_set_div_line_count(ui_Chart1, 2, 5);
+    lv_chart_set_axis_tick(ui_Chart1, LV_CHART_AXIS_PRIMARY_X, 7, 4, 7, 10, true, 50);
     lv_chart_set_axis_tick(ui_Chart1, LV_CHART_AXIS_PRIMARY_Y, 10, 5, 5, 2, true, 50);
     lv_chart_set_axis_tick(ui_Chart1, LV_CHART_AXIS_SECONDARY_Y, 10, 5, 5, 2, true, 25);
- 
+
+
+
     ui_JackContainer = lv_obj_create(ui_Btm_Lift_OFF);
     lv_obj_remove_style_all(ui_JackContainer);
     lv_obj_set_width(ui_JackContainer, 767);
