@@ -10,7 +10,7 @@
 //#include <iomanip>
 #include <sys/_intsup.h>
 
-#define DATA_POINTS 240
+#define DATA_POINTS 120
 extern aspep_t aspep_packet;
 extern request_status_t Requested;
 uint16_t ZeroL = 59578; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V

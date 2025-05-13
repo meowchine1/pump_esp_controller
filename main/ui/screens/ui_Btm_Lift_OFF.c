@@ -4,6 +4,7 @@
 // Project name: Pump_Display_1
 
 #include "../ui.h"
+#include "extra/widgets/chart/lv_chart.h"
 extern lv_chart_series_t *pressure_series;
 extern lv_chart_series_t *linear_series;
 
@@ -72,7 +73,8 @@ void ui_Btm_Lift_OFF_screen_init(void)
     lv_obj_set_y(ui_Chart1, -200);
     lv_obj_set_align(ui_Chart1, LV_ALIGN_CENTER);
     lv_chart_set_type(ui_Chart1, LV_CHART_TYPE_LINE);
-    lv_chart_set_point_count(ui_Chart1, 240);
+    lv_chart_set_point_count(ui_Chart1, 120);
+    lv_chart_set_update_mode(ui_Chart1,LV_CHART_UPDATE_MODE_SHIFT);
     lv_chart_set_div_line_count(ui_Chart1, 2, 5);
     lv_chart_set_axis_tick(ui_Chart1, LV_CHART_AXIS_PRIMARY_X, 7, 4, 7, 10, true, 50);
     lv_chart_set_axis_tick(ui_Chart1, LV_CHART_AXIS_PRIMARY_Y, 10, 5, 5, 2, true, 50);
