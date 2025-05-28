@@ -24,6 +24,12 @@ dependencies:
       registry_url: https://components.espressif.com/
       type: service
     version: 8.4.0
+  protocol_examples_common:
+    dependencies: []
+    source:
+      path: C:\Espressif\frameworks\esp-idf-v5.4.1\examples\common_components\protocol_examples_common
+      type: local
+    version: '*'
   vitoralho/lvgl_esp32_drivers:
     component_hash: fcf798a2453b6e65e801c006029fe2fe0703649174b3bc38738e62a48f4170e5
     dependencies: []
@@ -35,7 +41,8 @@ direct_dependencies:
 - espressif/esp_lvgl_port
 - idf
 - lvgl/lvgl
+- protocol_examples_common
 - vitoralho/lvgl_esp32_drivers
-manifest_hash: 7bc69b490b877af77dc3f590bd7003ee05fc43a13483a69a34e9269e8e514704
+manifest_hash: 2e9414c47dd5c7fe355f08bb1b612e7abdb33c70cf1fb5e73ada3ee9c7fa9c87
 target: esp32s3
 version: 2.0.0

@@ -1,6 +1,6 @@
 
 #include "aspep.h"
-#include "byteswap.h"
+//#include "byteswap.h"
 // #include <iostream>
 /*#include <string.h>
 #include "cmd.h"
@@ -46,7 +46,17 @@
 #define TXD_PIN (GPIO_NUM_17)
 #define RXD_PIN (GPIO_NUM_18)
 
- 
+ static inline uint16_t __bswap_16(uint16_t x) {
+    return (x >> 8) | (x << 8);
+}
+
+static inline uint32_t __bswap_32(uint32_t x) {
+    return  ((x >> 24) & 0xff) |
+           ((x >> 8) & 0xff00) |
+           ((x << 8) & 0xff0000) |
+           ((x << 24) & 0xff000000);
+}
+
 
  
 request_status_t Requested = {

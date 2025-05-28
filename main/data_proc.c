@@ -1,5 +1,3 @@
-
- 
 #include "core/lv_obj.h"
 #include "extra/widgets/chart/lv_chart.h"
 #include "data_proc.h"
@@ -9,22 +7,32 @@
 #include "widgets/lv_slider.h"
 //#include <iomanip>
 #include <sys/_intsup.h>
-
+#include <math.h>
 #define DATA_POINTS 120
 extern aspep_t aspep_packet;
 extern request_status_t Requested;
 uint16_t ZeroL = 59578; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
 uint16_t AvLinear = 0;
 uint32_t AvOilTemperature = 0;
-uint32_t AvMotorTemperature = 0;
+uint32_t AvMotorTemperature = 20000;
+float MotorTemperature = 20.0;
 uint32_t AvBoardTemperature = 0;
 uint16_t CrossState = 0; 
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
+ int16_t dPressure = 0; 
+ int16_t dSpeed = 0;
+ int16_t V = 0;
+ int16_t L = 0;
+ int16_t To = 0;
+ int16_t Tm = 0; 
+
+
 static const char *LOG_TAG = "DATA";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit  
   return (*C * 9 / 5) + 32;
 }
+float NTC_calc(uint16_t adc_ntc);
 extern void CheckCrossStatesChanges(void);
 lv_chart_series_t *pressure_series;
 lv_chart_series_t *linear_series;
@@ -46,14 +54,16 @@ void dataProc(void){
     Torque = (float)aspep_packet.regs[11].value / 100;
     sprintf(str, "%.2f", Torque); // LINEAR
     lv_label_set_text(ui_TorqueNmValueLbl, str);
+    dSpeed = (uint16_t)aspep_packet.regs[4].value / 800;
     sprintf(str, "%d", (uint16_t)aspep_packet.regs[4].value / 8); // Speed RPM
-    lv_label_set_text(ui_SpeedRPMLbl, str);
+	lv_label_set_text(ui_SpeedRPMLbl, str);
     uint32_t pressure_psi = (uint32_t)aspep_packet.regs[1].value * 1000 / 4016;
+    dPressure = pressure_psi / 100;
     lv_slider_set_value(ui_SliderPressure, pressure_psi, LV_ANIM_OFF); 
     sprintf(str, "%d", (uint16_t)pressure_psi); // Oil Pressure // todo: определить значения делителей
     lv_label_set_text(ui_PressureVolLblpsi, str);
-    sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value * 100 / 5825); // Oil Pressure
-    lv_label_set_text(ui_PressureVolLblbar, str);
+   // sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value * 100 / 5825); // Oil Pressure
+   // lv_label_set_text(ui_PressureVolLblbar, str);
     //uint32_t OilTemp_temp; // Oil Temperature
     //OilTemp_temp = (uint32_t)(L_LowPassFilterBW)-1U;
     //OilTemp_temp *= (uint32_t)AvOilTemperature;
@@ -62,21 +72,18 @@ void dataProc(void){
     //AvOilTemperature = (uint16_t)OilTemp_temp;  
     AvOilTemperature = aspep_packet.regs[2].value;  
     int32_t Temperature = AvOilTemperature / 425 - 40;// In Celsium 
+	To = Temperature;
     sprintf(str, "%d°\n%d°",(int) Temperature, (int)(Temperature * 9 / 5) + 32); // Oil Temperature
     //ESP_LOGD(LOG_TAG, "OilTemperature %d", (int)Temperature);
     lv_label_set_text(ui_LabelOilTemperature, str);
     lv_slider_set_value(ui_SliderOilTemperature, Temperature, LV_ANIM_OFF); 
-    uint32_t MotorTemp_temp; // Motor Temperature
-    MotorTemp_temp = (uint32_t)(L_LowPassFilterBW)-1U;
-    MotorTemp_temp *= (uint32_t)AvMotorTemperature;
-    MotorTemp_temp += aspep_packet.regs[5].value;
-    MotorTemp_temp /= (uint32_t)L_LowPassFilterBW;
-    AvMotorTemperature = (uint16_t)MotorTemp_temp;  
-    Temperature = 150 - (AvMotorTemperature/404);  // In Celsium 
-    sprintf(str, "%d°\n%d°", (int)Temperature, (int)(Temperature * 9 / 5) + 32); // Oil Temperature
+
+	MotorTemperature = NTC_calc(aspep_packet.regs[5].value);
+	Tm = MotorTemperature;
+    sprintf(str, "%d°\n%d°", (int)MotorTemperature, (int)(MotorTemperature * 9 / 5) + 32); // Oil Temperature
     //ESP_LOGD(LOG_TAG, "MotorTemperature %d", (int)Temperature);
     lv_label_set_text(ui_LabelMotorTemperature, str);
-    lv_slider_set_value(ui_SliderMotorTemperature, Temperature, LV_ANIM_OFF); 
+    lv_slider_set_value(ui_SliderMotorTemperature, MotorTemperature, LV_ANIM_OFF); 
     
     lv_slider_set_value(ui_SliderBoardTemperature, (int32_t)aspep_packet.regs[12].value, LV_ANIM_OFF);
     sprintf(str, "%d°\n%d°", (int)aspep_packet.regs[12].value, (int)(aspep_packet.regs[12].value * 9 / 5)+32); // Board temperature
@@ -111,6 +118,7 @@ void dataProc(void){
     uint16_t FlowPulses = aspep_packet.regs[6].value;
     float ElongInches, ElongSantims;
     ElongInches = FlowPulses *  0.0078564305F; // 0,015712861f - для одного цилиндра 
+	L = (int16_t)ElongInches * 10.0f;
     ElongSantims = FlowPulses * 0.01995533347F; 
     //ElongInches = FlowPulses *  0.007572524F; // Retract
     //ElongSantims = FlowPulses * 0.019234212F;
@@ -145,6 +153,7 @@ void dataProc(void){
 	}
     CheckCrossStatesChanges();
     uint16_t Vbat = aspep_packet.regs[3].value;
+    V = Vbat;
     sprintf(str, "%dv", Vbat);
     lv_label_set_text(ui_BatteryVolumeLbl, str);
     uint16_t Tcpu = aspep_packet.regs[8].value/1000;
@@ -268,4 +277,53 @@ void create_data(void) { //ToDataProc
   packet = compute_header_crc(packet);
   b32.source = packet;
   memcpy(aspep_packet.tx_header, b32.res, sizeof(b32.res));
+}
+
+float NTC_calc(uint16_t adc_ntc) {
+	static uint8_t num = 0;
+	static float temp = 4700.0, out = 20.0;
+	static uint32_t MotorTemp_temp = 20000; // Motor Temperature
+	uint8_t LowPassFilterBW = 6;
+	MotorTemp_temp = (uint32_t)(LowPassFilterBW)-1U;
+	MotorTemp_temp *= (uint32_t)AvMotorTemperature;
+	MotorTemp_temp += adc_ntc;
+	MotorTemp_temp /= (uint32_t)LowPassFilterBW;
+	AvMotorTemperature = (uint16_t)MotorTemp_temp;
+	//ESP_LOGD("MotorHeat", "Temperature %d", AvMotorTemperature);
+	switch (num) {
+	case (0):
+		temp = ((float)(10000.0 * AvMotorTemperature) /
+				(float)(65535 - AvMotorTemperature));
+		num = 1;
+		//ESP_LOGD("MotorHeat", "0 %.3f", temp);
+		break;
+	case (1):
+		temp = temp / 4700.0;
+		num = 2;
+		//ESP_LOGD("MotorHeat", "1 %.3f", temp);
+		break;
+	case (2):
+		temp = logf(temp);
+		num = 3;
+		//ESP_LOGD("MotorHeat", "2 %.3f", temp);
+		break;
+	case (3):
+		temp = temp * 0.00029193706719922;
+		num = 4;
+		//ESP_LOGD("MotorHeat", "3 %.3f", temp);
+		break;
+	case (4):
+		temp = 0.00335401643468053 + temp;
+		num = 5;
+		//ESP_LOGD("MotorHeat", "4 %.3f", temp);
+		break;
+	case (5):
+		num = 0;
+		out = (1 / temp - 273.15);
+		//ESP_LOGD("MotorHeat", "5 %.3f", out);
+		break;
+	default:
+		num = 0;
+	}
+	return out;
 }

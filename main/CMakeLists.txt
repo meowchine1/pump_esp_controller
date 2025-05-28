@@ -1,17 +1,35 @@
 # See the build system documentation in IDF programming guide
 # for more information about component CMakeLists.txt files.
 
+#file(GLOB_RECURSE SRC_UI ${CMAKE_SOURCE_DIR} "ui/*.c")
+file(GLOB_RECURSE SRC_UI "ui/*.c")
 
 
-file(GLOB_RECURSE SRC_UI ${CMAKE_SOURCE_DIR} "ui/*.c"
-
+set(requires
+	my_wifi
+	my_http
+	#esp_stubs 
+    esp_event 
+    esp-tls 
+    #esp_http_client 
+    #protocol_examples_common 
+    #nvs_flash 
+    #esp_ping 
+    #esp_netif 
+    #lwip
 )
 
+idf_build_get_property(target IDF_TARGET)
+
+#if(${target} STREQUAL "linux")
+#    list(APPEND requires esp_stubs esp_event esp-tls esp_http_client protocol_examples_common nvs_flash esp_ping esp_netif lwip)
+#endif()
 
 idf_component_register(
-    SRCS   "main.c" "aspep.c" "disp_proc.c" "data_proc.c" ${SRC_UI}      # list the source files of this component      
+    SRCS   "main.c" "aspep.c" "disp_proc.c" "data_proc.c" "my_ble.c" ${SRC_UI}     
+    #	       list the source files of this component      
     INCLUDE_DIRS   "."   "ui"   # optional, add here public include directories    
     PRIV_INCLUDE_DIRS   # optional, add here private include directories
-    REQUIRES            # optional, list the public requirements (component names)
-    PRIV_REQUIRES       # optional, list the private requirements
+    REQUIRES   ${requires}         # optional, list the public requirements (component names)
+    PRIV_REQUIRES    "esp_wifi" "bt"  # optional, list the private requirements
 )

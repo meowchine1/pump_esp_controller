@@ -5,4 +5,6 @@ cmake_minimum_required(VERSION 3.5)
 include($ENV{IDF_PATH}/tools/cmake/project.cmake
 	#	$ENV{ESP_ROM_ELF_DIR}C:/Espressif/tools/esp-rom-elfs/20241011/
 )
-project(app-template)
+#set(EXTRA_COMPONENT_DIRS $ENV{IDF_PATH}/components/esp_ping)
+
+project(pump)

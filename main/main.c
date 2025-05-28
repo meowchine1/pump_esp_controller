@@ -31,6 +31,8 @@
 #include "lvgl_helpers.h"
 #include "disp_proc.h"
 #include "data_proc.h"
+#include "my_ble.h"
+#include "my_wifi.h"
 
 #ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
 #if defined CONFIG_LV_USE_DEMO_WIDGETS
@@ -101,6 +103,8 @@ void uart_write(const char *data) {
 
 void app_main() {
 	//uart init and start data receive from MCDSK based board 
+	esp_log_level_set("aspep", ESP_LOG_WARN);
+	esp_log_level_set("DATA", ESP_LOG_WARN);
 	mcp_init();
 	xTaskCreate(mcp_read_task, "uart_read_task", 4096, NULL, configMAX_PRIORITIES - 25, NULL);
 	//xTaskCreate(aspep_task, "aspep_task", 4096, NULL, configMAX_PRIORITIES - 2, NULL);
@@ -109,7 +113,9 @@ void app_main() {
 	 * Pinned task Otherwise there can be problem such as memory corruption and
 	 * so on. NOTE: When not using Wi-Fi nor Bluetooth you can pin the guiTask
 	 * to core 0 */
-	xTaskCreatePinnedToCore(guiTask, "gui", 4096 * 2, NULL, 0, NULL, 1);
+	xTaskCreatePinnedToCore(guiTask, "gui", 4096 , NULL, 0, NULL, 1);
+	//ble_app_main();
+	wifi_app_main();
 }
 
 
