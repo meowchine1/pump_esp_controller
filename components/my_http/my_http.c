@@ -21,16 +21,17 @@ static const char *TAG = "HTTP";
 
 // External sensor data
 extern int16_t dPressure, dSpeed, V, L, To, Tm;
-
+uint8_t id = 17;
 esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
     return ESP_OK; // Simplified for modularity
 }
 
 static void http_rest_with_url(void) {
     char response[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};
-
+//curl -v -X POST http://thingsboard.cloud/api/v1/uODHZvjR9CaivkcyWcPq/telemetry --header Content-Type:application/json --data "{temperature:25}"
     esp_http_client_config_t config = {
-        .host = "139.162.181.76",
+        .host = "thingsboard.cloud",//139.162.181.76
+        .port = 80,
         .path = "/api/v1/uODHZvjR9CaivkcyWcPq/telemetry",
         .method = HTTP_METHOD_POST,
         .event_handler = _http_event_handler,
@@ -41,9 +42,9 @@ static void http_rest_with_url(void) {
     esp_http_client_set_header(client, "Content-Type", "application/json");
 
     char body[80];
-    snprintf(body, sizeof(body), "{\"L\":%d,\"P\":%d,\"To\":%d,\"Tm\":%d,\"S\":%d,\"V\":%d}",
+    snprintf(body, sizeof(body), "{\"ID\":%d,\"L\":%d,\"P\":%d,\"To\":%d,\"Tm\":%d,\"S\":%d,\"V\":%d}", id,
              L, dPressure, To, Tm, dSpeed, V);
-
+	//id = 42 - id;
     esp_http_client_set_post_field(client, body, strlen(body));
 
     esp_err_t err = esp_http_client_perform(client);

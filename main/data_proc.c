@@ -1,3 +1,4 @@
+#include "aspep.h"
 #include "core/lv_obj.h"
 #include "extra/widgets/chart/lv_chart.h"
 #include "data_proc.h"
@@ -29,6 +30,7 @@ extern uint32_t compute_header_crc(uint32_t headerPtr);
 
 
 static const char *LOG_TAG = "DATA";
+static const char *LOG_TAG1 = "presstest";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit  
   return (*C * 9 / 5) + 32;
 }
@@ -161,6 +163,9 @@ void dataProc(void){
     uint16_t Vref = aspep_packet.regs[10].value;
     sprintf(str, "%04X\nBat  Cross %d°\nVbat %dmV Vref %dmV", CrossState, Tcpu, Vcpu, Vref); // Cross state
     lv_label_set_text(ui_Data, str);
+    //float pwr = aspep_packet.regs[13].value & aspep_packet.regs[13].value; 
+	uint32_t fault_st = ((uint32_t)aspep_packet.regs[15].value << 16) | (uint32_t)aspep_packet.regs[14].value;
+    ESP_LOGI(LOG_TAG1, "%d %d %d %d %d %d", (int)pressure_psi, ((int)aspep_packet.regs[4].value / 8), (int)Vbat, (int)aspep_packet.regs[13].value, (int)aspep_packet.regs[11].value, (int)fault_st);
     /*
       sensors[SENSOR_VBUS_MAX].value = aspep_packet.regs[1].value;
       sensors[SENSOR_VBUS_MIN].value = aspep_packet.regs[2].value;
@@ -239,6 +244,8 @@ void create_data(void) { //ToDataProc
     aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM3;
     aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM4;
     aspep_packet.regs[len++].id = MC_REG_HEATS_TEMP;
+    aspep_packet.regs[len++].id = MC_REG_STATUS;
+    aspep_packet.regs[len++].id = MC_REG_FAULTS_FLAGS;
     //    aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER; // 32 bit
     //    arrangement required //7001 motor power
     aspep_packet.regs_nums = len;

@@ -105,6 +105,10 @@ void app_main() {
 	//uart init and start data receive from MCDSK based board 
 	esp_log_level_set("aspep", ESP_LOG_WARN);
 	esp_log_level_set("DATA", ESP_LOG_WARN);
+	esp_log_level_set("wifi", ESP_LOG_WARN);
+	esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
+	esp_log_level_set("event", ESP_LOG_WARN);
+	
 	mcp_init();
 	xTaskCreate(mcp_read_task, "uart_read_task", 4096, NULL, configMAX_PRIORITIES - 25, NULL);
 	//xTaskCreate(aspep_task, "aspep_task", 4096, NULL, configMAX_PRIORITIES - 2, NULL);
