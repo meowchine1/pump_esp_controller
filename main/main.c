@@ -103,8 +103,10 @@ void uart_write(const char *data) {
 
 void app_main() {
 	//uart init and start data receive from MCDSK based board 
-	esp_log_level_set("aspep", ESP_LOG_WARN);
-	esp_log_level_set("DATA", ESP_LOG_WARN);
+	//esp_log_level_set("aspep", ESP_LOG_WARN);
+	//esp_log_level_set("DATA", ESP_LOG_WARN);
+	esp_log_level_set("esp_netif_handlers", ESP_LOG_WARN);
+	esp_log_level_set("WIFI", ESP_LOG_WARN);
 	esp_log_level_set("wifi", ESP_LOG_WARN);
 	esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
 	esp_log_level_set("event", ESP_LOG_WARN);
@@ -119,7 +121,7 @@ void app_main() {
 	 * to core 0 */
 	xTaskCreatePinnedToCore(guiTask, "gui", 4096 , NULL, 0, NULL, 1);
 	//ble_app_main();
-	wifi_app_main();
+	//wifi_app_main();
 }
 
 

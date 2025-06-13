@@ -7,52 +7,25 @@
 #include "disp_proc.h"
 
 
-void btnStart_event_handler(lv_event_t * e)
-{
-	// Your code here
-}
-
-void btnValve1_event_handler(lv_event_t * e)
-{
-	// Your code here
-}
-
-void btnValve2_event_handler(lv_event_t * e)
-{
-	// Your code here
-}
-
 void btnZeroLinear_event_handler(lv_event_t * e)
 {
-	btnZeroLinear();
+	btn_event_handler(ButtonZeroPressed);
 }
 
-void btnMotor_checked(lv_event_t * e)
+void btnMotor_pressed(lv_event_t * e)
 {
-	btnStartON();
+	// Your code here
+	btn_event_handler(ButtonMotorDisp);
 }
 
-void btnMotor_unchecked(lv_event_t * e)
+void btnValve1_pressed(lv_event_t * e)
 {
-	btnStartOFF();
+	// Your code here
+	btn_event_handler(ButtonElongDisp);
 }
 
-void btnValve1_checked(lv_event_t * e)
+void btnValve2_pressed(lv_event_t * e)
 {
-	btnValve1ON();
-}
-
-void btnValve1_unchecked(lv_event_t * e)
-{
-	btnValve1OFF();
-}
-
-void btnValve2_checked(lv_event_t * e)
-{
-	btnValve2ON();
-}
-
-void btnValve2_unchecked(lv_event_t * e)
-{
-	btnValve2OFF();
+	// Your code here
+	btn_event_handler(ButtonRetractDisp);
 }

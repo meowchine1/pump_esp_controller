@@ -1,5 +1,4 @@
-
-
+#include <unistd.h>
 
 #define	dont_use				0x0001  
 #define	ButtonMotorDisp			0x0002
@@ -19,11 +18,12 @@
 #define	StrobeMC				0x8000
 
 void CheckCrossStatesChanges(void);
-
-void btnStartON(void);
+void init_button_map(void);
+void btn_event_handler(uint16_t btn_code);
+/*void btnStartON(void);
 void btnStartOFF(void);
 void btnValve1ON(void);
 void btnValve1OFF(void);
 void btnValve2ON(void);
-void btnValve2OFF(void);
+void btnValve2OFF(void);*/
 void btnZeroLinear(void);

@@ -7,6 +7,8 @@
 #include "esp_timer.h"
 #include "widgets/lv_slider.h"
 //#include <iomanip>
+#include <stdbool.h>
+#include <stdint.h>
 #include <sys/_intsup.h>
 #include <math.h>
 #define DATA_POINTS 120
@@ -18,7 +20,10 @@ uint32_t AvOilTemperature = 0;
 uint32_t AvMotorTemperature = 20000;
 float MotorTemperature = 20.0;
 uint32_t AvBoardTemperature = 0;
-uint16_t CrossState = 0; 
+//uint16_t CrossState = 0; 
+//uint16_t DispState = 0;
+uint16_t ButtonState = 0;
+extern void ChangeButtonsStates(void); 
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
  int16_t dPressure = 0; 
@@ -28,14 +33,13 @@ extern uint32_t compute_header_crc(uint32_t headerPtr);
  int16_t To = 0;
  int16_t Tm = 0; 
 
-
 static const char *LOG_TAG = "DATA";
-static const char *LOG_TAG1 = "presstest";
+//static const char *LOG_TAG1 = "presstest";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit  
   return (*C * 9 / 5) + 32;
 }
 float NTC_calc(uint16_t adc_ntc);
-extern void CheckCrossStatesChanges(void);
+
 lv_chart_series_t *pressure_series;
 lv_chart_series_t *linear_series;
 
@@ -44,144 +48,97 @@ lv_chart_series_t *linear_series;
 //linear_series = lv_chart_add_series(ui_Chart1, lv_color_hex(0x0C00FF), LV_CHART_AXIS_PRIMARY_Y);;
 
 
-void dataProc(void){ 
-  char str[80];
-  float Torque;
-  switch (Requested.type) { // Received packet parsing 
-  case COMMAND:
-    // nothing
-    break;
-  case REGISTERS:
-    //  sensors[SENSOR_TEMP].value = aspep_packet.regs[0].value;
-    Torque = (float)aspep_packet.regs[11].value / 100;
-    sprintf(str, "%.2f", Torque); // LINEAR
+
+UiData_t ui_data;  // shared data
+static volatile bool ui_data_ready = false;
+//static volatile bool ui_btn_ready = false;
+
+static void ui_update_callback(void *user_data) {
+    if (!ui_data_ready) return;
+
+    char str[64];
+
+    sprintf(str, "%.2f", ui_data.torque);
     lv_label_set_text(ui_TorqueNmValueLbl, str);
-    dSpeed = (uint16_t)aspep_packet.regs[4].value / 800;
-    sprintf(str, "%d", (uint16_t)aspep_packet.regs[4].value / 8); // Speed RPM
-	lv_label_set_text(ui_SpeedRPMLbl, str);
-    uint32_t pressure_psi = (uint32_t)aspep_packet.regs[1].value * 1000 / 4016;
-    dPressure = pressure_psi / 100;
-    lv_slider_set_value(ui_SliderPressure, pressure_psi, LV_ANIM_OFF); 
-    sprintf(str, "%d", (uint16_t)pressure_psi); // Oil Pressure // todo: определить значения делителей
+
+    sprintf(str, "%d", ui_data.speed_rpm);
+    lv_label_set_text(ui_SpeedRPMLbl, str);
+
+    sprintf(str, "%d", ui_data.pressure_psi);
     lv_label_set_text(ui_PressureVolLblpsi, str);
-   // sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value * 100 / 5825); // Oil Pressure
-   // lv_label_set_text(ui_PressureVolLblbar, str);
-    //uint32_t OilTemp_temp; // Oil Temperature
-    //OilTemp_temp = (uint32_t)(L_LowPassFilterBW)-1U;
-    //OilTemp_temp *= (uint32_t)AvOilTemperature;
-    //OilTemp_temp += aspep_packet.regs[2].value;
-    //OilTemp_temp /= (uint32_t)L_LowPassFilterBW;
-    //AvOilTemperature = (uint16_t)OilTemp_temp;  
-    AvOilTemperature = aspep_packet.regs[2].value;  
-    int32_t Temperature = AvOilTemperature / 425 - 40;// In Celsium 
-	To = Temperature;
-    sprintf(str, "%d°\n%d°",(int) Temperature, (int)(Temperature * 9 / 5) + 32); // Oil Temperature
-    //ESP_LOGD(LOG_TAG, "OilTemperature %d", (int)Temperature);
+    //lv_slider_set_value(ui_SliderPressure, ui_data.pressure_psi, LV_ANIM_OFF);
+
+    sprintf(str, "%d°\n%d°", ui_data.oil_temp_c, ui_data.oil_temp_f);
     lv_label_set_text(ui_LabelOilTemperature, str);
-    lv_slider_set_value(ui_SliderOilTemperature, Temperature, LV_ANIM_OFF); 
+    lv_slider_set_value(ui_SliderOilTemperature, ui_data.oil_temp_c, LV_ANIM_OFF);
 
-	MotorTemperature = NTC_calc(aspep_packet.regs[5].value);
-	Tm = MotorTemperature;
-    sprintf(str, "%d°\n%d°", (int)MotorTemperature, (int)(MotorTemperature * 9 / 5) + 32); // Oil Temperature
-    //ESP_LOGD(LOG_TAG, "MotorTemperature %d", (int)Temperature);
+    sprintf(str, "%d°\n%d°", ui_data.motor_temp_c, ui_data.motor_temp_f);
     lv_label_set_text(ui_LabelMotorTemperature, str);
-    lv_slider_set_value(ui_SliderMotorTemperature, MotorTemperature, LV_ANIM_OFF); 
-    
-    lv_slider_set_value(ui_SliderBoardTemperature, (int32_t)aspep_packet.regs[12].value, LV_ANIM_OFF);
-    sprintf(str, "%d°\n%d°", (int)aspep_packet.regs[12].value, (int)(aspep_packet.regs[12].value * 9 / 5)+32); // Board temperature
-    lv_label_set_text(ui_LabelBoardTemperature, str);
+    lv_slider_set_value(ui_SliderMotorTemperature, ui_data.motor_temp_c, LV_ANIM_OFF);
 
-
+    sprintf(str, "%d°\n%d°", ui_data.board_temp, (ui_data.board_temp * 9 / 5 + 32));
     lv_label_set_text(ui_LabelBoardTemperature, str);
-    lv_slider_set_value(ui_SliderBoardTemperature, Temperature, LV_ANIM_OFF); 
-    
-    //uint32_t L_temp; // Linear
-    //L_temp = (uint32_t)(L_LowPassFilterBW)-1U;
-    //L_temp *= (uint32_t)AvLinear;
-    //L_temp += aspep_packet.regs[0].value;
-    //L_temp /= (uint32_t)L_LowPassFilterBW;
-    //AvLinear = (uint16_t)L_temp;
-    AvLinear = aspep_packet.regs[0].value;
-    int32_t Linear = ZeroL - AvLinear;
-    if (Linear < 0)
-      Linear = 0;
-    if (Linear > 65535)
-      Linear = 65535;
-    float LinearInches, LinearSantims;    
-    LinearInches = Linear * 8.86F / ZeroL; //  7398.286219F;
-    LinearSantims = Linear * 22.5F / ZeroL; //  2912.711111F; // 0 - ZeroL eq 0 - 22.5 cm | cm =
-    lv_obj_set_x(ui_Piston, (int16_t)((365 * LinearSantims / 22.5F)-185));
-    lv_slider_set_value(ui_SliderLinear, (int32_t)LinearSantims*10, LV_ANIM_OFF);
-     ESP_LOGD(LOG_TAG, "LinearSlider %.2f", LinearSantims);
-    sprintf(str, "%.1f", LinearSantims); // LINEAR
+    lv_slider_set_value(ui_SliderBoardTemperature, ui_data.board_temp, LV_ANIM_OFF);
+
+    lv_obj_set_x(ui_Piston, (int16_t)((365 * ui_data.linear_cm / 22.5F)-185));
+    lv_slider_set_value(ui_SliderLinear, (int32_t)(ui_data.linear_cm * 10), LV_ANIM_OFF);
+
+    sprintf(str, "%.1f", ui_data.linear_cm);
     lv_label_set_text(ui_ElongCmValueLbl, str);
-    sprintf(str, "%.1f", LinearInches); // LINEAR
+    sprintf(str, "%.1f", ui_data.linear_in);
     lv_label_set_text(ui_ElongInchValueLbl, str);
-    uint16_t FlowPulses = aspep_packet.regs[6].value;
-    float ElongInches, ElongSantims;
-    ElongInches = FlowPulses *  0.0078564305F; // 0,015712861f - для одного цилиндра 
-	L = (int16_t)ElongInches * 10.0f;
-    ElongSantims = FlowPulses * 0.01995533347F; 
-    //ElongInches = FlowPulses *  0.007572524F; // Retract
-    //ElongSantims = FlowPulses * 0.019234212F;
-    sprintf(str, "%.1f", ElongSantims); // FLOW cm
+
+    sprintf(str, "%.1f", ui_data.flow_cm);
     lv_label_set_text(ui_FlowCmLbl, str);
-    sprintf(str, "%.1f", ElongInches); // FLOW inch
+    sprintf(str, "%.1f", ui_data.flow_in);
     lv_label_set_text(ui_FlowInchLbl, str);
-//    CrossState = aspep_packet.regs[7].value;
-    // Check states changes
-    static uint32_t oldtime = 0;
-    static uint32_t curtime = 0;
-    curtime = esp_timer_get_time();
-	
-	// Массивы для хранения данных
-	//static int pressure_data[DATA_POINTS] = {0};
-	//static int linear_data[DATA_POINTS] = {0};
-	static int index = 0;
 
-    if (curtime - oldtime > 250){
-		oldtime = curtime;
-		//pressure_data[index] = (int)pressure_psi/1000;
-		//if(pressure_data[index] > 9) pressure_data[index] = 9;
-		//linear_data[index] = (int)LinearInches;
-		//if(linear_data[index] >9 ) linear_data[index] = 9;
-		index++;
-		if (index >= DATA_POINTS) index = 0;
-    // Добавление новых данных в график
-    lv_chart_set_value_by_id(ui_Chart1, pressure_series, index, (int)pressure_psi / 100);
-    lv_chart_set_value_by_id(ui_Chart1, linear_series, index, (int)LinearInches * 10);
-   // Обновление графика
-    lv_chart_refresh(ui_Chart1);
-	}
-    CheckCrossStatesChanges();
-    uint16_t Vbat = aspep_packet.regs[3].value;
-    V = Vbat;
-    sprintf(str, "%dv", Vbat);
+    sprintf(str, "%dv", ui_data.battery_mv);
     lv_label_set_text(ui_BatteryVolumeLbl, str);
-    uint16_t Tcpu = aspep_packet.regs[8].value/1000;
-    uint16_t Vcpu = aspep_packet.regs[9].value;
-    uint16_t Vref = aspep_packet.regs[10].value;
-    sprintf(str, "%04X\nBat  Cross %d°\nVbat %dmV Vref %dmV", CrossState, Tcpu, Vcpu, Vref); // Cross state
-    lv_label_set_text(ui_Data, str);
-    //float pwr = aspep_packet.regs[13].value & aspep_packet.regs[13].value; 
-	uint32_t fault_st = ((uint32_t)aspep_packet.regs[15].value << 16) | (uint32_t)aspep_packet.regs[14].value;
-    ESP_LOGI(LOG_TAG1, "%d %d %d %d %d %d", (int)pressure_psi, ((int)aspep_packet.regs[4].value / 8), (int)Vbat, (int)aspep_packet.regs[13].value, (int)aspep_packet.regs[11].value, (int)fault_st);
-    /*
-      sensors[SENSOR_VBUS_MAX].value = aspep_packet.regs[1].value;
-      sensors[SENSOR_VBUS_MIN].value = aspep_packet.regs[2].value;
-      sensors[SENSOR_FWD_ENERGY].value = (aspep_packet.regs[3].value);
-      sensors[SENSOR_BCK_ENERGY].value = (aspep_packet.regs[4].value);
-      sensors[SENSOR_FWD_TIME].value = (aspep_packet.regs[5].value) / 10;
-      sensors[SENSOR_BCK_TIME].value = (aspep_packet.regs[6].value) / 10;
-    */
 
-    break;
-  case FW_NAME:
-  case NONE:
-  default:
-    break;
-  }
+    lv_label_set_text(ui_Data, ui_data.debug_str);
+    
+    //if (ui_btn_ready) {
+	//	ui_btn_ready = false;
+		ChangeButtonsStates();
+	//}
+
+    ui_data_ready = false;  // сброс флага
 }
+
+
+void dataProc(void) {
+    UiData_t temp;
+
+    temp.linear_cm = (ZeroL - aspep_packet.regs[0].value) * 22.5F / ZeroL;
+    temp.linear_in = (ZeroL - aspep_packet.regs[0].value) * 8.86F / ZeroL;
+    temp.pressure_psi = aspep_packet.regs[1].value * 1000 / 4016;
+    temp.oil_temp_c = aspep_packet.regs[2].value / 425 - 40;
+    temp.oil_temp_f = temp.oil_temp_c * 9 / 5 + 32;
+    temp.battery_mv = aspep_packet.regs[3].value;
+    temp.speed_rpm = aspep_packet.regs[4].value / 8;
+    temp.motor_temp_c = NTC_calc(aspep_packet.regs[5].value);
+    temp.motor_temp_f = temp.motor_temp_c * 9 / 5 + 32;
+    temp.flow_cm = aspep_packet.regs[6].value * 0.01995533347F;
+    temp.flow_in = aspep_packet.regs[6].value * 0.0078564305F;
+    temp.vcpu = aspep_packet.regs[9].value;
+    temp.vref = aspep_packet.regs[10].value;
+    temp.torque = (float)aspep_packet.regs[11].value / 100;
+    temp.board_temp = aspep_packet.regs[12].value;
+
+    snprintf(temp.debug_str, sizeof(temp.debug_str), "Bat Cross %d°\nVbat %dmV Vref %dmV",
+             (int)aspep_packet.regs[8].value / 1000, (int)temp.battery_mv, (int)temp.vref);
+    temp.button_state = aspep_packet.regs[7].value;// & 0x03FE;
+    //ESP_LOGD("state_recieved", "%d", temp.button_state);
+    /*if (temp.button_state != ui_data.button_state) {
+		ui_btn_ready = true;
+	}    */     
+    ui_data = temp;
+    ui_data_ready = true;
+
+    lv_async_call(ui_update_callback, NULL);
+}
+
 
 void check_command(void) { //ToDataProc
   if (Requested.status == COMMAND_REQUESTED) {

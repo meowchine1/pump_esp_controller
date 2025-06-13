@@ -294,160 +294,11 @@ uint8_t decode_reg_values(void) {
     }
   }
   dataProc();
-  //ToDataProc
-//   float Torque;
-//   switch (Requested.type) { // Received packet parsing 
-//   case COMMAND:
-//     // nothing
-//     break;
-//   case REGISTERS:
-//     //  sensors[SENSOR_TEMP].value = aspep_packet.regs[0].value;
-//     Torque = (float)aspep_packet.regs[11].value / 100;
-//     sprintf(str, "%.2f", Torque); // LINEAR
-//     lv_label_set_text(ui_TorqueNmValueLbl, str);
-//     sprintf(str, "%d", (uint16_t)aspep_packet.regs[4].value / 8); // Speed RPM
-//     lv_label_set_text(ui_SpeedRPMLbl, str);
-//     sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value / 65); // Oil Pressure
-//     lv_label_set_text(ui_PressureVolLblpsi, str);
-//     sprintf(str, "%d", (uint16_t)aspep_packet.regs[1].value / 20); // Oil Pressure
-//     lv_label_set_text(ui_PressureVolLblbar, str);
-//     uint32_t OilTemp_temp; // Oil Temperature
-//     OilTemp_temp = (uint32_t)(L_LowPassFilterBW)-1U;
-//     OilTemp_temp *= (uint32_t)AvOilTemperature;
-//     OilTemp_temp += aspep_packet.regs[2].value;
-//     OilTemp_temp /= (uint32_t)L_LowPassFilterBW;
-//     AvOilTemperature = (uint16_t)OilTemp_temp/ 426 - 40;  // In Celsium 
-//     //sprintf(str, "%d°\r\n%d°",(int) AvOilTemperature, (int)AvOilTemperature * 5/9 + 32); // Oil Temperature
-//     sprintf(str, "%d°",(int) AvOilTemperature); // Oil Temperature
-//     lv_label_set_text(ui_LabelOilTemperature, str);
-//     uint32_t MotorTemp_temp; // Motor Temperature
-//     MotorTemp_temp = (uint32_t)(L_LowPassFilterBW)-1U;
-//     MotorTemp_temp *= (uint32_t)AvMotorTemperature;
-//     MotorTemp_temp += aspep_packet.regs[5].value;
-//     MotorTemp_temp /= (uint32_t)L_LowPassFilterBW;
-//     AvMotorTemperature = (uint16_t)MotorTemp_temp/ 387 - 151;  // In Celsium //Todo:
-// //    sprintf(str, "%d°\r\n%d°", (int)AvMotorTemperature, (int)AvOilTemperature * 5/9 + 32); // Oil Temperature
-//     sprintf(str, "%d°", (int)AvMotorTemperature); // Oil Temperature
-//     lv_label_set_text(ui_LabelMotorTemperature, str);
-//     uint32_t BoardTemp_temp; // Board Temperature
-//     BoardTemp_temp = (uint32_t)(L_LowPassFilterBW)-1U;
-//     BoardTemp_temp *= (uint32_t)AvBoardTemperature;
-//     BoardTemp_temp += aspep_packet.regs[12].value;
-//     BoardTemp_temp /= (uint32_t)L_LowPassFilterBW;
-//     AvBoardTemperature = (uint16_t)BoardTemp_temp;  // In Celsium 
-//     sprintf(str, "%d°C\r\n%d°F", (int)AvBoardTemperature, (int)AvOilTemperature * 5/9 + 32); // Oil Temperature
-//     lv_label_set_text(ui_LabelBoardTemperature, str);
-    
-    
-//     uint32_t L_temp; // Linear
-//     L_temp = (uint32_t)(L_LowPassFilterBW)-1U;
-//     L_temp *= (uint32_t)AvLinear;
-//     L_temp += aspep_packet.regs[0].value;
-//     L_temp /= (uint32_t)L_LowPassFilterBW;
-//     AvLinear = (uint16_t)L_temp;
-//     int32_t Linear = ZeroL - AvLinear;
-//     if (Linear < 0)
-//       Linear = 0;
-//     if (Linear > 65535)
-//       Linear = 65535;
-//     float LinearInches, LinearSantims;    //  291,2711111   7398,286219
-//     LinearInches = Linear * 8.86 / ZeroL; // / 7398.286219F;
-//     LinearSantims = Linear * 22.5 /
-//                     ZeroL; // / 2912.711111F; // 0 - ZeroL eq 0 - 22.5 cm | cm =
-//     lv_obj_set_x(ui_Piston, (-185 + (365 * LinearSantims / 22.5)));
-//     lv_slider_set_value(ui_SliderLinear, (int32_t)LinearSantims, LV_ANIM_OFF);
-//     sprintf(str, "%.1f", LinearSantims); // LINEAR
-//     lv_label_set_text(ui_ElongCmValueLbl, str);
-//     sprintf(str, "%.1f", LinearInches); // LINEAR
-//     lv_label_set_text(ui_ElongInchValueLbl, str);
-//     uint16_t FlowPulses = aspep_packet.regs[6].value;
-//     float ElongInches, ElongSantims;
-//     ElongInches = FlowPulses * 0.03107F;
-//     ElongSantims = FlowPulses * 0.07892F;
-//     sprintf(str, "%.1f", ElongSantims); // FLOW cm
-//     lv_label_set_text(ui_FlowCmLbl, str);
-//     sprintf(str, "%.1f", ElongInches); // FLOW inch
-//     lv_label_set_text(ui_FlowInchLbl, str);
-//     uint16_t CrossState = aspep_packet.regs[7].value;
-//     sprintf(str, "%04X", CrossState); // Cross state
-//     lv_label_set_text(ui_Data, str);
-//     int32_t tF = CtoF(&aspep_packet.regs[12].value);
-//     lv_slider_set_value(ui_SliderBoardTemperature,
-//                         (int32_t)aspep_packet.regs[12].value, LV_ANIM_OFF);
-//     sprintf(str, "%d°C\n%d°F", (int)aspep_packet.regs[12].value,
-//             (int)tF); // Board temperature
-//     lv_label_set_text(ui_LabelBoardTemperature, str);
-
-//     /*
-//       sensors[SENSOR_VBUS_MAX].value = aspep_packet.regs[1].value;
-//       sensors[SENSOR_VBUS_MIN].value = aspep_packet.regs[2].value;
-//       sensors[SENSOR_FWD_ENERGY].value = (aspep_packet.regs[3].value);
-//       sensors[SENSOR_BCK_ENERGY].value = (aspep_packet.regs[4].value);
-//       sensors[SENSOR_FWD_TIME].value = (aspep_packet.regs[5].value) / 10;
-//       sensors[SENSOR_BCK_TIME].value = (aspep_packet.regs[6].value) / 10;
-//     */
-
-//     break;
-//   case FW_NAME:
-//   case NONE:
-//   default:
-//     break;
-  //}
   return 1;
 }
-/*
-SENSOR_SENSOR() {
-    int sensor_type = 0;
-    uint8_t packet_last_state;
-}
 
-void SENSOR_init(void) {
-  aspep_packet.state = ASPEP_IDLE;
-
-  sensors[SENSOR_FWD_ENERGY].value = 0;
-  sensors[SENSOR_FWD_ENERGY].limit.error = ENERGY_FWD_LIMIT_ERROR;
-  sensors[SENSOR_FWD_ENERGY].limit.warning = ENERGY_FWD_LIMIT_WARNING;
-
-  sensors[SENSOR_BCK_ENERGY].value = 0;
-  sensors[SENSOR_BCK_ENERGY].limit.error = ENERGY_BCK_LIMIT_ERROR;
-  sensors[SENSOR_BCK_ENERGY].limit.warning = ENERGY_BCK_LIMIT_WARNING;
-
-  sensors[SENSOR_FWD_TIME].value = 0;
-  sensors[SENSOR_FWD_TIME].limit.error = TIME_LIMIT_ERROR;
-  sensors[SENSOR_FWD_TIME].limit.warning = TIME_LIMIT_WARNING;
-
-  sensors[SENSOR_TEMP].value = 0;
-  sensors[SENSOR_TEMP].limit.error = TEMP_C_LIMIT_ERROR;
-  sensors[SENSOR_TEMP].limit.warning = TEMP_C_LIMIT_WARNING;
-
-  sensors[SENSOR_CYCLE].value = 0;
-  sensors[SENSOR_CYCLE].limit.error = CYCLE_LIMIT_ERROR;
-  sensors[SENSOR_CYCLE].limit.warning = CYCLE_LIMIT_WARNING;
-
-  sensors[SENSOR_VBUS_MIN].value = 0;
-  sensors[SENSOR_VBUS_MIN].limit.error = BATTERY_LOAD_LIMIT_ERROR;
-  sensors[SENSOR_VBUS_MIN].limit.warning = BATTERY_LOAD_LIMIT_WARNING;
-
-  sensors[SENSOR_VBUS_MAX].value = 0;
-  sensors[SENSOR_VBUS_MAX].limit.error = BATTERY_LOAD_LIMIT_ERROR;
-  sensors[SENSOR_VBUS_MAX].limit.warning = BATTERY_LOAD_LIMIT_WARNING;
-}
-
-uint8_t SENSOR_stm_uart_rx_callback() {
-    aspep_packet.rx_data_length = uart_available();
-    uart_readBytes(aspep_packet.rx_data, aspep_packet.rx_data_length);
-    aspep_packet.rx_data_type = ((uint32_t)(aspep_packet.rx_data[0] & 0x0f));
-    return 1;
-}
-*/
-/*
-void uart_write(const char *data) {
-        uart_write_bytes(UART_NUM, data, strlen(data));
-}
-*/
 void mcp_read_task(void *arg) {
 
-  // esp_log_level_set(LOG_TAG, ESP_LOG_DEBUG);
   while (1) {
     mcp_stm_loop(); // Подготовка соединения, отправка пакета
 
@@ -465,19 +316,12 @@ void mcp_read_task(void *arg) {
     }*/
     ESP_LOGI(LOG_TAG, "Recieved %d", aspep_packet.rx_data_length);
 
-    vTaskDelay(3);
+    vTaskDelay(30);
   }
   // free(data);
   vTaskDelete(NULL);
 }
-/*
-void aspep_task(void *arg) {
-  while (1) {
-    mcp_stm_loop();
-    // vTaskDelay(50);
-  }
-  vTaskDelete(NULL);
-}*/
+
 uint8_t mcp_stm_loop(void) {
   char hexstring[255] = "";
   //    uint8_t nn = 0;
@@ -598,104 +442,3 @@ uint8_t mcp_stm_loop(void) {
   return 1;
 }
 
- 
-/*
-uint32_t SENSOR_get_value(uint8_t sensor_type) {
-  if (sensors[sensor_type].value > sensors[sensor_type].limit.error)
-    sensors[sensor_type].state = STATE_ERROR;
-  else if (sensors[sensor_type].value >= sensors[sensor_type].limit.warning &&
-           sensors[sensor_type].value < sensors[sensor_type].limit.error)
-    sensors[sensor_type].state = STATE_WARNING;
-  else
-    sensors[sensor_type].state = STATE_OK;
-  //   sensors[sensor_type].value = (uint8_t)rand()/10; // SYNTETIC mode only
-  return sensors[sensor_type].value;
-}
-
-uint8_t SENSOR_get_state(uint8_t sensor_type) {
-  return sensors[sensor_type].state;
-}
-
-uint32_t SENSOR_get_limit_error(uint8_t sensor_type) {
-  return sensors[sensor_type].limit.error;
-}
-
-uint32_t SENSOR_get_limit_warning(uint8_t sensor_type) {
-  return sensors[sensor_type].limit.warning;
-}
-
-void SENSOR_set_limit_error(uint8_t sensor_type, uint32_t value) {
-  sensors[sensor_type].limit.error = value;
-}
-
-void SENSOR_set_limit_warning(uint8_t sensor_type, uint32_t value) {
-  sensors[sensor_type].limit.warning = value;
-}
-
-// // FW_NAME 0x20
-// void SENSOR_stm_get_reg_32() {
-//     // stm_get_reg(0x20, 0x00, 25);
-// }
-
-// //STATUS 0x49
-// void SENSOR_stm_get_reg_73() {
-//     // stm_get_reg(0x49, 0x00, 6);
-// }
-
-// // MOTORNAME 0xe1
-// void SENSOR_stm_get_reg_225() {
-// //    stm_get_reg(0xe1, 0x00, 6);
-// }
-
-// // BUS_VOLTAGE 0x05 0x91
-// void SENSOR_stm_get_reg_1425() {
-//     // stm_get_reg(0x91, 0x05, 8);
-// }
-
-// // HEATS_TEMP 0x05 0xd1
-// void SENSOR_stm_get_reg_1489() {
-//     // 0100 1001 0000 0000 0000 0000 0111 0000 0001 0001 0000 0000
-//     uint8_t msg[] = {0x49, 0x00, 0x00, 0x70, 0x11, 0x00};
-//     uint8_t msg_reg[] = {0xd1, 0x05};
-//     ESP_LOGE(LOG_TAG, "Send get 1489");
-//     get_last_state = STATE_WAITING;
-//     uart_write(msg, sizeof(msg));
-//     delay(1);
-//     uart_write(msg_reg, sizeof(msg_reg));
-//     delay(100);
-// }
-
-// void SENSOR_stm_get_reg() {
-//     // 1001 0100 0001 0000 0000 1000 0000 00000
-//     // 0010 1001 0000 1000 0001 0000 0000 00000
-//     // 2    9    0    8    1    0    0    0
-
-//     uint8_t msg[] = {0x49, 0x00, 0x00, 0x70, 0x11, 0x00};
-//     uint8_t msg_reg[] = {0x20, 0x00, 0x49, 0x00, 0xe1, 0x00, 0x91, 0x05,
-//     0xd1, 0x05, 0x11, 0x0f, 0x59, 0x1b}; ESP_LOGE(LOG_TAG, "Send get reg");
-//     get_last_state = STATE_WAITING;
-//     uart_write(msg, sizeof(msg));
-//     delay(1);
-//     uart_write(msg_reg, sizeof(msg_reg));
-//     delay(100);
-// }
-
-// // HALL_SPEED 0x0f 0x11
-// void SENSOR_stm_get_reg_3857() {
-//     // stm_get_reg(0x11, 0x0f, 4);
-// }
-
-// // MOTOR_POWER 0x1b 0x59
-// void SENSOR_stm_get_reg_7001() {
-//     // stm_get_reg(0x59, 0x1b, 9);
-// }
-
-// void SENSOR_stm_ping() {
-//     create_ping();
-//     delay(100);
-// }
-
-// 1001 1001 0000 0000 0000 0000 0000 0000  1000 1000 0000 0000 1010 0100 0000
-// 0000  0010 1001 0000 0000 0111  0001 0000 0000 1000 1001 1010  0000  0001
-// 1011 1010  0000 0001 0001 1111  0000  1001  1010 1101 1000  7001 1001 1001
-*/

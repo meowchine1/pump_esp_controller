@@ -27,3 +27,23 @@ extern uint16_t CrossState;
 #define POSITION_VAL(VAL)     (__CLZ(__RBIT(VAL)))
 
 
+typedef struct {
+    float torque;
+    int speed_rpm;
+    int pressure_psi;
+    int oil_temp_c;
+    int oil_temp_f;
+    int motor_temp_c;
+    int motor_temp_f;
+    int board_temp;
+    float linear_cm;
+    float linear_in;
+    float flow_cm;
+    float flow_in;
+    uint16_t battery_mv;
+    uint16_t vcpu;
+    uint16_t vref;
+    uint16_t button_state;
+    char debug_str[128];
+    
+} UiData_t;
