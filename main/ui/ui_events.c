@@ -6,10 +6,55 @@
 #include "ui.h"
 #include "disp_proc.h"
 
+void btnStart_event_handler(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnValve1_event_handler(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnValve2_event_handler(lv_event_t * e)
+{
+	// Your code here
+}
 
 void btnZeroLinear_event_handler(lv_event_t * e)
 {
 	btn_event_handler(ButtonZeroPressed);
+	// Your code here
+}
+
+void btnMotor_checked(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnMotor_unchecked(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnValve1_checked(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnValve1_unchecked(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnValve2_checked(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnValve2_unchecked(lv_event_t * e)
+{
+	// Your code here
 }
 
 void btnMotor_pressed(lv_event_t * e)
