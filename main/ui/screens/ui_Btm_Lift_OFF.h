@@ -18,18 +18,14 @@ extern lv_obj_t * ui_Container2;
 extern lv_obj_t * ui_Data;
 extern lv_obj_t * ui_BatteryVolumeLbl;
 extern lv_obj_t * ui_GTI_Logo;
-extern lv_obj_t * ui_Chart1;
 extern lv_obj_t * ui_JackContainer;
 extern lv_obj_t * ui_Piston;
 extern lv_obj_t * ui_SliderLinear;
 extern lv_obj_t * ui_LinearLbl;
-extern lv_obj_t * ui_FlowLbl;
 extern lv_obj_t * ui_ElongInchLbl;
 extern lv_obj_t * ui_ElongCmLbl;
 extern lv_obj_t * ui_FlowCmLbl;
 extern lv_obj_t * ui_FlowInchLbl;
-extern lv_obj_t * ui_ElongCmValueLbl;
-extern lv_obj_t * ui_ElongInchValueLbl;
 extern lv_obj_t * ui_TmperatureContainer;
 extern lv_obj_t * ui_LabelTemperature;
 extern lv_obj_t * ui_LabelOilTemperature;
@@ -62,15 +58,19 @@ extern lv_obj_t * ui_Valve1Container;
 extern void ui_event_Valve1Btn(lv_event_t * e);
 extern lv_obj_t * ui_Valve1Btn;
 extern lv_obj_t * ui_Valve1Lbl;
+extern lv_obj_t * ui_Valve1Lbl1;
 extern lv_obj_t * ui_Valve2Container;
 extern void ui_event_Valve2Btn(lv_event_t * e);
 extern lv_obj_t * ui_Valve2Btn;
 extern lv_obj_t * ui_Valve2Lbl;
 extern lv_obj_t * ui_Label1;
+extern lv_obj_t * ui_Label2;
 extern lv_obj_t * ui_Label3;
 extern lv_obj_t * ui_Label4;
 extern lv_obj_t * ui_Label5;
 extern lv_obj_t * ui_Label6;
+extern lv_obj_t * ui_lblValveA;
+extern lv_obj_t * ui_lblValveB;
 // CUSTOM VARIABLES
 
 #ifdef __cplusplus

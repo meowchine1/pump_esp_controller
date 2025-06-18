@@ -40,8 +40,8 @@ int32_t CtoF(int32_t *C) { // celsius to fahrenheit
 }
 float NTC_calc(uint16_t adc_ntc);
 
-lv_chart_series_t *pressure_series;
-lv_chart_series_t *linear_series;
+//lv_chart_series_t *pressure_series;
+//lv_chart_series_t *linear_series;
 
 //init series in UI screen
 //pressure_series = lv_chart_add_series(ui_Chart1, lv_color_hex(0xFF0018), LV_CHART_AXIS_SECONDARY_Y);;
@@ -80,17 +80,17 @@ static void ui_update_callback(void *user_data) {
     lv_label_set_text(ui_LabelBoardTemperature, str);
     lv_slider_set_value(ui_SliderBoardTemperature, ui_data.board_temp, LV_ANIM_OFF);
 
-    lv_obj_set_x(ui_Piston, (int16_t)((365 * ui_data.linear_cm / 22.5F)-185));
-    lv_slider_set_value(ui_SliderLinear, (int32_t)(ui_data.linear_cm * 10), LV_ANIM_OFF);
+    lv_obj_set_x(ui_Piston, (int16_t)((365 * ui_data.flow_cm / 22.5F)-185));
+    lv_slider_set_value(ui_SliderLinear, (int32_t)(ui_data.flow_cm * 10), LV_ANIM_OFF);
 
-    sprintf(str, "%.1f", ui_data.linear_cm);
-    lv_label_set_text(ui_ElongCmValueLbl, str);
-    sprintf(str, "%.1f", ui_data.linear_in);
-    lv_label_set_text(ui_ElongInchValueLbl, str);
+    //sprintf(str, "%.1f", ui_data.linear_cm);
+    //lv_label_set_text(ui_ElongCmValueLbl, str);
+    //sprintf(str, "%.1f", ui_data.linear_in);
+    //lv_label_set_text(ui_ElongInchValueLbl, str);
 
     sprintf(str, "%.1f", ui_data.flow_cm);
     lv_label_set_text(ui_FlowCmLbl, str);
-    sprintf(str, "%.1f", ui_data.flow_in);
+    sprintf(str, "%.2f", ui_data.flow_in);
     lv_label_set_text(ui_FlowInchLbl, str);
 
     sprintf(str, "%dv", ui_data.battery_mv);
@@ -110,8 +110,8 @@ static void ui_update_callback(void *user_data) {
 void dataProc(void) {
     UiData_t temp;
 
-    temp.linear_cm = (ZeroL - aspep_packet.regs[0].value) * 22.5F / ZeroL;
-    temp.linear_in = (ZeroL - aspep_packet.regs[0].value) * 8.86F / ZeroL;
+    //temp.linear_cm = (ZeroL - aspep_packet.regs[0].value) * 22.5F / ZeroL;
+    //temp.linear_in = (ZeroL - aspep_packet.regs[0].value) * 8.86F / ZeroL;
     temp.pressure_psi = aspep_packet.regs[1].value * 1000 / 4016;
     temp.oil_temp_c = aspep_packet.regs[2].value / 425 - 40;
     temp.oil_temp_f = temp.oil_temp_c * 9 / 5 + 32;
