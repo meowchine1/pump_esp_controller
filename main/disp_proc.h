@@ -1,6 +1,6 @@
 #include <unistd.h>
 
-#define	dont_use				0x0001  
+#define	dont_use				0x0001  //MOTOR_ID bit
 #define	ButtonMotorDisp			0x0002
 #define	ButtonMotor1_ 			0x0004
 #define	ButtonMotor2_			0x0008
