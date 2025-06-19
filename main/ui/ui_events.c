@@ -23,7 +23,7 @@ void btnValve2_event_handler(lv_event_t * e)
 
 void btnZeroLinear_event_handler(lv_event_t * e)
 {
-	btn_event_handler(ButtonZeroPressed);
+	btn_event_handler(Touch_Zero);
 	// Your code here
 }
 
@@ -60,17 +60,17 @@ void btnValve2_unchecked(lv_event_t * e)
 void btnMotor_pressed(lv_event_t * e)
 {
 	// Your code here
-	btn_event_handler(ButtonMotorDisp);
+	btn_event_handler(Touch_Motor);
 }
 
 void btnValve1_pressed(lv_event_t * e)
 {
 	// Your code here
-	btn_event_handler(ButtonElongDisp);
+	btn_event_handler(Touch_Elong);
 }
 
 void btnValve2_pressed(lv_event_t * e)
 {
 	// Your code here
-	btn_event_handler(ButtonRetractDisp);
+	btn_event_handler(Touch_Retract);
 }

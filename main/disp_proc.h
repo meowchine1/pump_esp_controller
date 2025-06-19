@@ -17,9 +17,26 @@
 #define	MotorRun				0x4000
 #define	StrobeMC				0x8000
 
+// Main defenition for MC
+typedef enum {
+    Touch_Motor,
+    Touch_Elong,
+    Touch_Retract,
+    Touch_Zero,
+    Touch_Calib_Start,
+    Touch_Calib_Stop,
+    Touch_Calib_Save,
+    Touch_Calib_Elong1sec,
+    Touch_Calib_Elong01sec,
+    Touch_Calib_Retract1sec,
+    Touch_Calib_Retract01sec,
+    // Добавьте дополнительные кнопки по мере необходимости
+    Touch_Count // Счетчик для количества кнопок
+} TouchButtonType;
+
 void CheckCrossStatesChanges(void);
 void init_button_map(void);
-void btn_event_handler(uint16_t btn_code);
+void btn_event_handler(TouchButtonType btn_code);
 /*void btnStartON(void);
 void btnStartOFF(void);
 void btnValve1ON(void);
