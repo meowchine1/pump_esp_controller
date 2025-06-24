@@ -41,6 +41,69 @@ void ui_event_btnScreenMain(lv_event_t * e)
     }
 }
 
+void ui_event_ImgBtnCalibStart(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+
+    if(event_code == LV_EVENT_PRESSED) {
+        btnCalibStart_pressed(e);
+    }
+}
+
+void ui_event_ImgBtnCalibStop(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+
+    if(event_code == LV_EVENT_PRESSED) {
+        btnCalibStop_pressed(e);
+    }
+}
+
+void ui_event_ImgBtnElong1sec(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+
+    if(event_code == LV_EVENT_PRESSED) {
+        btnCalibElong1sec_pressed(e);
+    }
+}
+
+void ui_event_ImgBtnElong01sec(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+
+    if(event_code == LV_EVENT_PRESSED) {
+        btnCalibElong01sec_pressed(e);
+    }
+}
+
+void ui_event_ImgBtnRetract1sec(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+
+    if(event_code == LV_EVENT_PRESSED) {
+        btnCalibRetract1sec_pressed(e);
+    }
+}
+
+void ui_event_ImgBtnRetract01sec(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+
+    if(event_code == LV_EVENT_PRESSED) {
+        btnCalibRetract01sec_pressed(e);
+    }
+}
+
+void ui_event_ImgBtnSave(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+
+    if(event_code == LV_EVENT_PRESSED) {
+        btnCalibSave_pressed(e);
+    }
+}
+
 // build funtions
 
 void ui_screenSettings_screen_init(void)
@@ -186,6 +249,13 @@ void ui_screenSettings_screen_init(void)
     lv_obj_set_style_text_font(ui_lblSpeedField, &lv_font_montserrat_48, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     lv_obj_add_event_cb(ui_btnScreenMain, ui_event_btnScreenMain, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(ui_ImgBtnCalibStart, ui_event_ImgBtnCalibStart, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(ui_ImgBtnCalibStop, ui_event_ImgBtnCalibStop, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(ui_ImgBtnElong1sec, ui_event_ImgBtnElong1sec, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(ui_ImgBtnElong01sec, ui_event_ImgBtnElong01sec, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(ui_ImgBtnRetract1sec, ui_event_ImgBtnRetract1sec, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(ui_ImgBtnRetract01sec, ui_event_ImgBtnRetract01sec, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(ui_ImgBtnSave, ui_event_ImgBtnSave, LV_EVENT_ALL, NULL);
     uic_btnScreenMain = ui_btnScreenMain;
     uic_ImgBtnCalibStart = ui_ImgBtnCalibStart;
     uic_ImgBtnCalibStop = ui_ImgBtnCalibStop;

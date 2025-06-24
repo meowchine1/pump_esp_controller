@@ -1,5 +1,6 @@
 #include "aspep.h"
 #include "ui.h"
+#include <stdint.h>
 
 void dataProc(void);
 void check_command(void);

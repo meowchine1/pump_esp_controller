@@ -1,4 +1,5 @@
 #include "disp_proc.h"
+#include "aspep.h"
 #include "core/lv_obj.h"
 #include "data_proc.h"
 #include "esp_log.h"
@@ -15,6 +16,7 @@ extern uint16_t CrossState;
 extern uint16_t DispState;
 extern uint16_t ButtonState;
 extern UiData_t ui_data;
+extern uint16_t mc_reg_value;
 typedef struct {
     lv_obj_t *btn;
     lv_obj_t *label;        // Можно NULL, если надпись не меняется
@@ -64,18 +66,28 @@ void UpdateButtonFromController(uint16_t new_state) {
     ESP_LOGD(TAG, "DispState %04X new_state %04X", DispState, new_state);
 }
 */
-void btn_event_handler(uint16_t btn_code) {
-  /*  if (btn_code >= 1 && btn_code <= BUTTON_COUNT) {
-        uint16_t bit_mask = button_map[btn_code - 1].bit_mask;
+void btn_event_handler(TouchButtonType btn_code) {
+	/*  if (btn_code >= 1 && btn_code <= BUTTON_COUNT) {
+		  uint16_t bit_mask = button_map[btn_code - 1].bit_mask;
 
-        // Инвертировать бит: если был установлен — сбросится, если не был — установится
-        ButtonState ^= bit_mask;
-*/
-        Requested.command = btn_code;
-        Requested.status = COMMAND_REQUESTED;
+		  // Инвертировать бит: если был установлен — сбросится, если не был —
+	   установится ButtonState ^= bit_mask;
+  */
+	switch (btn_code) {
 
-        ESP_LOGD(TAG, "Button 0x%04X", btn_code);
-  //  }
+	case Touch_Calib_Save:
+		Requested.command = btn_code << 1;
+		mc_reg_value = MC_REG_OIL_PRESSURE;
+		Requested.status = COMMAND_REQUESTED;
+
+		break;
+	default:
+		Requested.command = btn_code << 1;
+		mc_reg_value = MC_REG_CROSS_STATE;
+		Requested.status = COMMAND_REQUESTED;
+	}
+	ESP_LOGD(TAG, "Reg 0x%04X Btn 0x%04X", mc_reg_value, btn_code);
+	//  }
 }
 /*void btnZeroLinear(void) {
   ZeroL = AvLinear;

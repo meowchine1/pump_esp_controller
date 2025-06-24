@@ -14,6 +14,13 @@ void btnMotor_pressed(lv_event_t * e);
 void btnZeroLinear_event_handler(lv_event_t * e);
 void btnValve1_pressed(lv_event_t * e);
 void btnValve2_pressed(lv_event_t * e);
+void btnCalibStart_pressed(lv_event_t * e);
+void btnCalibStop_pressed(lv_event_t * e);
+void btnCalibElong1sec_pressed(lv_event_t * e);
+void btnCalibElong01sec_pressed(lv_event_t * e);
+void btnCalibRetract1sec_pressed(lv_event_t * e);
+void btnCalibRetract01sec_pressed(lv_event_t * e);
+void btnCalibSave_pressed(lv_event_t * e);
 
 #ifdef __cplusplus
 } /*extern "C"*/

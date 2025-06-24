@@ -32,6 +32,7 @@ extern uint32_t compute_header_crc(uint32_t headerPtr);
  int16_t L = 0;
  int16_t To = 0;
  int16_t Tm = 0; 
+ uint16_t mc_reg_value;
 
 static const char *LOG_TAG = "DATA";
 //static const char *LOG_TAG1 = "presstest";
@@ -213,7 +214,7 @@ void create_data(void) { //ToDataProc
         (uint8_t)get_command(GET_DATA_ELEMENT, MOTOR_ID) >> 8U;
     break;
   case COMMAND:
-    aspep_packet.regs[len++].id = MC_REG_CROSS_STATE;
+    aspep_packet.regs[len++].id = mc_reg_value;
     aspep_packet.regs[len++].id = Requested.command; 
     Requested.command = 0;
     aspep_packet.regs_nums = len;
