@@ -1,4 +1,5 @@
 #include "aspep.h"
+#include "core/lv_disp.h"
 #include "core/lv_obj.h"
 #include "extra/widgets/chart/lv_chart.h"
 #include "data_proc.h"
@@ -26,14 +27,15 @@ uint16_t ButtonState = 0;
 extern void ChangeButtonsStates(void); 
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
- int16_t dPressure = 0; 
- int16_t dSpeed = 0;
- int16_t V = 0;
- int16_t L = 0;
+ bool http_data_ready = 0;
+ int16_t MaxPressure = 0; 
+ int16_t MaxSpeed = 0;
+ int16_t MaxV = 0;
+ float MaxLflow = 0;
  int16_t To = 0;
  int16_t Tm = 0; 
  uint16_t mc_reg_value;
-
+uint16_t temp_pressure = 0;
 static const char *LOG_TAG = "DATA";
 //static const char *LOG_TAG1 = "presstest";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit  
@@ -58,7 +60,7 @@ static void ui_update_callback(void *user_data) {
     if (!ui_data_ready) return;
 
     char str[64];
-
+    
     sprintf(str, "%.2f", ui_data.torque);
     lv_label_set_text(ui_TorqueNmValueLbl, str);
 
@@ -68,6 +70,10 @@ static void ui_update_callback(void *user_data) {
     sprintf(str, "%d", ui_data.pressure_psi);
     lv_label_set_text(ui_PressureVolLblpsi, str);
     //lv_slider_set_value(ui_SliderPressure, ui_data.pressure_psi, LV_ANIM_OFF);
+	if (lv_obj_has_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN)) {
+		// Set pressure value
+		lv_label_set_text(uic_lblPressureCalib,str);
+	}
 
     sprintf(str, "%d°\n%d°", ui_data.oil_temp_c, ui_data.oil_temp_f);
     lv_label_set_text(ui_LabelOilTemperature, str);
@@ -114,6 +120,7 @@ void dataProc(void) {
     //temp.linear_cm = (ZeroL - aspep_packet.regs[0].value) * 22.5F / ZeroL;
     //temp.linear_in = (ZeroL - aspep_packet.regs[0].value) * 8.86F / ZeroL;
     temp.pressure_psi = aspep_packet.regs[1].value * 1000 / 4016;
+    
     temp.oil_temp_c = aspep_packet.regs[2].value / 425 - 40;
     temp.oil_temp_f = temp.oil_temp_c * 9 / 5 + 32;
     temp.battery_mv = aspep_packet.regs[3].value;
@@ -126,7 +133,14 @@ void dataProc(void) {
     temp.vref = aspep_packet.regs[10].value;
     temp.torque = (float)aspep_packet.regs[11].value / 100;
     temp.board_temp = aspep_packet.regs[12].value;
-
+	if (MaxPressure < temp.pressure_psi){
+			MaxPressure = temp.pressure_psi;
+			MaxSpeed = temp.speed_rpm;
+			MaxV = temp.battery_mv;
+			MaxLflow = temp.flow_in;
+			To = temp.oil_temp_f;
+			Tm = temp.motor_temp_f;
+		}
     snprintf(temp.debug_str, sizeof(temp.debug_str), "Bat Cross %d°\nVbat %dmV Vref %dmV",
              (int)aspep_packet.regs[8].value / 1000, (int)temp.battery_mv, (int)temp.vref);
     temp.button_state = aspep_packet.regs[7].value;// & 0x03FE;

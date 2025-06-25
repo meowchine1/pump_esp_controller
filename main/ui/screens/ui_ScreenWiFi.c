@@ -59,7 +59,7 @@ void ui_ScreenWiFi_screen_init(void)
     lv_obj_set_y(ui_Label7, -213);
     lv_obj_set_align(ui_Label7, LV_ALIGN_CENTER);
     lv_label_set_text(ui_Label7, "List of WiFi");
-    lv_obj_set_style_text_font(ui_Label7, &lv_font_montserrat_24, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_Label7, &lv_font_montserrat_48, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     lv_obj_add_event_cb(ui_btnScreenMain2, ui_event_btnScreenMain2, LV_EVENT_ALL, NULL);
 

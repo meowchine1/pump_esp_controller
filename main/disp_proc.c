@@ -3,6 +3,7 @@
 #include "core/lv_obj.h"
 #include "data_proc.h"
 #include "esp_log.h"
+#include "screens/ui_screenCalib.h"
 #include "screens/ui_screenPump.h"
 #include "ui.h"
 #include <stdint.h>
@@ -17,6 +18,9 @@ extern uint16_t DispState;
 extern uint16_t ButtonState;
 extern UiData_t ui_data;
 extern uint16_t mc_reg_value;
+extern uint16_t temp_pressure;
+uint8_t state_lvgl_screens = 0;
+extern bool http_data_ready;
 typedef struct {
     lv_obj_t *btn;
     lv_obj_t *label;        // Можно NULL, если надпись не меняется
@@ -97,6 +101,7 @@ void btn_event_handler(TouchButtonType btn_code) {
 }*/
 
 void ChangeButtonsStates(void) {
+	uint16_t temp_elong = 0;
     // Enable Motor Button
     if (READ_BIT(ui_data.button_state, ButtonMotorDisp) == ButtonMotorDisp) {
       //SET_BIT(DispState, ButtonMotorDisp);
@@ -113,10 +118,15 @@ void ChangeButtonsStates(void) {
 
     
     if (READ_BIT(ui_data.button_state, ButtonElongDisp) == ButtonElongDisp) {
+		temp_elong |= ButtonElongDisp;
       //SET_BIT(DispState, ButtonElongDisp);
       //lv_obj_add_state(ui_Valve1Btn, LV_STATE_CHECKED);
        lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
    } else {
+	   if (READ_BIT(temp_elong, ButtonElongDisp)== ButtonElongDisp){
+			   http_data_ready = 1;
+			   CLEAR_BIT(temp_elong, ButtonElongDisp);
+		   }
       // Disable Elongation Button
       //CLEAR_BIT(DispState, ButtonElongDisp);
       //lv_obj_clear_state(ui_Valve1Btn, LV_STATE_CHECKED);
@@ -134,4 +144,42 @@ void ChangeButtonsStates(void) {
       lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
     }
     ESP_LOGD(TAG, "DispState %04X", ui_data.button_state);
+}
+
+void btn_calib_pressure(void) {
+    // Проверяем, имеет ли объект флаг скрытия
+    if (lv_obj_has_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN)) {
+        // Если скрыт, убираем флаг скрытия
+        lv_obj_clear_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(ui_ImgBtnRetract1sec, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(ui_ImgBtnSave, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        // Если видим, добавляем флаг скрытия
+        lv_obj_add_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(ui_ImgBtnRetract1sec, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(ui_ImgBtnSave, LV_OBJ_FLAG_HIDDEN);
+       
+    }
+}
+void btn_digit_pressure(uint8_t digit) {
+	static uint16_t psi_input = 0;
+	char str[64] = {};
+	if (digit < 10) {
+		psi_input = (psi_input * 10) + digit;
+	} else if (digit == 10) {
+		psi_input = psi_input / 10;
+	} else if (digit == 11) {
+		lv_obj_add_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN);
+		lv_obj_clear_flag(ui_ImgBtnRetract1sec, LV_OBJ_FLAG_HIDDEN);
+		lv_obj_clear_flag(ui_ImgBtnSave, LV_OBJ_FLAG_HIDDEN);
+	}
+	if (psi_input > 20000) {
+		sprintf(str, "*****");
+		psi_input = 0;
+	} else {
+		sprintf(str, "%d", psi_input);
+	}
+	lv_label_set_text(uic_lblPressureCalib, str);
+
+	temp_pressure = psi_input * 4.016;
 }
