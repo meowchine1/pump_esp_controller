@@ -116,3 +116,68 @@ void btnCalibSave_pressed(lv_event_t * e)
 	// Your code here
 	btn_event_handler(Touch_Calib_Save);
 }
+
+void fn_dig_0(lv_event_t * e)
+{
+	// Your code here
+}
+
+void fn_dig_1(lv_event_t * e)
+{
+	// Your code here
+}
+
+void fn_dig_2(lv_event_t * e)
+{
+	// Your code here
+}
+
+void fn_dig_3(lv_event_t * e)
+{
+	// Your code here
+}
+
+void fn_dig_4(lv_event_t * e)
+{
+	// Your code here
+}
+
+void fn_dig_5(lv_event_t * e)
+{
+	// Your code here
+}
+
+void fn_dig_6(lv_event_t * e)
+{
+	// Your code here
+}
+
+void fn_dig_7(lv_event_t * e)
+{
+	// Your code here
+}
+
+void fn_dig_8(lv_event_t * e)
+{
+	// Your code here
+}
+
+void fn_dig_9(lv_event_t * e)
+{
+	// Your code here
+}
+
+void fn_dig_BKSP(lv_event_t * e)
+{
+	// Your code here
+}
+
+void fn_dig_ENTER(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnCalibPressureField(lv_event_t * e)
+{
+	// Your code here
+}

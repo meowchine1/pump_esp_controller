@@ -68,7 +68,8 @@ void ui_init(void)
     lv_theme_t * theme = lv_theme_basic_init(dispp);
     lv_disp_set_theme(dispp, theme);
     ui_screenPump_screen_init();
-    ui_screenSettings_screen_init();
+    ui_screenCalib_screen_init();
+    ui_ScreenWiFi_screen_init();
     ui____initial_actions0 = lv_obj_create(NULL);
     lv_obj_add_event_cb(ui____initial_actions0, ui_event____initial_actions0, LV_EVENT_ALL, NULL);
 
@@ -79,5 +80,6 @@ void ui_init(void)
 void ui_destroy(void)
 {
     ui_screenPump_screen_destroy();
-    ui_screenSettings_screen_destroy();
+    ui_screenCalib_screen_destroy();
+    ui_ScreenWiFi_screen_destroy();
 }

@@ -3,17 +3,42 @@
 // LVGL version: 8.3.11
 // Project name: Pump_Display_1
 
-#ifndef UI_SCREENSETTINGS_H
-#define UI_SCREENSETTINGS_H
+#ifndef UI_SCREENCALIB_H
+#define UI_SCREENCALIB_H
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-// SCREEN: ui_screenSettings
-extern void ui_screenSettings_screen_init(void);
-extern void ui_screenSettings_screen_destroy(void);
-extern lv_obj_t * ui_screenSettings;
+// SCREEN: ui_screenCalib
+extern void ui_screenCalib_screen_init(void);
+extern void ui_screenCalib_screen_destroy(void);
+extern lv_obj_t * ui_screenCalib;
+extern lv_obj_t * ui_pnlDigNum;
+extern void ui_event_ImgDigit0(lv_event_t * e);
+extern lv_obj_t * ui_ImgDigit0;
+extern void ui_event_ImgDigit1(lv_event_t * e);
+extern lv_obj_t * ui_ImgDigit1;
+extern void ui_event_ImgDigit2(lv_event_t * e);
+extern lv_obj_t * ui_ImgDigit2;
+extern void ui_event_ImgDigit3(lv_event_t * e);
+extern lv_obj_t * ui_ImgDigit3;
+extern void ui_event_ImgDigit4(lv_event_t * e);
+extern lv_obj_t * ui_ImgDigit4;
+extern void ui_event_ImgDigit5(lv_event_t * e);
+extern lv_obj_t * ui_ImgDigit5;
+extern void ui_event_ImgDigit6(lv_event_t * e);
+extern lv_obj_t * ui_ImgDigit6;
+extern void ui_event_ImgDigit7(lv_event_t * e);
+extern lv_obj_t * ui_ImgDigit7;
+extern void ui_event_ImgDigit8(lv_event_t * e);
+extern lv_obj_t * ui_ImgDigit8;
+extern void ui_event_ImgDigit9(lv_event_t * e);
+extern lv_obj_t * ui_ImgDigit9;
+extern void ui_event_ImgDigitBksp(lv_event_t * e);
+extern lv_obj_t * ui_ImgDigitBksp;
+extern void ui_event_ImgDigitEnter(lv_event_t * e);
+extern lv_obj_t * ui_ImgDigitEnter;
 extern void ui_event_btnScreenMain(lv_event_t * e);
 extern lv_obj_t * ui_btnScreenMain;
 extern void ui_event_ImgBtnCalibStart(lv_event_t * e);
@@ -26,10 +51,10 @@ extern void ui_event_ImgBtnElong01sec(lv_event_t * e);
 extern lv_obj_t * ui_ImgBtnElong01sec;
 extern void ui_event_ImgBtnRetract1sec(lv_event_t * e);
 extern lv_obj_t * ui_ImgBtnRetract1sec;
-extern void ui_event_ImgBtnRetract01sec(lv_event_t * e);
-extern lv_obj_t * ui_ImgBtnRetract01sec;
 extern void ui_event_ImgBtnSave(lv_event_t * e);
 extern lv_obj_t * ui_ImgBtnSave;
+extern void ui_event_BtnPressureValueEnter(lv_event_t * e);
+extern lv_obj_t * ui_BtnPressureValueEnter;
 extern lv_obj_t * ui_lblPressureCalib;
 extern lv_obj_t * ui_lblPowerCalib;
 extern lv_obj_t * ui_lblSpeedCalib;
