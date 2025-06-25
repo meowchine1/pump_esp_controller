@@ -1,4 +1,4 @@
-// components/my_wifi/my_wifi.c
+/*// components/my_wifi/my_wifi.c
 
 #include "my_wifi.h"
 #include "esp_event.h"
@@ -112,3 +112,4 @@ void wifi_app_main(void) {
 
     wifi_init_sta();
 }
+*/

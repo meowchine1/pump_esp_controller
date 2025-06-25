@@ -21,8 +21,8 @@
 #include "unity.h"
 
 /* LCD size */
-#define EXAMPLE_LCD_H_RES   (800)
-#define EXAMPLE_LCD_V_RES   (480)
+#define EXAMPLE_LCD_H_RES   (320)
+#define EXAMPLE_LCD_V_RES   (240)
 
 /* LCD settings */
 #define EXAMPLE_LCD_SPI_NUM         (SPI3_HOST)

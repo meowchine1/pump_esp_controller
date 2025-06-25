@@ -11,6 +11,6 @@
 // components/my_wifi/my_wifi.h
 #pragma once
 
-void wifi_app_main(void);
+//void wifi_app_main(void);
 
 #endif /* MAIN_MY_WIFI_H_ */

@@ -1,0 +1,15 @@
+/*
+ * bleprph.h
+ *
+ *  Created on: 23 июн. 2025 г.
+ *      Author: katev
+ */
+
+#ifndef MAIN_BLEPRPH_H_
+#define MAIN_BLEPRPH_H_
+
+
+void init(void);
+
+
+#endif /* MAIN_BLEPRPH_H_ */
