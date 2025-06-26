@@ -6,7 +6,7 @@ void dataProc(void);
 void check_command(void);
 void create_data(void);
 
-extern uint16_t CrossState;
+//extern uint16_t CrossState;
 
 /** @addtogroup Exported_macros
   * @{

@@ -24,8 +24,10 @@ extern EventGroupHandle_t s_wifi_event_group;
 extern const int WIFI_CONNECTED_BIT;
 
 // External sensor data
-extern int16_t dPressure, dSpeed, V, L, To, Tm;
-static uint8_t id = 17;
+extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm;
+extern float MaxLflow;
+extern uint8_t mac[6];
+extern bool http_data_ready;
 
 esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
     return ESP_OK;
@@ -37,7 +39,9 @@ static void http_rest_with_url(void) {
     esp_http_client_config_t config = {
         .host = HOST,
         .port = PORT,
-        .path = PATH,
+        .path = PATH, 
+//curl -v -X POST http://thingsboard.cloud/api/v1/8s3DTDirP0gGL3JoZhO0/telemetry --header Content-Type:application/json --data "{temperature:25}"
+//curl -v -X POST http://thingsboard.cloud/api/v1/uODHZvjR9CaivkcyWcPq/telemetry --header Content-Type:application/json --data "{temperature:25}"
         .method = HTTP_METHOD_POST,
         .event_handler = _http_event_handler,
         .user_data = response,
@@ -52,10 +56,10 @@ static void http_rest_with_url(void) {
     esp_http_client_set_header(client, "Content-Type", "application/json");
 
     char body[128];
-    snprintf(body, sizeof(body),
-             "{\"ID\":%d,\"L\":%d,\"P\":%d,\"To\":%d,\"Tm\":%d,\"S\":%d,\"V\":%d}",
-             id, L, dPressure, To, Tm, dSpeed, V);
-
+    snprintf(body, sizeof(body), "{\"ID\":%02x%02x%02x%02x%02x%02x,\"L\":%F,\"P\":%d,\"To\":%d,\"Tm\":%d,\"S\":%d,\"V\":%d}", 
+    			mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
+             MaxLflow, MaxPressure, To, Tm, MaxSpeed, MaxV);
+        ESP_LOGI(TAG, "HTTP body: %s", body);
     esp_http_client_set_post_field(client, body, strlen(body));
 
     esp_err_t err = esp_http_client_perform(client);
@@ -73,7 +77,7 @@ void http_task(void *pvParameters) {
 
     while (send_http) {
         http_rest_with_url();
-        vTaskDelay(pdMS_TO_TICKS(2000));
+        vTaskDelay(pdMS_TO_TICKS(5000));
     }
 
     ESP_LOGI(TAG, "HTTP task exiting");

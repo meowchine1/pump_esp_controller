@@ -71,8 +71,10 @@ extern lv_obj_t * ui_Label5;
 extern lv_obj_t * ui_Label6;
 extern lv_obj_t * ui_lblValveA;
 extern lv_obj_t * ui_lblValveB;
-extern void ui_event_btnSettings(lv_event_t * e);
-extern lv_obj_t * ui_btnSettings;
+extern void ui_event_btnSettingsCalib(lv_event_t * e);
+extern lv_obj_t * ui_btnSettingsCalib;
+extern void ui_event_btnSettingsWiFi(lv_event_t * e);
+extern lv_obj_t * ui_btnSettingsWiFi;
 // CUSTOM VARIABLES
 
 #ifdef __cplusplus

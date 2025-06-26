@@ -19,7 +19,8 @@ extern "C" {
 ///////////////////// SCREENS ////////////////////
 
 #include "screens/ui_screenPump.h"
-#include "screens/ui_screenSettings.h"
+#include "screens/ui_screenCalib.h"
+#include "screens/ui_ScreenWiFi.h"
 
 ///////////////////// VARIABLES ////////////////////
 
@@ -36,13 +37,25 @@ LV_IMG_DECLARE(ui_img_company_header_png);    // assets/company header.png
 LV_IMG_DECLARE(ui_img_piston_tim_e_png);    // assets/Piston_Tim_E.png
 LV_IMG_DECLARE(ui_img_piston_tim_b_png);    // assets/Piston_Tim_B.png
 LV_IMG_DECLARE(ui_img_icn_settings_png);    // assets/icn_settings.png
+LV_IMG_DECLARE(ui_img_icn_wifi_png);    // assets/icn_wifi.png
+LV_IMG_DECLARE(ui_img_dig0_png);    // assets/Dig0.png
+LV_IMG_DECLARE(ui_img_dig1_png);    // assets/Dig1.png
+LV_IMG_DECLARE(ui_img_dig2_png);    // assets/Dig2.png
+LV_IMG_DECLARE(ui_img_dig3_png);    // assets/Dig3.png
+LV_IMG_DECLARE(ui_img_dig4_png);    // assets/Dig4.png
+LV_IMG_DECLARE(ui_img_dig5_png);    // assets/Dig5.png
+LV_IMG_DECLARE(ui_img_dig6_png);    // assets/Dig6.png
+LV_IMG_DECLARE(ui_img_dig7_png);    // assets/Dig7.png
+LV_IMG_DECLARE(ui_img_dig8_png);    // assets/Dig8.png
+LV_IMG_DECLARE(ui_img_dig9_png);    // assets/Dig9.png
+LV_IMG_DECLARE(ui_img_digbck_png);    // assets/DigBCK.png
+LV_IMG_DECLARE(ui_img_digenter_png);    // assets/DigEnter.png
 LV_IMG_DECLARE(ui_img_returnmain_png);    // assets/ReturnMain.png
 LV_IMG_DECLARE(ui_img_start_png);    // assets/Start.png
 LV_IMG_DECLARE(ui_img_stop_png);    // assets/Stop.png
 LV_IMG_DECLARE(ui_img_elong1sec_png);    // assets/Elong1sec.png
 LV_IMG_DECLARE(ui_img_elong01sec_png);    // assets/Elong01sec.png
-LV_IMG_DECLARE(ui_img_retraction1sec_png);    // assets/Retraction1sec.png
-LV_IMG_DECLARE(ui_img_retraction01sec_png);    // assets/Retraction01sec.png
+LV_IMG_DECLARE(ui_img_retract_png);    // assets/Retract.png
 LV_IMG_DECLARE(ui_img_save_png);    // assets/Save.png
 
 // FONTS

@@ -554,6 +554,16 @@ CONFIG_PARTITION_TABLE_MD5=y
 # end of Partition Table
 
 #
+# Example Configuration
+#
+CONFIG_EXAMPLE_ESP_WIFI_SSID="myssid"
+CONFIG_EXAMPLE_ESP_WIFI_PASSWORD="mypassword"
+CONFIG_EXAMPLE_ESP_MAXIMUM_RETRY=5
+CONFIG_EXAMPLE_ESP_PING_IP="93.184.216.34"
+CONFIG_EXAMPLE_ESP_PING_COUNT=10000
+# end of Example Configuration
+
+#
 # Example Connection Configuration
 #
 CONFIG_ENV_GPIO_RANGE_MIN=0

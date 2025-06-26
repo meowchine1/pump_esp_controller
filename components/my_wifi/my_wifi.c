@@ -5,6 +5,7 @@
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_wifi.h"
+#include "esp_err.h"
 #include "nvs_flash.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -15,6 +16,9 @@ static const char *TAG = "WIFI";
 
 #include <stdlib.h>  // для malloc/free
 
+// Получение MAC-адреса
+    uint8_t mac[6];
+    
 static void wifi_event_handler(void *arg, esp_event_base_t event_base,
                                int32_t event_id, void *event_data) {
     if (event_base == WIFI_EVENT) {
@@ -92,6 +96,7 @@ static void wifi_init_sta(void) {
 
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
+	esp_wifi_get_mac(WIFI_MODE_STA, mac);
     ESP_ERROR_CHECK(esp_wifi_start());
 }
 

@@ -34,9 +34,11 @@ typedef enum {
     Touch_Count // Счетчик для количества кнопок
 } TouchButtonType;
 
-void CheckCrossStatesChanges(void);
+//void CheckCrossStatesChanges(void);
 void init_button_map(void);
 void btn_event_handler(TouchButtonType btn_code);
+void btn_calib_pressure (void);
+void btn_digit_pressure (uint8_t digit);
 /*void btnStartON(void);
 void btnStartOFF(void);
 void btnValve1ON(void);
