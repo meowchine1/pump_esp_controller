@@ -31,6 +31,7 @@ extern uint32_t compute_header_crc(uint32_t headerPtr);
  int16_t MaxPressure = 0; 
  int16_t MaxSpeed = 0;
  int16_t MaxV = 0;
+ int16_t MaxPower = 0;
  float MaxLflow = 0;
  int16_t To = 0;
  int16_t Tm = 0; 
@@ -218,7 +219,7 @@ void create_data(void) { //ToDataProc
     aspep_packet.regs[len++].id = MC_REG_HEATS_TEMP;
     aspep_packet.regs[len++].id = MC_REG_STATUS;
     aspep_packet.regs[len++].id = MC_REG_FAULTS_FLAGS;
-    //    aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER; // 32 bit
+    aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER; // 32 bit
     //    arrangement required //7001 motor power
     aspep_packet.regs_nums = len;
     ESP_LOGD(LOG_TAG, "REGISTERS");

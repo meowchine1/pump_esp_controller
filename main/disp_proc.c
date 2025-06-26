@@ -83,12 +83,12 @@ void btn_event_handler(TouchButtonType btn_code) {
 		Requested.command = btn_code << 1;
 		mc_reg_value = MC_REG_OIL_PRESSURE;
 		Requested.status = COMMAND_REQUESTED;
-
 		break;
 	default:
 		Requested.command = btn_code << 1;
 		mc_reg_value = MC_REG_CROSS_STATE;
 		Requested.status = COMMAND_REQUESTED;
+		break;
 	}
 	ESP_LOGD(TAG, "Reg 0x%04X Btn 0x%04X", mc_reg_value, btn_code);
 	//  }
