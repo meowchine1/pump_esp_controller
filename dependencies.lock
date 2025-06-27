@@ -16,7 +16,7 @@ dependencies:
   idf:
     source:
       type: idf
-    version: 5.4.1
+    version: 5.5.0
   lvgl/lvgl:
     component_hash: d7c1ac037ae6e85d94897f807d6e7ba0946a83e720074fc95a4f6241da9f9f53
     dependencies: []
@@ -27,7 +27,7 @@ dependencies:
   protocol_examples_common:
     dependencies: []
     source:
-      path: C:\Espressif\frameworks\esp-idf-v5.4.1\examples\common_components\protocol_examples_common
+      path: C:\Espressif\frameworks\esp-idf-v5.5\examples\common_components\protocol_examples_common
       type: local
     version: '*'
   vitoralho/lvgl_esp32_drivers:
@@ -43,6 +43,6 @@ direct_dependencies:
 - lvgl/lvgl
 - protocol_examples_common
 - vitoralho/lvgl_esp32_drivers
-manifest_hash: 2e9414c47dd5c7fe355f08bb1b612e7abdb33c70cf1fb5e73ada3ee9c7fa9c87
+manifest_hash: 37322f85ec8cc359ebd16b561789ad25039ac0bd5eb19b37c1773708e74df980
 target: esp32s3
 version: 2.0.0

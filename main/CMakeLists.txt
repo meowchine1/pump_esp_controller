@@ -8,6 +8,7 @@ file(GLOB_RECURSE SRC_UI "ui/*.c")
 set(requires
 	my_wifi
 	my_http
+	my_ble
 	#esp_stubs 
     esp_event 
     esp-tls 
@@ -26,7 +27,7 @@ idf_build_get_property(target IDF_TARGET)
 #endif()
 
 idf_component_register(
-    SRCS   "main.c" "aspep.c" "disp_proc.c" "data_proc.c" "my_ble.c" ${SRC_UI}     
+    SRCS   "main.c" "aspep.c" "disp_proc.c" "data_proc.c"  ${SRC_UI}   #  "my_ble.c"
     #	       list the source files of this component      
     INCLUDE_DIRS   "."   "ui"   # optional, add here public include directories    
     PRIV_INCLUDE_DIRS   # optional, add here private include directories

@@ -121,7 +121,7 @@ void app_main() {
 	 * to core 0 */
 	xTaskCreatePinnedToCore(guiTask, "gui", 4096 , NULL, 0, NULL, 1);
 	//ble_app_main();
-	wifi_app_main();
+	//wifi_app_main();
 }
 
 

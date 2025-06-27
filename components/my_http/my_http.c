@@ -1,23 +1,27 @@
-/*
- * my_http.c
- *
- *  Created on: 27 мая 2025 г.
- *      Author: dimer
- */
- 
-// components/my_http/my_http.c
-
 #include "my_http.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/event_groups.h"
 #include <string.h>
 #include <stdlib.h>
 #include <inttypes.h>
 
+#define PATH "/api/v1/uODHZvjR9CaivkcyWcPq/telemetry"
+#define HOST "thingsboard.cloud"
+#define PORT 80
+
 #define MAX_HTTP_OUTPUT_BUFFER 2048
 static const char *TAG = "HTTP";
+
+TaskHandle_t http_task_handle = NULL;
+TaskHandle_t monitor_task_handle = NULL;
+static bool http_running = false;
+static bool send_http = false;
+
+extern EventGroupHandle_t s_wifi_event_group;
+extern const int WIFI_CONNECTED_BIT;
 
 // External sensor data
 extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm;
@@ -26,30 +30,35 @@ extern uint8_t mac[6];
 extern bool http_data_ready;
 
 esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
-    return ESP_OK; // Simplified for modularity
+    return ESP_OK;
 }
 
 static void http_rest_with_url(void) {
     char response[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};
+
+    esp_http_client_config_t config = {
+        .host = HOST,
+        .port = PORT,
+        .path = PATH, 
 //curl -v -X POST http://thingsboard.cloud/api/v1/8s3DTDirP0gGL3JoZhO0/telemetry --header Content-Type:application/json --data "{temperature:25}"
 //curl -v -X POST http://thingsboard.cloud/api/v1/uODHZvjR9CaivkcyWcPq/telemetry --header Content-Type:application/json --data "{temperature:25}"
-    esp_http_client_config_t config = {
-        .host = "thingsboard.cloud",//139.162.181.76
-        .port = 80,
-        .path = "/api/v1/8s3DTDirP0gGL3JoZhO0/telemetry",
         .method = HTTP_METHOD_POST,
         .event_handler = _http_event_handler,
         .user_data = response,
     };
 
     esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (client == NULL) {
+        ESP_LOGE(TAG, "Failed to init http client");
+        return;
+    }
+
     esp_http_client_set_header(client, "Content-Type", "application/json");
 
-    char body[90];
+    char body[128];
     snprintf(body, sizeof(body), "{\"ID\":%02x%02x%02x%02x%02x%02x,\"L\":%F,\"P\":%d,\"To\":%d,\"Tm\":%d,\"S\":%d,\"V\":%d}", 
     			mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
              MaxLflow, MaxPressure, To, Tm, MaxSpeed, MaxV);
-	//id = 42 - id;
         ESP_LOGI(TAG, "HTTP body: %s", body);
     esp_http_client_set_post_field(client, body, strlen(body));
 
@@ -64,15 +73,45 @@ static void http_rest_with_url(void) {
 }
 
 void http_task(void *pvParameters) {
-    while (true) {
-	//	if (http_data_ready){
-		//	http_data_ready = 0;
-        	http_rest_with_url();
-        //}
+    send_http = true;
+
+    while (send_http) {
+        http_rest_with_url();
         vTaskDelay(pdMS_TO_TICKS(5000));
+    }
+
+    ESP_LOGI(TAG, "HTTP task exiting");
+    http_task_handle = NULL;
+    vTaskDelete(NULL);
+}
+
+void connection_monitor_task(void* arg) {
+    while (1) {
+        EventBits_t bits = xEventGroupGetBits(s_wifi_event_group);
+
+        if ((bits & WIFI_CONNECTED_BIT) && !http_running && http_task_handle == NULL) {
+            ESP_LOGI("MONITOR", "Wi-Fi OK → старт HTTP задачи");
+            xTaskCreate(&http_task, "http_task", 8192, NULL, 5, &http_task_handle);
+            http_running = true;
+        } 
+        else if (!(bits & WIFI_CONNECTED_BIT) && http_running) {
+            ESP_LOGW("MONITOR", "Wi-Fi потерян → остановка HTTP задачи");
+            send_http = false;
+            http_running = false;
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(2000));
     }
 }
 
+int http_init() {
+    if (monitor_task_handle == NULL) {
+        BaseType_t xReturned = xTaskCreate(&connection_monitor_task, "http_monitor", 4096, NULL, 5, &monitor_task_handle);
+        if (xReturned != pdPASS) {
+            ESP_LOGE(TAG, "Failed to create HTTP monitor task");
+            return 1;
+        }
+    }
 
-
-
+    return 0;
+}

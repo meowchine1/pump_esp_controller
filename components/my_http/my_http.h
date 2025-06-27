@@ -11,6 +11,8 @@
 // components/my_http/my_http.h
 #pragma once
 
-void http_task(void *pvParameters);
+ #include "stdint.h"
+
+int http_init() ;
 
 #endif /* COMPONENTS_MY_HTTP_MY_HTTP_H_ */
