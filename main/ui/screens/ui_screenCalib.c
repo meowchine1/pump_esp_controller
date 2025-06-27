@@ -5,17 +5,16 @@
 
 #include "../ui.h"
 
-lv_obj_t * uic_lblSpeedField;
-lv_obj_t * uic_lblPressureField;
-lv_obj_t * uic_lblSpeedCalib;
-lv_obj_t * uic_lblPowerCalib;
 lv_obj_t * uic_lblPressureCalib;
+lv_obj_t * uic_lblPressureField;
 lv_obj_t * uic_ImgBtnSave;
+lv_obj_t * uic_ImgBtnRetract1sec;
 lv_obj_t * uic_ImgBtnElong01sec;
 lv_obj_t * uic_ImgBtnElong1sec;
 lv_obj_t * uic_ImgBtnCalibStop;
 lv_obj_t * uic_ImgBtnCalibStart;
 lv_obj_t * uic_btnScreenMain;
+lv_obj_t * uic_screenCalib;
 lv_obj_t * ui_screenCalib = NULL;
 lv_obj_t * ui_pnlDigNum = NULL;
 lv_obj_t * ui_ImgDigit0 = NULL;
@@ -38,12 +37,12 @@ lv_obj_t * ui_ImgBtnElong01sec = NULL;
 lv_obj_t * ui_ImgBtnRetract1sec = NULL;
 lv_obj_t * ui_ImgBtnSave = NULL;
 lv_obj_t * ui_BtnPressureValueEnter = NULL;
-lv_obj_t * ui_lblPressureCalib = NULL;
-lv_obj_t * ui_lblPowerCalib = NULL;
-lv_obj_t * ui_lblSpeedCalib = NULL;
 lv_obj_t * ui_lblPressureField = NULL;
-lv_obj_t * ui_lblPowerField = NULL;
-lv_obj_t * ui_lblSpeedField = NULL;
+lv_obj_t * ui_lblPressureCalib = NULL;
+lv_obj_t * ui_lblPressureField1 = NULL;
+lv_obj_t * ui_lblPressureCalib1 = NULL;
+lv_obj_t * ui_lblPressureField2 = NULL;
+lv_obj_t * ui_lblPressureField3 = NULL;
 // event funtions
 void ui_event_ImgDigit0(lv_event_t * e)
 {
@@ -236,10 +235,9 @@ void ui_screenCalib_screen_init(void)
     ui_pnlDigNum = lv_obj_create(ui_screenCalib);
     lv_obj_set_width(ui_pnlDigNum, 216);
     lv_obj_set_height(ui_pnlDigNum, 250);
-    lv_obj_set_x(ui_pnlDigNum, -274);
-    lv_obj_set_y(ui_pnlDigNum, 90);
+    lv_obj_set_x(ui_pnlDigNum, -278);
+    lv_obj_set_y(ui_pnlDigNum, -99);
     lv_obj_set_align(ui_pnlDigNum, LV_ALIGN_CENTER);
-    lv_obj_add_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN);     /// Flags
     lv_obj_clear_flag(ui_pnlDigNum, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_CLICK_FOCUSABLE |
                       LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_SNAPPABLE | LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_SCROLL_ELASTIC |
                       LV_OBJ_FLAG_SCROLL_MOMENTUM | LV_OBJ_FLAG_SCROLL_CHAIN);     /// Flags
@@ -247,12 +245,17 @@ void ui_screenCalib_screen_init(void)
     lv_obj_set_style_bg_color(ui_pnlDigNum, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DISABLED);
     lv_obj_set_style_bg_opa(ui_pnlDigNum, 0, LV_PART_MAIN | LV_STATE_DISABLED);
 
+    lv_obj_set_style_shadow_color(ui_pnlDigNum, lv_color_hex(0x0000FF), LV_PART_SCROLLBAR | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_opa(ui_pnlDigNum, 255, LV_PART_SCROLLBAR | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_width(ui_pnlDigNum, 5, LV_PART_SCROLLBAR | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_spread(ui_pnlDigNum, 5, LV_PART_SCROLLBAR | LV_STATE_DEFAULT);
+
     ui_ImgDigit0 = lv_imgbtn_create(ui_pnlDigNum);
     lv_imgbtn_set_src(ui_ImgDigit0, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_dig0_png, NULL);
     lv_obj_set_width(ui_ImgDigit0, 31);
     lv_obj_set_height(ui_ImgDigit0, 32);
-    lv_obj_set_x(ui_ImgDigit0, -62);
-    lv_obj_set_y(ui_ImgDigit0, 90);
+    lv_obj_set_x(ui_ImgDigit0, -58);
+    lv_obj_set_y(ui_ImgDigit0, 84);
     lv_obj_set_align(ui_ImgDigit0, LV_ALIGN_CENTER);
     lv_obj_set_style_outline_color(ui_ImgDigit0, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_outline_opa(ui_ImgDigit0, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -262,7 +265,7 @@ void ui_screenCalib_screen_init(void)
     lv_obj_set_width(ui_ImgDigit1, 35);
     lv_obj_set_height(ui_ImgDigit1, 32);
     lv_obj_set_x(ui_ImgDigit1, -62);
-    lv_obj_set_y(ui_ImgDigit1, 45);
+    lv_obj_set_y(ui_ImgDigit1, 30);
     lv_obj_set_align(ui_ImgDigit1, LV_ALIGN_CENTER);
 
     ui_ImgDigit2 = lv_imgbtn_create(ui_pnlDigNum);
@@ -270,31 +273,31 @@ void ui_screenCalib_screen_init(void)
     lv_obj_set_width(ui_ImgDigit2, 35);
     lv_obj_set_height(ui_ImgDigit2, 35);
     lv_obj_set_x(ui_ImgDigit2, 0);
-    lv_obj_set_y(ui_ImgDigit2, 45);
+    lv_obj_set_y(ui_ImgDigit2, 30);
     lv_obj_set_align(ui_ImgDigit2, LV_ALIGN_CENTER);
 
     ui_ImgDigit3 = lv_imgbtn_create(ui_pnlDigNum);
     lv_imgbtn_set_src(ui_ImgDigit3, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_dig3_png, NULL);
     lv_obj_set_width(ui_ImgDigit3, 32);
     lv_obj_set_height(ui_ImgDigit3, 32);
-    lv_obj_set_x(ui_ImgDigit3, 60);
-    lv_obj_set_y(ui_ImgDigit3, 45);
+    lv_obj_set_x(ui_ImgDigit3, 59);
+    lv_obj_set_y(ui_ImgDigit3, 29);
     lv_obj_set_align(ui_ImgDigit3, LV_ALIGN_CENTER);
 
     ui_ImgDigit4 = lv_imgbtn_create(ui_pnlDigNum);
     lv_imgbtn_set_src(ui_ImgDigit4, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_dig4_png, NULL);
     lv_obj_set_width(ui_ImgDigit4, 32);
     lv_obj_set_height(ui_ImgDigit4, 32);
-    lv_obj_set_x(ui_ImgDigit4, -61);
-    lv_obj_set_y(ui_ImgDigit4, -23);
+    lv_obj_set_x(ui_ImgDigit4, -63);
+    lv_obj_set_y(ui_ImgDigit4, -29);
     lv_obj_set_align(ui_ImgDigit4, LV_ALIGN_CENTER);
 
     ui_ImgDigit5 = lv_imgbtn_create(ui_pnlDigNum);
     lv_imgbtn_set_src(ui_ImgDigit5, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_dig5_png, NULL);
     lv_obj_set_width(ui_ImgDigit5, 32);
     lv_obj_set_height(ui_ImgDigit5, 32);
-    lv_obj_set_x(ui_ImgDigit5, -1);
-    lv_obj_set_y(ui_ImgDigit5, -23);
+    lv_obj_set_x(ui_ImgDigit5, -2);
+    lv_obj_set_y(ui_ImgDigit5, -29);
     lv_obj_set_align(ui_ImgDigit5, LV_ALIGN_CENTER);
 
     ui_ImgDigit6 = lv_imgbtn_create(ui_pnlDigNum);
@@ -302,15 +305,15 @@ void ui_screenCalib_screen_init(void)
     lv_obj_set_width(ui_ImgDigit6, 32);
     lv_obj_set_height(ui_ImgDigit6, 32);
     lv_obj_set_x(ui_ImgDigit6, 61);
-    lv_obj_set_y(ui_ImgDigit6, -24);
+    lv_obj_set_y(ui_ImgDigit6, -30);
     lv_obj_set_align(ui_ImgDigit6, LV_ALIGN_CENTER);
 
     ui_ImgDigit7 = lv_imgbtn_create(ui_pnlDigNum);
     lv_imgbtn_set_src(ui_ImgDigit7, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_dig7_png, NULL);
     lv_obj_set_width(ui_ImgDigit7, 32);
     lv_obj_set_height(ui_ImgDigit7, 32);
-    lv_obj_set_x(ui_ImgDigit7, -59);
-    lv_obj_set_y(ui_ImgDigit7, -79);
+    lv_obj_set_x(ui_ImgDigit7, -64);
+    lv_obj_set_y(ui_ImgDigit7, -87);
     lv_obj_set_align(ui_ImgDigit7, LV_ALIGN_CENTER);
 
     ui_ImgDigit8 = lv_imgbtn_create(ui_pnlDigNum);
@@ -318,112 +321,160 @@ void ui_screenCalib_screen_init(void)
     lv_obj_set_width(ui_ImgDigit8, 32);
     lv_obj_set_height(ui_ImgDigit8, 32);
     lv_obj_set_x(ui_ImgDigit8, -2);
-    lv_obj_set_y(ui_ImgDigit8, -82);
+    lv_obj_set_y(ui_ImgDigit8, -90);
     lv_obj_set_align(ui_ImgDigit8, LV_ALIGN_CENTER);
 
     ui_ImgDigit9 = lv_imgbtn_create(ui_pnlDigNum);
     lv_imgbtn_set_src(ui_ImgDigit9, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_dig9_png, NULL);
     lv_obj_set_width(ui_ImgDigit9, 32);
     lv_obj_set_height(ui_ImgDigit9, 32);
-    lv_obj_set_x(ui_ImgDigit9, 60);
-    lv_obj_set_y(ui_ImgDigit9, -84);
+    lv_obj_set_x(ui_ImgDigit9, 63);
+    lv_obj_set_y(ui_ImgDigit9, -89);
     lv_obj_set_align(ui_ImgDigit9, LV_ALIGN_CENTER);
 
     ui_ImgDigitBksp = lv_imgbtn_create(ui_pnlDigNum);
     lv_imgbtn_set_src(ui_ImgDigitBksp, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_digbck_png, NULL);
     lv_obj_set_width(ui_ImgDigitBksp, 32);
     lv_obj_set_height(ui_ImgDigitBksp, 32);
-    lv_obj_set_x(ui_ImgDigitBksp, 0);
-    lv_obj_set_y(ui_ImgDigitBksp, 90);
+    lv_obj_set_x(ui_ImgDigitBksp, 1);
+    lv_obj_set_y(ui_ImgDigitBksp, 86);
     lv_obj_set_align(ui_ImgDigitBksp, LV_ALIGN_CENTER);
 
     ui_ImgDigitEnter = lv_imgbtn_create(ui_pnlDigNum);
     lv_imgbtn_set_src(ui_ImgDigitEnter, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_digenter_png, NULL);
     lv_obj_set_width(ui_ImgDigitEnter, 32);
     lv_obj_set_height(ui_ImgDigitEnter, 32);
-    lv_obj_set_x(ui_ImgDigitEnter, 61);
-    lv_obj_set_y(ui_ImgDigitEnter, 90);
+    lv_obj_set_x(ui_ImgDigitEnter, 59);
+    lv_obj_set_y(ui_ImgDigitEnter, 86);
     lv_obj_set_align(ui_ImgDigitEnter, LV_ALIGN_CENTER);
 
     ui_btnScreenMain = lv_btn_create(ui_screenCalib);
     lv_obj_set_width(ui_btnScreenMain, 140);
     lv_obj_set_height(ui_btnScreenMain, 50);
     lv_obj_set_x(ui_btnScreenMain, -293);
-    lv_obj_set_y(ui_btnScreenMain, -168);
+    lv_obj_set_y(ui_btnScreenMain, 176);
     lv_obj_set_align(ui_btnScreenMain, LV_ALIGN_CENTER);
     lv_obj_add_flag(ui_btnScreenMain, LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
     lv_obj_clear_flag(ui_btnScreenMain, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
+    lv_obj_set_style_bg_color(ui_btnScreenMain, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(ui_btnScreenMain, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_img_src(ui_btnScreenMain, &ui_img_returnmain_png, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_color(ui_btnScreenMain, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_opa(ui_btnScreenMain, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_width(ui_btnScreenMain, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_spread(ui_btnScreenMain, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_ImgBtnCalibStart = lv_imgbtn_create(ui_screenCalib);
     lv_imgbtn_set_src(ui_ImgBtnCalibStart, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_start_png, NULL);
     lv_imgbtn_set_src(ui_ImgBtnCalibStart, LV_IMGBTN_STATE_PRESSED, NULL, &ui_img_start_png, NULL);
     lv_obj_set_width(ui_ImgBtnCalibStart, 107);
     lv_obj_set_height(ui_ImgBtnCalibStart, 47);
-    lv_obj_set_x(ui_ImgBtnCalibStart, 268);
-    lv_obj_set_y(ui_ImgBtnCalibStart, -151);
+    lv_obj_set_x(ui_ImgBtnCalibStart, 282);
+    lv_obj_set_y(ui_ImgBtnCalibStart, -114);
     lv_obj_set_align(ui_ImgBtnCalibStart, LV_ALIGN_CENTER);
     lv_obj_clear_flag(ui_ImgBtnCalibStart,
                       LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_CLICK_FOCUSABLE | LV_OBJ_FLAG_GESTURE_BUBBLE |
                       LV_OBJ_FLAG_SNAPPABLE);     /// Flags
+    lv_obj_set_style_bg_color(ui_ImgBtnCalibStart, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(ui_ImgBtnCalibStart, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_color(ui_ImgBtnCalibStart, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_opa(ui_ImgBtnCalibStart, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_width(ui_ImgBtnCalibStart, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_spread(ui_ImgBtnCalibStart, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_ImgBtnCalibStop = lv_imgbtn_create(ui_screenCalib);
     lv_imgbtn_set_src(ui_ImgBtnCalibStop, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_stop_png, NULL);
     lv_imgbtn_set_src(ui_ImgBtnCalibStop, LV_IMGBTN_STATE_PRESSED, NULL, &ui_img_stop_png, NULL);
     lv_obj_set_width(ui_ImgBtnCalibStop, 108);
     lv_obj_set_height(ui_ImgBtnCalibStop, 51);
-    lv_obj_set_x(ui_ImgBtnCalibStop, 273);
-    lv_obj_set_y(ui_ImgBtnCalibStop, 151);
+    lv_obj_set_x(ui_ImgBtnCalibStop, 281);
+    lv_obj_set_y(ui_ImgBtnCalibStop, 29);
     lv_obj_set_align(ui_ImgBtnCalibStop, LV_ALIGN_CENTER);
+    lv_obj_set_style_shadow_color(ui_ImgBtnCalibStop, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_opa(ui_ImgBtnCalibStop, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_width(ui_ImgBtnCalibStop, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_spread(ui_ImgBtnCalibStop, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_ImgBtnElong1sec = lv_imgbtn_create(ui_screenCalib);
-    lv_imgbtn_set_src(ui_ImgBtnElong1sec, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_elong1sec_png, NULL);
-    lv_obj_set_width(ui_ImgBtnElong1sec, 141);
-    lv_obj_set_height(ui_ImgBtnElong1sec, 77);
-    lv_obj_set_x(ui_ImgBtnElong1sec, 274);
-    lv_obj_set_y(ui_ImgBtnElong1sec, -44);
+    lv_imgbtn_set_src(ui_ImgBtnElong1sec, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_elong01sec__png, NULL);
+    lv_obj_set_width(ui_ImgBtnElong1sec, 56);
+    lv_obj_set_height(ui_ImgBtnElong1sec, 32);
+    lv_obj_set_x(ui_ImgBtnElong1sec, -130);
+    lv_obj_set_y(ui_ImgBtnElong1sec, 83);
     lv_obj_set_align(ui_ImgBtnElong1sec, LV_ALIGN_CENTER);
+    lv_obj_set_style_shadow_color(ui_ImgBtnElong1sec, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_opa(ui_ImgBtnElong1sec, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_width(ui_ImgBtnElong1sec, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_spread(ui_ImgBtnElong1sec, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_ImgBtnElong01sec = lv_imgbtn_create(ui_screenCalib);
-    lv_imgbtn_set_src(ui_ImgBtnElong01sec, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_elong01sec_png, NULL);
-    lv_obj_set_width(ui_ImgBtnElong01sec, 115);
-    lv_obj_set_height(ui_ImgBtnElong01sec, 54);
-    lv_obj_set_x(ui_ImgBtnElong01sec, 274);
-    lv_obj_set_y(ui_ImgBtnElong01sec, 32);
+    lv_imgbtn_set_src(ui_ImgBtnElong01sec, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_elong01sec__png, NULL);
+    lv_obj_set_width(ui_ImgBtnElong01sec, 31);
+    lv_obj_set_height(ui_ImgBtnElong01sec, 30);
+    lv_obj_set_x(ui_ImgBtnElong01sec, 110);
+    lv_obj_set_y(ui_ImgBtnElong01sec, 86);
     lv_obj_set_align(ui_ImgBtnElong01sec, LV_ALIGN_CENTER);
+    lv_obj_set_style_shadow_color(ui_ImgBtnElong01sec, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_opa(ui_ImgBtnElong01sec, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_width(ui_ImgBtnElong01sec, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_spread(ui_ImgBtnElong01sec, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_ImgBtnRetract1sec = lv_imgbtn_create(ui_screenCalib);
     lv_imgbtn_set_src(ui_ImgBtnRetract1sec, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_retract_png, NULL);
-    lv_obj_set_width(ui_ImgBtnRetract1sec, 141);
-    lv_obj_set_height(ui_ImgBtnRetract1sec, 77);
-    lv_obj_set_x(ui_ImgBtnRetract1sec, -282);
-    lv_obj_set_y(ui_ImgBtnRetract1sec, -11);
+    lv_obj_set_height(ui_ImgBtnRetract1sec, 60);
+    lv_obj_set_width(ui_ImgBtnRetract1sec, lv_pct(18));
+    lv_obj_set_x(ui_ImgBtnRetract1sec, 286);
+    lv_obj_set_y(ui_ImgBtnRetract1sec, 175);
     lv_obj_set_align(ui_ImgBtnRetract1sec, LV_ALIGN_CENTER);
+    lv_obj_set_style_bg_color(ui_ImgBtnRetract1sec, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(ui_ImgBtnRetract1sec, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_color(ui_ImgBtnRetract1sec, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_opa(ui_ImgBtnRetract1sec, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_width(ui_ImgBtnRetract1sec, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_spread(ui_ImgBtnRetract1sec, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_ImgBtnSave = lv_imgbtn_create(ui_screenCalib);
     lv_imgbtn_set_src(ui_ImgBtnSave, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_save_png, NULL);
     lv_obj_set_width(ui_ImgBtnSave, 108);
-    lv_obj_set_height(ui_ImgBtnSave, 48);
-    lv_obj_set_x(ui_ImgBtnSave, -273);
-    lv_obj_set_y(ui_ImgBtnSave, 148);
+    lv_obj_set_height(ui_ImgBtnSave, 52);
+    lv_obj_set_x(ui_ImgBtnSave, -1);
+    lv_obj_set_y(ui_ImgBtnSave, 176);
     lv_obj_set_align(ui_ImgBtnSave, LV_ALIGN_CENTER);
+    lv_obj_set_style_shadow_color(ui_ImgBtnSave, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_opa(ui_ImgBtnSave, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_width(ui_ImgBtnSave, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_shadow_spread(ui_ImgBtnSave, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_BtnPressureValueEnter = lv_btn_create(ui_screenCalib);
     lv_obj_set_width(ui_BtnPressureValueEnter, 298);
-    lv_obj_set_height(ui_BtnPressureValueEnter, 94);
-    lv_obj_set_x(ui_BtnPressureValueEnter, -8);
-    lv_obj_set_y(ui_BtnPressureValueEnter, -116);
+    lv_obj_set_height(ui_BtnPressureValueEnter, 131);
+    lv_obj_set_x(ui_BtnPressureValueEnter, 3);
+    lv_obj_set_y(ui_BtnPressureValueEnter, -160);
     lv_obj_set_align(ui_BtnPressureValueEnter, LV_ALIGN_CENTER);
     lv_obj_add_flag(ui_BtnPressureValueEnter, LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
     lv_obj_clear_flag(ui_BtnPressureValueEnter, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
+    lv_obj_set_style_bg_color(ui_BtnPressureValueEnter, lv_color_hex(0xF1F3DE), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(ui_BtnPressureValueEnter, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_color(ui_BtnPressureValueEnter, lv_color_hex(0x090AB0), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_opa(ui_BtnPressureValueEnter, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_width(ui_BtnPressureValueEnter, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    ui_lblPressureField = lv_label_create(ui_BtnPressureValueEnter);
+    lv_obj_set_width(ui_lblPressureField, LV_SIZE_CONTENT);   /// 1
+    lv_obj_set_height(ui_lblPressureField, LV_SIZE_CONTENT);    /// 1
+    lv_obj_set_x(ui_lblPressureField, -1);
+    lv_obj_set_y(ui_lblPressureField, -39);
+    lv_obj_set_align(ui_lblPressureField, LV_ALIGN_CENTER);
+    lv_label_set_text(ui_lblPressureField, "Set Pressure");
+    lv_obj_set_style_text_font(ui_lblPressureField, &lv_font_montserrat_30, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_lblPressureCalib = lv_label_create(ui_BtnPressureValueEnter);
     lv_obj_set_width(ui_lblPressureCalib, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_lblPressureCalib, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_lblPressureCalib, 4);
-    lv_obj_set_y(ui_lblPressureCalib, 2);
+    lv_obj_set_x(ui_lblPressureCalib, -1);
+    lv_obj_set_y(ui_lblPressureCalib, 18);
     lv_obj_set_align(ui_lblPressureCalib, LV_ALIGN_CENTER);
-    lv_label_set_text(ui_lblPressureCalib, "09500");
+    lv_label_set_text(ui_lblPressureCalib, "09100");
     lv_obj_clear_flag(ui_lblPressureCalib,
                       LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_CLICK_FOCUSABLE | LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_SNAPPABLE |
                       LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_SCROLL_ELASTIC | LV_OBJ_FLAG_SCROLL_MOMENTUM |
@@ -432,54 +483,47 @@ void ui_screenCalib_screen_init(void)
     lv_obj_set_style_text_opa(ui_lblPressureCalib, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_font(ui_lblPressureCalib, &ui_font_Consola_84, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    ui_lblPowerCalib = lv_label_create(ui_screenCalib);
-    lv_obj_set_width(ui_lblPowerCalib, LV_SIZE_CONTENT);   /// 1
-    lv_obj_set_height(ui_lblPowerCalib, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_lblPowerCalib, -14);
-    lv_obj_set_y(ui_lblPowerCalib, 21);
-    lv_obj_set_align(ui_lblPowerCalib, LV_ALIGN_CENTER);
-    lv_label_set_text(ui_lblPowerCalib, "2600");
-    lv_obj_set_style_text_color(ui_lblPowerCalib, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_opa(ui_lblPowerCalib, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_font(ui_lblPowerCalib, &ui_font_Consola_84, LV_PART_MAIN | LV_STATE_DEFAULT);
+    ui_lblPressureField1 = lv_label_create(ui_screenCalib);
+    lv_obj_set_width(ui_lblPressureField1, LV_SIZE_CONTENT);   /// 1
+    lv_obj_set_height(ui_lblPressureField1, LV_SIZE_CONTENT);    /// 1
+    lv_obj_set_x(ui_lblPressureField1, 6);
+    lv_obj_set_y(ui_lblPressureField1, -62);
+    lv_obj_set_align(ui_lblPressureField1, LV_ALIGN_CENTER);
+    lv_label_set_text(ui_lblPressureField1, "Juck Pressure");
+    lv_obj_set_style_text_font(ui_lblPressureField1, &lv_font_montserrat_30, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    ui_lblSpeedCalib = lv_label_create(ui_screenCalib);
-    lv_obj_set_width(ui_lblSpeedCalib, LV_SIZE_CONTENT);   /// 1
-    lv_obj_set_height(ui_lblSpeedCalib, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_lblSpeedCalib, -15);
-    lv_obj_set_y(ui_lblSpeedCalib, 162);
-    lv_obj_set_align(ui_lblSpeedCalib, LV_ALIGN_CENTER);
-    lv_label_set_text(ui_lblSpeedCalib, "3200");
-    lv_obj_set_style_text_color(ui_lblSpeedCalib, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_opa(ui_lblSpeedCalib, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_font(ui_lblSpeedCalib, &ui_font_Consola_84, LV_PART_MAIN | LV_STATE_DEFAULT);
+    ui_lblPressureCalib1 = lv_label_create(ui_screenCalib);
+    lv_obj_set_width(ui_lblPressureCalib1, LV_SIZE_CONTENT);   /// 1
+    lv_obj_set_height(ui_lblPressureCalib1, LV_SIZE_CONTENT);    /// 1
+    lv_obj_set_x(ui_lblPressureCalib1, 0);
+    lv_obj_set_y(ui_lblPressureCalib1, 1);
+    lv_obj_set_align(ui_lblPressureCalib1, LV_ALIGN_CENTER);
+    lv_label_set_text(ui_lblPressureCalib1, "09500");
+    lv_obj_clear_flag(ui_lblPressureCalib1,
+                      LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_CLICK_FOCUSABLE | LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_SNAPPABLE |
+                      LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_SCROLL_ELASTIC | LV_OBJ_FLAG_SCROLL_MOMENTUM |
+                      LV_OBJ_FLAG_SCROLL_CHAIN);     /// Flags
+    lv_obj_set_style_text_color(ui_lblPressureCalib1, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_opa(ui_lblPressureCalib1, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_lblPressureCalib1, &ui_font_Consola_84, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    ui_lblPressureField = lv_label_create(ui_screenCalib);
-    lv_obj_set_width(ui_lblPressureField, LV_SIZE_CONTENT);   /// 1
-    lv_obj_set_height(ui_lblPressureField, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_lblPressureField, -20);
-    lv_obj_set_y(ui_lblPressureField, -182);
-    lv_obj_set_align(ui_lblPressureField, LV_ALIGN_CENTER);
-    lv_label_set_text(ui_lblPressureField, "Pressure PSI");
-    lv_obj_set_style_text_font(ui_lblPressureField, &lv_font_montserrat_48, LV_PART_MAIN | LV_STATE_DEFAULT);
+    ui_lblPressureField2 = lv_label_create(ui_screenCalib);
+    lv_obj_set_width(ui_lblPressureField2, LV_SIZE_CONTENT);   /// 1
+    lv_obj_set_height(ui_lblPressureField2, LV_SIZE_CONTENT);    /// 1
+    lv_obj_set_x(ui_lblPressureField2, 282);
+    lv_obj_set_y(ui_lblPressureField2, -168);
+    lv_obj_set_align(ui_lblPressureField2, LV_ALIGN_CENTER);
+    lv_label_set_text(ui_lblPressureField2, "Calibration");
+    lv_obj_set_style_text_font(ui_lblPressureField2, &lv_font_montserrat_30, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    ui_lblPowerField = lv_label_create(ui_screenCalib);
-    lv_obj_set_width(ui_lblPowerField, LV_SIZE_CONTENT);   /// 1
-    lv_obj_set_height(ui_lblPowerField, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_lblPowerField, -7);
-    lv_obj_set_y(ui_lblPowerField, -42);
-    lv_obj_set_align(ui_lblPowerField, LV_ALIGN_CENTER);
-    lv_label_set_text(ui_lblPowerField, "Power W");
-    lv_obj_set_style_text_font(ui_lblPowerField, &lv_font_montserrat_48, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    ui_lblSpeedField = lv_label_create(ui_screenCalib);
-    lv_obj_set_width(ui_lblSpeedField, LV_SIZE_CONTENT);   /// 1
-    lv_obj_set_height(ui_lblSpeedField, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_lblSpeedField, -9);
-    lv_obj_set_y(ui_lblSpeedField, 100);
-    lv_obj_set_align(ui_lblSpeedField, LV_ALIGN_CENTER);
-    lv_label_set_text(ui_lblSpeedField, "Speed RPM");
-    lv_obj_set_style_text_font(ui_lblSpeedField, &lv_font_montserrat_48, LV_PART_MAIN | LV_STATE_DEFAULT);
+    ui_lblPressureField3 = lv_label_create(ui_screenCalib);
+    lv_obj_set_width(ui_lblPressureField3, LV_SIZE_CONTENT);   /// 1
+    lv_obj_set_height(ui_lblPressureField3, LV_SIZE_CONTENT);    /// 1
+    lv_obj_set_x(ui_lblPressureField3, -5);
+    lv_obj_set_y(ui_lblPressureField3, 84);
+    lv_obj_set_align(ui_lblPressureField3, LV_ALIGN_CENTER);
+    lv_label_set_text(ui_lblPressureField3, "Elongation");
+    lv_obj_set_style_text_font(ui_lblPressureField3, &lv_font_montserrat_30, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     lv_obj_add_event_cb(ui_ImgDigit0, ui_event_ImgDigit0, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_ImgDigit1, ui_event_ImgDigit1, LV_EVENT_ALL, NULL);
@@ -501,17 +545,16 @@ void ui_screenCalib_screen_init(void)
     lv_obj_add_event_cb(ui_ImgBtnRetract1sec, ui_event_ImgBtnRetract1sec, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_ImgBtnSave, ui_event_ImgBtnSave, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_BtnPressureValueEnter, ui_event_BtnPressureValueEnter, LV_EVENT_ALL, NULL);
+    uic_screenCalib = ui_screenCalib;
     uic_btnScreenMain = ui_btnScreenMain;
     uic_ImgBtnCalibStart = ui_ImgBtnCalibStart;
     uic_ImgBtnCalibStop = ui_ImgBtnCalibStop;
     uic_ImgBtnElong1sec = ui_ImgBtnElong1sec;
     uic_ImgBtnElong01sec = ui_ImgBtnElong01sec;
+    uic_ImgBtnRetract1sec = ui_ImgBtnRetract1sec;
     uic_ImgBtnSave = ui_ImgBtnSave;
-    uic_lblPressureCalib = ui_lblPressureCalib;
-    uic_lblPowerCalib = ui_lblPowerCalib;
-    uic_lblSpeedCalib = ui_lblSpeedCalib;
     uic_lblPressureField = ui_lblPressureField;
-    uic_lblSpeedField = ui_lblSpeedField;
+    uic_lblPressureCalib = ui_lblPressureCalib;
 
 }
 
@@ -520,6 +563,7 @@ void ui_screenCalib_screen_destroy(void)
     if(ui_screenCalib) lv_obj_del(ui_screenCalib);
 
     // NULL screen variables
+    uic_screenCalib = NULL;
     ui_screenCalib = NULL;
     ui_pnlDigNum = NULL;
     ui_ImgDigit0 = NULL;
@@ -544,20 +588,18 @@ void ui_screenCalib_screen_destroy(void)
     ui_ImgBtnElong1sec = NULL;
     uic_ImgBtnElong01sec = NULL;
     ui_ImgBtnElong01sec = NULL;
+    uic_ImgBtnRetract1sec = NULL;
     ui_ImgBtnRetract1sec = NULL;
     uic_ImgBtnSave = NULL;
     ui_ImgBtnSave = NULL;
     ui_BtnPressureValueEnter = NULL;
-    uic_lblPressureCalib = NULL;
-    ui_lblPressureCalib = NULL;
-    uic_lblPowerCalib = NULL;
-    ui_lblPowerCalib = NULL;
-    uic_lblSpeedCalib = NULL;
-    ui_lblSpeedCalib = NULL;
     uic_lblPressureField = NULL;
     ui_lblPressureField = NULL;
-    ui_lblPowerField = NULL;
-    uic_lblSpeedField = NULL;
-    ui_lblSpeedField = NULL;
+    uic_lblPressureCalib = NULL;
+    ui_lblPressureCalib = NULL;
+    ui_lblPressureField1 = NULL;
+    ui_lblPressureCalib1 = NULL;
+    ui_lblPressureField2 = NULL;
+    ui_lblPressureField3 = NULL;
 
 }

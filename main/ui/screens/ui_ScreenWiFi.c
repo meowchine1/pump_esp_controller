@@ -9,7 +9,7 @@ lv_obj_t * ui_ScreenWiFi = NULL;
 lv_obj_t * ui_btnScreenMain2 = NULL;
 lv_obj_t * ui_Keyboard1 = NULL;
 lv_obj_t * ui_TextAreaWiFiList = NULL;
-lv_obj_t * ui_Label7 = NULL;
+lv_obj_t * ui_LabelWiFiList = NULL;
 // event funtions
 void ui_event_btnScreenMain2(lv_event_t * e)
 {
@@ -52,14 +52,14 @@ void ui_ScreenWiFi_screen_init(void)
     lv_obj_set_align(ui_TextAreaWiFiList, LV_ALIGN_CENTER);
     lv_textarea_set_placeholder_text(ui_TextAreaWiFiList, "WiFi found...");
 
-    ui_Label7 = lv_label_create(ui_ScreenWiFi);
-    lv_obj_set_width(ui_Label7, LV_SIZE_CONTENT);   /// 1
-    lv_obj_set_height(ui_Label7, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_Label7, -306);
-    lv_obj_set_y(ui_Label7, -213);
-    lv_obj_set_align(ui_Label7, LV_ALIGN_CENTER);
-    lv_label_set_text(ui_Label7, "List of WiFi");
-    lv_obj_set_style_text_font(ui_Label7, &lv_font_montserrat_48, LV_PART_MAIN | LV_STATE_DEFAULT);
+    ui_LabelWiFiList = lv_label_create(ui_ScreenWiFi);
+    lv_obj_set_width(ui_LabelWiFiList, LV_SIZE_CONTENT);   /// 1
+    lv_obj_set_height(ui_LabelWiFiList, LV_SIZE_CONTENT);    /// 1
+    lv_obj_set_x(ui_LabelWiFiList, -249);
+    lv_obj_set_y(ui_LabelWiFiList, -215);
+    lv_obj_set_align(ui_LabelWiFiList, LV_ALIGN_CENTER);
+    lv_label_set_text(ui_LabelWiFiList, "List of WiFi");
+    lv_obj_set_style_text_font(ui_LabelWiFiList, &lv_font_montserrat_48, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     lv_obj_add_event_cb(ui_btnScreenMain2, ui_event_btnScreenMain2, LV_EVENT_ALL, NULL);
 
@@ -74,6 +74,6 @@ void ui_ScreenWiFi_screen_destroy(void)
     ui_btnScreenMain2 = NULL;
     ui_Keyboard1 = NULL;
     ui_TextAreaWiFiList = NULL;
-    ui_Label7 = NULL;
+    ui_LabelWiFiList = NULL;
 
 }

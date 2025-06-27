@@ -53,8 +53,7 @@ LV_IMG_DECLARE(ui_img_digenter_png);    // assets/DigEnter.png
 LV_IMG_DECLARE(ui_img_returnmain_png);    // assets/ReturnMain.png
 LV_IMG_DECLARE(ui_img_start_png);    // assets/Start.png
 LV_IMG_DECLARE(ui_img_stop_png);    // assets/Stop.png
-LV_IMG_DECLARE(ui_img_elong1sec_png);    // assets/Elong1sec.png
-LV_IMG_DECLARE(ui_img_elong01sec_png);    // assets/Elong01sec.png
+LV_IMG_DECLARE(ui_img_elong01sec__png);    // assets/Elong01sec_.png
 LV_IMG_DECLARE(ui_img_retract_png);    // assets/Retract.png
 LV_IMG_DECLARE(ui_img_save_png);    // assets/Save.png
 

@@ -26,8 +26,7 @@ SET(SOURCES screens/ui_screenPump.c
     images/ui_img_returnmain_png.c
     images/ui_img_start_png.c
     images/ui_img_stop_png.c
-    images/ui_img_elong1sec_png.c
-    images/ui_img_elong01sec_png.c
+    images/ui_img_elong01sec__png.c
     images/ui_img_retract_png.c
     images/ui_img_save_png.c
     fonts/ui_font_Consola_44.c

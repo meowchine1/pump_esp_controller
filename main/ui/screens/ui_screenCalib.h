@@ -55,24 +55,23 @@ extern void ui_event_ImgBtnSave(lv_event_t * e);
 extern lv_obj_t * ui_ImgBtnSave;
 extern void ui_event_BtnPressureValueEnter(lv_event_t * e);
 extern lv_obj_t * ui_BtnPressureValueEnter;
-extern lv_obj_t * ui_lblPressureCalib;
-extern lv_obj_t * ui_lblPowerCalib;
-extern lv_obj_t * ui_lblSpeedCalib;
 extern lv_obj_t * ui_lblPressureField;
-extern lv_obj_t * ui_lblPowerField;
-extern lv_obj_t * ui_lblSpeedField;
+extern lv_obj_t * ui_lblPressureCalib;
+extern lv_obj_t * ui_lblPressureField1;
+extern lv_obj_t * ui_lblPressureCalib1;
+extern lv_obj_t * ui_lblPressureField2;
+extern lv_obj_t * ui_lblPressureField3;
 // CUSTOM VARIABLES
+extern lv_obj_t * uic_screenCalib;
 extern lv_obj_t * uic_btnScreenMain;
 extern lv_obj_t * uic_ImgBtnCalibStart;
 extern lv_obj_t * uic_ImgBtnCalibStop;
 extern lv_obj_t * uic_ImgBtnElong1sec;
 extern lv_obj_t * uic_ImgBtnElong01sec;
+extern lv_obj_t * uic_ImgBtnRetract1sec;
 extern lv_obj_t * uic_ImgBtnSave;
-extern lv_obj_t * uic_lblPressureCalib;
-extern lv_obj_t * uic_lblPowerCalib;
-extern lv_obj_t * uic_lblSpeedCalib;
 extern lv_obj_t * uic_lblPressureField;
-extern lv_obj_t * uic_lblSpeedField;
+extern lv_obj_t * uic_lblPressureCalib;
 
 #ifdef __cplusplus
 } /*extern "C"*/

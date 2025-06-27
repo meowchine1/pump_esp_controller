@@ -5,6 +5,8 @@
 
 #include "../ui.h"
 
+lv_obj_t * uic_TorqueNmValueLbl;
+lv_obj_t * uic_screenPump;
 lv_obj_t * ui_screenPump = NULL;
 lv_obj_t * ui_Container2 = NULL;
 lv_obj_t * ui_Data = NULL;
@@ -776,6 +778,8 @@ void ui_screenPump_screen_init(void)
     lv_obj_add_event_cb(ui_Valve2Btn, ui_event_Valve2Btn, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_btnSettingsCalib, ui_event_btnSettingsCalib, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_btnSettingsWiFi, ui_event_btnSettingsWiFi, LV_EVENT_ALL, NULL);
+    uic_screenPump = ui_screenPump;
+    uic_TorqueNmValueLbl = ui_TorqueNmValueLbl;
 
 }
 
@@ -784,6 +788,7 @@ void ui_screenPump_screen_destroy(void)
     if(ui_screenPump) lv_obj_del(ui_screenPump);
 
     // NULL screen variables
+    uic_screenPump = NULL;
     ui_screenPump = NULL;
     ui_Container2 = NULL;
     ui_Data = NULL;
@@ -810,6 +815,7 @@ void ui_screenPump_screen_destroy(void)
     ui_SpeedRPMLbl = NULL;
     ui_TorqueLbl = NULL;
     ui_TorqueNmLbl = NULL;
+    uic_TorqueNmValueLbl = NULL;
     ui_TorqueNmValueLbl = NULL;
     ui_PressureLbl = NULL;
     ui_PressureVolLblbar = NULL;

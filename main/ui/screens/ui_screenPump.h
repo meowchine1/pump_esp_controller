@@ -76,6 +76,8 @@ extern lv_obj_t * ui_btnSettingsCalib;
 extern void ui_event_btnSettingsWiFi(lv_event_t * e);
 extern lv_obj_t * ui_btnSettingsWiFi;
 // CUSTOM VARIABLES
+extern lv_obj_t * uic_screenPump;
+extern lv_obj_t * uic_TorqueNmValueLbl;
 
 #ifdef __cplusplus
 } /*extern "C"*/
