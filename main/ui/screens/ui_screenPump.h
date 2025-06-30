@@ -41,19 +41,13 @@ extern lv_obj_t * ui_TorqueLbl;
 extern lv_obj_t * ui_TorqueNmLbl;
 extern lv_obj_t * ui_TorqueNmValueLbl;
 extern lv_obj_t * ui_PressureLbl;
-extern lv_obj_t * ui_PressureVolLblbar;
 extern lv_obj_t * ui_PressureLblpsi;
-extern lv_obj_t * ui_PressureLblbar;
 extern lv_obj_t * ui_PressureVolLblpsi;
 extern lv_obj_t * ui_SpeedLblrpm;
 extern lv_obj_t * ui_StartContainer;
 extern void ui_event_StartMotorBtn(lv_event_t * e);
 extern lv_obj_t * ui_StartMotorBtn;
 extern lv_obj_t * ui_StartMotorLbl;
-extern lv_obj_t * ui_ZeroLinearContainer;
-extern void ui_event_ZeroLinearBtn(lv_event_t * e);
-extern lv_obj_t * ui_ZeroLinearBtn;
-extern lv_obj_t * ui_ZeroLinearLbl;
 extern lv_obj_t * ui_Valve1Container;
 extern void ui_event_Valve1Btn(lv_event_t * e);
 extern lv_obj_t * ui_Valve1Btn;
@@ -75,9 +69,13 @@ extern void ui_event_btnSettingsCalib(lv_event_t * e);
 extern lv_obj_t * ui_btnSettingsCalib;
 extern void ui_event_btnSettingsWiFi(lv_event_t * e);
 extern lv_obj_t * ui_btnSettingsWiFi;
+extern lv_obj_t * ui_PressureThreshold;
+extern lv_obj_t * ui_PressureThresholdSetLevel;
 // CUSTOM VARIABLES
 extern lv_obj_t * uic_screenPump;
 extern lv_obj_t * uic_TorqueNmValueLbl;
+extern lv_obj_t * uic_PressureTreshhold;
+extern lv_obj_t * uic_PressureThresholdSetLevel;
 
 #ifdef __cplusplus
 } /*extern "C"*/

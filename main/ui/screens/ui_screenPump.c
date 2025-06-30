@@ -5,6 +5,8 @@
 
 #include "../ui.h"
 
+lv_obj_t * uic_PressureThresholdSetLevel;
+lv_obj_t * uic_PressureTreshhold;
 lv_obj_t * uic_TorqueNmValueLbl;
 lv_obj_t * uic_screenPump;
 lv_obj_t * ui_screenPump = NULL;
@@ -35,17 +37,12 @@ lv_obj_t * ui_TorqueLbl = NULL;
 lv_obj_t * ui_TorqueNmLbl = NULL;
 lv_obj_t * ui_TorqueNmValueLbl = NULL;
 lv_obj_t * ui_PressureLbl = NULL;
-lv_obj_t * ui_PressureVolLblbar = NULL;
 lv_obj_t * ui_PressureLblpsi = NULL;
-lv_obj_t * ui_PressureLblbar = NULL;
 lv_obj_t * ui_PressureVolLblpsi = NULL;
 lv_obj_t * ui_SpeedLblrpm = NULL;
 lv_obj_t * ui_StartContainer = NULL;
 lv_obj_t * ui_StartMotorBtn = NULL;
 lv_obj_t * ui_StartMotorLbl = NULL;
-lv_obj_t * ui_ZeroLinearContainer = NULL;
-lv_obj_t * ui_ZeroLinearBtn = NULL;
-lv_obj_t * ui_ZeroLinearLbl = NULL;
 lv_obj_t * ui_Valve1Container = NULL;
 lv_obj_t * ui_Valve1Btn = NULL;
 lv_obj_t * ui_Valve1Lbl = NULL;
@@ -63,6 +60,8 @@ lv_obj_t * ui_lblValveA = NULL;
 lv_obj_t * ui_lblValveB = NULL;
 lv_obj_t * ui_btnSettingsCalib = NULL;
 lv_obj_t * ui_btnSettingsWiFi = NULL;
+lv_obj_t * ui_PressureThreshold = NULL;
+lv_obj_t * ui_PressureThresholdSetLevel = NULL;
 // event funtions
 void ui_event_StartMotorBtn(lv_event_t * e)
 {
@@ -70,15 +69,6 @@ void ui_event_StartMotorBtn(lv_event_t * e)
 
     if(event_code == LV_EVENT_PRESSED) {
         btnMotor_pressed(e);
-    }
-}
-
-void ui_event_ZeroLinearBtn(lv_event_t * e)
-{
-    lv_event_code_t event_code = lv_event_get_code(e);
-
-    if(event_code == LV_EVENT_PRESSED) {
-        btnZeroLinear_event_handler(e);
     }
 }
 
@@ -473,21 +463,10 @@ void ui_screenPump_screen_init(void)
     lv_obj_set_style_text_decor(ui_PressureLbl, LV_TEXT_DECOR_UNDERLINE, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_font(ui_PressureLbl, &lv_font_montserrat_48, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    ui_PressureVolLblbar = lv_label_create(ui_screenPump);
-    lv_obj_set_width(ui_PressureVolLblbar, LV_SIZE_CONTENT);   /// 1
-    lv_obj_set_height(ui_PressureVolLblbar, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_PressureVolLblbar, 141);
-    lv_obj_set_y(ui_PressureVolLblbar, -129);
-    lv_obj_set_align(ui_PressureVolLblbar, LV_ALIGN_CENTER);
-    lv_label_set_text(ui_PressureVolLblbar, "000");
-    lv_obj_set_style_text_color(ui_PressureVolLblbar, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_opa(ui_PressureVolLblbar, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_font(ui_PressureVolLblbar, &ui_font_Consola_84, LV_PART_MAIN | LV_STATE_DEFAULT);
-
     ui_PressureLblpsi = lv_label_create(ui_screenPump);
     lv_obj_set_width(ui_PressureLblpsi, LV_SIZE_CONTENT);   /// 157
     lv_obj_set_height(ui_PressureLblpsi, LV_SIZE_CONTENT);    /// 44
-    lv_obj_set_x(ui_PressureLblpsi, 407);
+    lv_obj_set_x(ui_PressureLblpsi, 432);
     lv_obj_set_y(ui_PressureLblpsi, -152);
     lv_obj_set_align(ui_PressureLblpsi, LV_ALIGN_LEFT_MID);
     lv_label_set_text(ui_PressureLblpsi, "(psi)");
@@ -495,22 +474,11 @@ void ui_screenPump_screen_init(void)
     lv_obj_set_style_text_opa(ui_PressureLblpsi, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_font(ui_PressureLblpsi, &lv_font_montserrat_30, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    ui_PressureLblbar = lv_label_create(ui_screenPump);
-    lv_obj_set_width(ui_PressureLblbar, LV_SIZE_CONTENT);   /// 157
-    lv_obj_set_height(ui_PressureLblbar, LV_SIZE_CONTENT);    /// 44
-    lv_obj_set_x(ui_PressureLblbar, 611);
-    lv_obj_set_y(ui_PressureLblbar, -152);
-    lv_obj_set_align(ui_PressureLblbar, LV_ALIGN_LEFT_MID);
-    lv_label_set_text(ui_PressureLblbar, "(bar)");
-    lv_obj_set_style_text_color(ui_PressureLblbar, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_opa(ui_PressureLblbar, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_font(ui_PressureLblbar, &lv_font_montserrat_30, LV_PART_MAIN | LV_STATE_DEFAULT);
-
     ui_PressureVolLblpsi = lv_label_create(ui_screenPump);
     lv_obj_set_width(ui_PressureVolLblpsi, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_PressureVolLblpsi, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_PressureVolLblpsi, -86);
-    lv_obj_set_y(ui_PressureVolLblpsi, -129);
+    lv_obj_set_x(ui_PressureVolLblpsi, -67);
+    lv_obj_set_y(ui_PressureVolLblpsi, -128);
     lv_obj_set_align(ui_PressureVolLblpsi, LV_ALIGN_CENTER);
     lv_label_set_text(ui_PressureVolLblpsi, "0000");
     lv_obj_set_style_text_color(ui_PressureVolLblpsi, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -561,42 +529,6 @@ void ui_screenPump_screen_init(void)
     lv_obj_set_style_text_opa(ui_StartMotorLbl, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_align(ui_StartMotorLbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_font(ui_StartMotorLbl, &lv_font_montserrat_22, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    ui_ZeroLinearContainer = lv_obj_create(ui_screenPump);
-    lv_obj_remove_style_all(ui_ZeroLinearContainer);
-    lv_obj_set_width(ui_ZeroLinearContainer, 126);
-    lv_obj_set_height(ui_ZeroLinearContainer, 39);
-    lv_obj_set_x(ui_ZeroLinearContainer, -320);
-    lv_obj_set_y(ui_ZeroLinearContainer, -52);
-    lv_obj_set_align(ui_ZeroLinearContainer, LV_ALIGN_CENTER);
-    lv_obj_clear_flag(ui_ZeroLinearContainer, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);      /// Flags
-
-    ui_ZeroLinearBtn = lv_btn_create(ui_ZeroLinearContainer);
-    lv_obj_set_width(ui_ZeroLinearBtn, 128);
-    lv_obj_set_height(ui_ZeroLinearBtn, 83);
-    lv_obj_set_x(ui_ZeroLinearBtn, 1);
-    lv_obj_set_y(ui_ZeroLinearBtn, 5);
-    lv_obj_set_align(ui_ZeroLinearBtn, LV_ALIGN_CENTER);
-    lv_obj_add_flag(ui_ZeroLinearBtn, LV_OBJ_FLAG_CHECKABLE);     /// Flags
-    lv_obj_clear_flag(ui_ZeroLinearBtn, LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_CLICK_FOCUSABLE | LV_OBJ_FLAG_GESTURE_BUBBLE |
-                      LV_OBJ_FLAG_SNAPPABLE | LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_SCROLL_ELASTIC | LV_OBJ_FLAG_SCROLL_MOMENTUM |
-                      LV_OBJ_FLAG_SCROLL_CHAIN);     /// Flags
-    lv_obj_set_style_bg_color(ui_ZeroLinearBtn, lv_color_hex(0x0700FF), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_ZeroLinearBtn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_color(ui_ZeroLinearBtn, lv_color_hex(0x06D9F1), LV_PART_MAIN | LV_STATE_PRESSED);
-    lv_obj_set_style_bg_opa(ui_ZeroLinearBtn, 255, LV_PART_MAIN | LV_STATE_PRESSED);
-
-    ui_ZeroLinearLbl = lv_label_create(ui_ZeroLinearBtn);
-    lv_obj_set_width(ui_ZeroLinearLbl, LV_SIZE_CONTENT);   /// 1
-    lv_obj_set_height(ui_ZeroLinearLbl, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_ZeroLinearLbl, 1);
-    lv_obj_set_y(ui_ZeroLinearLbl, -5);
-    lv_obj_set_align(ui_ZeroLinearLbl, LV_ALIGN_CENTER);
-    lv_label_set_text(ui_ZeroLinearLbl, ">0<");
-    lv_obj_set_style_text_color(ui_ZeroLinearLbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_opa(ui_ZeroLinearLbl, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_align(ui_ZeroLinearLbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_font(ui_ZeroLinearLbl, &lv_font_montserrat_22, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_Valve1Container = lv_obj_create(ui_screenPump);
     lv_obj_remove_style_all(ui_Valve1Container);
@@ -772,14 +704,37 @@ void ui_screenPump_screen_init(void)
     lv_obj_set_style_bg_opa(ui_btnSettingsWiFi, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_img_src(ui_btnSettingsWiFi, &ui_img_icn_wifi_png, LV_PART_MAIN | LV_STATE_DEFAULT);
 
+    ui_PressureThreshold = lv_label_create(ui_screenPump);
+    lv_obj_set_width(ui_PressureThreshold, LV_SIZE_CONTENT);   /// 1
+    lv_obj_set_height(ui_PressureThreshold, LV_SIZE_CONTENT);    /// 1
+    lv_obj_set_x(ui_PressureThreshold, 216);
+    lv_obj_set_y(ui_PressureThreshold, -129);
+    lv_obj_set_align(ui_PressureThreshold, LV_ALIGN_CENTER);
+    lv_label_set_text(ui_PressureThreshold, "0000");
+    lv_obj_set_style_text_color(ui_PressureThreshold, lv_color_hex(0xFFF600), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_opa(ui_PressureThreshold, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_PressureThreshold, &ui_font_Consola_44, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    ui_PressureThresholdSetLevel = lv_label_create(ui_screenPump);
+    lv_obj_set_width(ui_PressureThresholdSetLevel, LV_SIZE_CONTENT);   /// 157
+    lv_obj_set_height(ui_PressureThresholdSetLevel, LV_SIZE_CONTENT);    /// 44
+    lv_obj_set_x(ui_PressureThresholdSetLevel, 536);
+    lv_obj_set_y(ui_PressureThresholdSetLevel, -161);
+    lv_obj_set_align(ui_PressureThresholdSetLevel, LV_ALIGN_LEFT_MID);
+    lv_label_set_text(ui_PressureThresholdSetLevel, "Set Level");
+    lv_obj_set_style_text_color(ui_PressureThresholdSetLevel, lv_color_hex(0xFFF500), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_opa(ui_PressureThresholdSetLevel, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_PressureThresholdSetLevel, &lv_font_montserrat_30, LV_PART_MAIN | LV_STATE_DEFAULT);
+
     lv_obj_add_event_cb(ui_StartMotorBtn, ui_event_StartMotorBtn, LV_EVENT_ALL, NULL);
-    lv_obj_add_event_cb(ui_ZeroLinearBtn, ui_event_ZeroLinearBtn, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_Valve1Btn, ui_event_Valve1Btn, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_Valve2Btn, ui_event_Valve2Btn, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_btnSettingsCalib, ui_event_btnSettingsCalib, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_btnSettingsWiFi, ui_event_btnSettingsWiFi, LV_EVENT_ALL, NULL);
     uic_screenPump = ui_screenPump;
     uic_TorqueNmValueLbl = ui_TorqueNmValueLbl;
+    uic_PressureTreshhold = ui_PressureThreshold;
+    uic_PressureThresholdSetLevel = ui_PressureThresholdSetLevel;
 
 }
 
@@ -818,17 +773,12 @@ void ui_screenPump_screen_destroy(void)
     uic_TorqueNmValueLbl = NULL;
     ui_TorqueNmValueLbl = NULL;
     ui_PressureLbl = NULL;
-    ui_PressureVolLblbar = NULL;
     ui_PressureLblpsi = NULL;
-    ui_PressureLblbar = NULL;
     ui_PressureVolLblpsi = NULL;
     ui_SpeedLblrpm = NULL;
     ui_StartContainer = NULL;
     ui_StartMotorBtn = NULL;
     ui_StartMotorLbl = NULL;
-    ui_ZeroLinearContainer = NULL;
-    ui_ZeroLinearBtn = NULL;
-    ui_ZeroLinearLbl = NULL;
     ui_Valve1Container = NULL;
     ui_Valve1Btn = NULL;
     ui_Valve1Lbl = NULL;
@@ -846,5 +796,9 @@ void ui_screenPump_screen_destroy(void)
     ui_lblValveB = NULL;
     ui_btnSettingsCalib = NULL;
     ui_btnSettingsWiFi = NULL;
+    uic_PressureTreshhold = NULL;
+    ui_PressureThreshold = NULL;
+    uic_PressureThresholdSetLevel = NULL;
+    ui_PressureThresholdSetLevel = NULL;
 
 }

@@ -5,6 +5,7 @@
 
 #include "../ui.h"
 
+lv_obj_t * uic_lblPressureCalib1;
 lv_obj_t * uic_lblPressureCalib;
 lv_obj_t * uic_lblPressureField;
 lv_obj_t * uic_ImgBtnSave;
@@ -489,7 +490,7 @@ void ui_screenCalib_screen_init(void)
     lv_obj_set_x(ui_lblPressureField1, 6);
     lv_obj_set_y(ui_lblPressureField1, -62);
     lv_obj_set_align(ui_lblPressureField1, LV_ALIGN_CENTER);
-    lv_label_set_text(ui_lblPressureField1, "Juck Pressure");
+    lv_label_set_text(ui_lblPressureField1, "Jack Pressure");
     lv_obj_set_style_text_font(ui_lblPressureField1, &lv_font_montserrat_30, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_lblPressureCalib1 = lv_label_create(ui_screenCalib);
@@ -555,6 +556,7 @@ void ui_screenCalib_screen_init(void)
     uic_ImgBtnSave = ui_ImgBtnSave;
     uic_lblPressureField = ui_lblPressureField;
     uic_lblPressureCalib = ui_lblPressureCalib;
+    uic_lblPressureCalib1 = ui_lblPressureCalib1;
 
 }
 
@@ -598,6 +600,7 @@ void ui_screenCalib_screen_destroy(void)
     uic_lblPressureCalib = NULL;
     ui_lblPressureCalib = NULL;
     ui_lblPressureField1 = NULL;
+    uic_lblPressureCalib1 = NULL;
     ui_lblPressureCalib1 = NULL;
     ui_lblPressureField2 = NULL;
     ui_lblPressureField3 = NULL;

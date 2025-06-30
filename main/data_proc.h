@@ -32,6 +32,7 @@ typedef struct {
     float torque;
     int speed_rpm;
     int pressure_psi;
+    int pressure_threshold_d;
     int oil_temp_c;
     int oil_temp_f;
     int motor_temp_c;

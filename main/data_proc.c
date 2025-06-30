@@ -7,6 +7,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "screens/ui_screenCalib.h"
+#include "screens/ui_screenPump.h"
 #include "widgets/lv_slider.h"
 //#include <iomanip>
 #include <stdbool.h>
@@ -38,6 +39,7 @@ extern uint32_t compute_header_crc(uint32_t headerPtr);
  int16_t Tm = 0; 
  uint16_t mc_reg_value;
 uint16_t temp_pressure = 0;
+bool calib_pressure_editing;
 static const char *LOG_TAG = "DATA";
 //static const char *LOG_TAG1 = "presstest";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit  
@@ -74,6 +76,11 @@ static void ui_update_callback(void *user_data) {
     //lv_slider_set_value(ui_SliderPressure, ui_data.pressure_psi, LV_ANIM_OFF);
 		// Set CALIB pressure value
 	lv_label_set_text(ui_lblPressureCalib1,str);
+	
+	sprintf(str, "%d", ui_data.pressure_threshold_d);
+    lv_label_set_text(ui_PressureThreshold, str);
+	if(!calib_pressure_editing)
+	    lv_label_set_text(uic_lblPressureCalib, str);
 
     sprintf(str, "%d°\n%d°", ui_data.oil_temp_c, ui_data.oil_temp_f);
     lv_label_set_text(ui_LabelOilTemperature, str);
@@ -119,8 +126,8 @@ void dataProc(void) {
 
     //temp.linear_cm = (ZeroL - aspep_packet.regs[0].value) * 22.5F / ZeroL;
     //temp.linear_in = (ZeroL - aspep_packet.regs[0].value) * 8.86F / ZeroL;
+    temp.pressure_threshold_d = aspep_packet.regs[0].value * 1000 / 4016;
     temp.pressure_psi = aspep_packet.regs[1].value * 1000 / 4016;
-    
     temp.oil_temp_c = aspep_packet.regs[2].value / 425 - 40;
     temp.oil_temp_f = temp.oil_temp_c * 9 / 5 + 32;
     temp.battery_mv = aspep_packet.regs[3].value;

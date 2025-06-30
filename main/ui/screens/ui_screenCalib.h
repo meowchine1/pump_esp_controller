@@ -72,6 +72,7 @@ extern lv_obj_t * uic_ImgBtnRetract1sec;
 extern lv_obj_t * uic_ImgBtnSave;
 extern lv_obj_t * uic_lblPressureField;
 extern lv_obj_t * uic_lblPressureCalib;
+extern lv_obj_t * uic_lblPressureCalib1;
 
 #ifdef __cplusplus
 } /*extern "C"*/

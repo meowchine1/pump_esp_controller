@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <inttypes.h>
 
-#define PATH "/api/v1/uODHZvjR9CaivkcyWcPq/telemetry"
+#define PATH "/api/v1/m0G6zzNJzZKh9bSc2jyC/telemetry"
 #define HOST "thingsboard.cloud"
 #define PORT 80
 
@@ -42,6 +42,7 @@ static void http_rest_with_url(void) {
         .path = PATH, 
 //curl -v -X POST http://thingsboard.cloud/api/v1/8s3DTDirP0gGL3JoZhO0/telemetry --header Content-Type:application/json --data "{temperature:25}"
 //curl -v -X POST http://thingsboard.cloud/api/v1/uODHZvjR9CaivkcyWcPq/telemetry --header Content-Type:application/json --data "{temperature:25}"
+// 241000SBP-2506-021  token  m0G6zzNJzZKh9bSc2jyC
         .method = HTTP_METHOD_POST,
         .event_handler = _http_event_handler,
         .user_data = response,

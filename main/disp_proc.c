@@ -21,6 +21,7 @@ extern uint16_t mc_reg_value;
 extern uint16_t temp_pressure;
 uint8_t state_lvgl_screens = 0;
 extern bool http_data_ready;
+extern bool calib_pressure_editing;
 typedef struct {
     lv_obj_t *btn;
     lv_obj_t *label;        // Можно NULL, если надпись не меняется
@@ -146,7 +147,8 @@ void ChangeButtonsStates(void) {
 }
 
 void btn_calib_pressure(void) {
-		
+		calib_pressure_editing = 1;
+	    lv_obj_set_style_text_color(ui_lblPressureCalib, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
 		lv_label_set_text(uic_lblPressureCalib,"0");
  
 }
@@ -159,7 +161,10 @@ void btn_digit_pressure(uint8_t digit) {
 		psi_input = psi_input / 10;
 	} else if (digit == 11) { // ENTER
 			// 
-		Requested.command = (psi_input-1)*4.016F;
+	    lv_obj_set_style_text_color(ui_lblPressureCalib, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+		calib_pressure_editing = 0;
+	
+		Requested.command = (psi_input)*4.016F;
 		mc_reg_value = MC_REG_OIL_PRESSURE;
 		Requested.status = COMMAND_REQUESTED;
 

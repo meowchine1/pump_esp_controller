@@ -52,7 +52,7 @@ extern bool send_wifi;
 extern bool telemetry_notify_enabled;
 static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
 static uint8_t own_addr_type;
-
+extern bool http_data_ready;
 /* FreeRTOS event group to signal when we are connected*/
 static EventGroupHandle_t s_wifi_event_group;
 

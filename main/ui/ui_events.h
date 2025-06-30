@@ -11,7 +11,6 @@ extern "C" {
 #endif
 
 void btnMotor_pressed(lv_event_t * e);
-void btnZeroLinear_event_handler(lv_event_t * e);
 void btnValve1_pressed(lv_event_t * e);
 void btnValve2_pressed(lv_event_t * e);
 void fn_dig_0(lv_event_t * e);
