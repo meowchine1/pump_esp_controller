@@ -6,6 +6,7 @@
 #include "lvgl.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "screens/ui_screenCalib.h"
 #include "widgets/lv_slider.h"
 //#include <iomanip>
 #include <stdbool.h>
@@ -71,10 +72,8 @@ static void ui_update_callback(void *user_data) {
     sprintf(str, "%d", ui_data.pressure_psi);
     lv_label_set_text(ui_PressureVolLblpsi, str);
     //lv_slider_set_value(ui_SliderPressure, ui_data.pressure_psi, LV_ANIM_OFF);
-	if (lv_obj_has_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN)) {
-		// Set pressure value
-		lv_label_set_text(uic_lblPressureCalib,str);
-	}
+		// Set CALIB pressure value
+	lv_label_set_text(ui_lblPressureCalib1,str);
 
     sprintf(str, "%d°\n%d°", ui_data.oil_temp_c, ui_data.oil_temp_f);
     lv_label_set_text(ui_LabelOilTemperature, str);

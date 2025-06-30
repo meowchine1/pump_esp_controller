@@ -78,7 +78,7 @@ void btnValve2_pressed(lv_event_t * e)
 void btnCalibStart_pressed(lv_event_t * e)
 {
 	// Your code here
-	btn_event_handler(Touch_Calib_Start);
+	btn_event_handler(Touch_Elong);
 }
 
 void btnCalibStop_pressed(lv_event_t * e)
@@ -102,7 +102,7 @@ void btnCalibElong01sec_pressed(lv_event_t * e)
 void btnCalibRetract1sec_pressed(lv_event_t * e)
 {
 	// Your code here
-	btn_event_handler(Touch_Calib_Retract1sec);
+	btn_event_handler(Touch_Retract);
 }
 
 void btnCalibRetract01sec_pressed(lv_event_t * e)

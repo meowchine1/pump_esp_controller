@@ -80,9 +80,8 @@ void btn_event_handler(TouchButtonType btn_code) {
 	switch (btn_code) {
 
 	case Touch_Calib_Save:
-		Requested.command = btn_code << 1;
-		mc_reg_value = MC_REG_OIL_PRESSURE;
-		Requested.status = COMMAND_REQUESTED;
+	
+	
 		break;
 	default:
 		Requested.command = btn_code << 1;
@@ -147,31 +146,23 @@ void ChangeButtonsStates(void) {
 }
 
 void btn_calib_pressure(void) {
-    // Проверяем, имеет ли объект флаг скрытия
-    if (lv_obj_has_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN)) {
-        // Если скрыт, убираем флаг скрытия
-        lv_obj_clear_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(ui_ImgBtnRetract1sec, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(ui_ImgBtnSave, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        // Если видим, добавляем флаг скрытия
-        lv_obj_add_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_ImgBtnRetract1sec, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_ImgBtnSave, LV_OBJ_FLAG_HIDDEN);
-       
-    }
+		
+		lv_label_set_text(uic_lblPressureCalib,"0");
+ 
 }
 void btn_digit_pressure(uint8_t digit) {
 	static uint16_t psi_input = 0;
 	char str[64] = {};
 	if (digit < 10) {
 		psi_input = (psi_input * 10) + digit;
-	} else if (digit == 10) {
+	} else if (digit == 10) { // BKSP
 		psi_input = psi_input / 10;
-	} else if (digit == 11) {
-		lv_obj_add_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN);
-		lv_obj_clear_flag(ui_ImgBtnRetract1sec, LV_OBJ_FLAG_HIDDEN);
-		lv_obj_clear_flag(ui_ImgBtnSave, LV_OBJ_FLAG_HIDDEN);
+	} else if (digit == 11) { // ENTER
+			// 
+		Requested.command = (psi_input-1)*4.016F;
+		mc_reg_value = MC_REG_OIL_PRESSURE;
+		Requested.status = COMMAND_REQUESTED;
+
 	}
 	if (psi_input > 20000) {
 		sprintf(str, "*****");

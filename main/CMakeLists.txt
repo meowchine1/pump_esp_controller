@@ -6,6 +6,7 @@ file(GLOB_RECURSE SRC_UI "ui/*.c")
 
 
 set(requires
+	lvgl
 	my_wifi
 	my_http
 	my_ble
