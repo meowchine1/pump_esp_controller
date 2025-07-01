@@ -8,6 +8,8 @@
 #include <string.h>
 #include <inttypes.h>
 #include "my_mqtt.h"
+#include <stdbool.h>
+#include "data_proc.h"
 
 #define TAG "MQTT"
 
@@ -20,8 +22,8 @@ bool send_wifi = false;
 TaskHandle_t mqtt_task_handle = NULL;
 TaskHandle_t monitor_task_handle = NULL;
 
-int16_t dPressure = 36546, dSpeed = 3000, V = 56, L = 7, To = 40, Tm = 48;
-uint8_t id = 17;
+/*int16_t dPressure = 36546, dSpeed = 3000, V = 56, L = 7, To = 40, Tm = 48;
+uint8_t id = 17;*/
 
 esp_mqtt_client_handle_t mqtt_client = NULL;
 

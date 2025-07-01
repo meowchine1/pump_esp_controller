@@ -6,10 +6,7 @@ file(GLOB_RECURSE SRC_UI "ui/*.c")
 
 
 set(requires
-	lvgl
-	my_wifi
-	my_http
-	#my_ble
+	my_ble_wifi_coex
 	#esp_stubs 
     esp_event 
     esp-tls 

@@ -31,10 +31,8 @@
 #include "lvgl_helpers.h"
 #include "disp_proc.h"
 #include "data_proc.h"
-//#include "bleprph.h"
-
-//#include "my_ble.h"
-#include "my_wifi.h"
+ 
+#include "bleprph.h"
 
 #ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
 #if defined CONFIG_LV_USE_DEMO_WIDGETS
@@ -122,6 +120,8 @@ void app_main() {
 	 * so on. NOTE: When not using Wi-Fi nor Bluetooth you can pin the guiTask
 	 * to core 0 */
 	xTaskCreatePinnedToCore(guiTask, "gui", 4096 , NULL, 0, NULL, 1);
+	
+	ble_wifi_coex_init();
 	//ble_app_main();
 	wifi_app_main();
 	//init();

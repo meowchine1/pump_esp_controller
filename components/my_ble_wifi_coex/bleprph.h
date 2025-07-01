@@ -9,7 +9,7 @@
 #define MAIN_BLEPRPH_H_
 
 
-void init(void);
+void ble_wifi_coex_init(void);
 
 
 #endif /* MAIN_BLEPRPH_H_ */

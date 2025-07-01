@@ -54,7 +54,7 @@ static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
 static uint8_t own_addr_type;
 extern bool http_data_ready;
 /* FreeRTOS event group to signal when we are connected*/
-static EventGroupHandle_t s_wifi_event_group;
+EventGroupHandle_t s_wifi_event_group;
 
 /* The event group allows multiple bits for each event, but we only care about two events:
  * - we are connected to the AP with an IP
@@ -545,7 +545,7 @@ void bleprph_host_task(void *param)
 }
 
  
-void init(){
+void ble_wifi_coex_init(){
 	 int rc;
 
     /* Initialize NVS — it is used to store PHY calibration data */
