@@ -14,5 +14,6 @@
  #include "stdint.h"
 
 int http_init() ;
+void http_task();
 
 #endif /* COMPONENTS_MY_HTTP_MY_HTTP_H_ */

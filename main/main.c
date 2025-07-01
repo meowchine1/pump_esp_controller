@@ -31,7 +31,9 @@
 #include "lvgl_helpers.h"
 #include "disp_proc.h"
 #include "data_proc.h"
-#include "my_ble.h"
+//#include "bleprph.h"
+
+//#include "my_ble.h"
 #include "my_wifi.h"
 
 #ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
@@ -121,7 +123,8 @@ void app_main() {
 	 * to core 0 */
 	xTaskCreatePinnedToCore(guiTask, "gui", 4096 , NULL, 0, NULL, 1);
 	//ble_app_main();
-	//wifi_app_main();
+	wifi_app_main();
+	//init();
 }
 
 

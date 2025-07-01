@@ -7,8 +7,20 @@
 #include "screens/ui_screenPump.h"
 #include "ui.h"
 #include <stdint.h>
+#include <stdio.h>
+#include "nvs_flash.h"
+#include "esp_event.h"
+#include "esp_netif.h"
+#include "esp_wifi.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
+#define NVS_STORAGE_NAMESPACE "storage"
 #define TAG "DISP"
+
+esp_err_t SavePressCalib(uint16_t value);
+esp_err_t ReadPressCalib(uint16_t* value);
+
 extern request_status_t Requested;
 extern uint16_t ZeroL, AvLinear;
 extern aspep_t aspep_packet;
@@ -22,6 +34,8 @@ extern uint16_t temp_pressure;
 uint8_t state_lvgl_screens = 0;
 extern bool http_data_ready;
 extern bool calib_pressure_editing;
+uint16_t PressCalib = 0; 
+
 typedef struct {
     lv_obj_t *btn;
     lv_obj_t *label;        // Можно NULL, если надпись не меняется
@@ -81,7 +95,13 @@ void btn_event_handler(TouchButtonType btn_code) {
 	switch (btn_code) {
 
 	case Touch_Calib_Save:
-	
+    esp_err_t save_ret = SavePressCalib(PressCalib);
+    if (save_ret == ESP_OK) {
+        printf("PressCalib сохранен: %d\n", PressCalib);
+    } else {
+        printf("Ошибка при сохранении PressCalib: %s\n", esp_err_to_name(save_ret));
+    }
+
 	
 		break;
 	default:
@@ -165,6 +185,7 @@ void btn_digit_pressure(uint8_t digit) {
 		calib_pressure_editing = 0;
 	
 		Requested.command = (psi_input)*4.016F;
+		PressCalib = Requested.command;
 		mc_reg_value = MC_REG_OIL_PRESSURE;
 		Requested.status = COMMAND_REQUESTED;
 
@@ -178,4 +199,44 @@ void btn_digit_pressure(uint8_t digit) {
 	lv_label_set_text(uic_lblPressureCalib, str);
 
 	temp_pressure = psi_input * 4.016;
+}
+
+// Функция для сохранения значения PressCalib в NVS
+esp_err_t SavePressCalib(uint16_t value) {
+    nvs_handle_t my_handle;
+    esp_err_t err = nvs_open(NVS_STORAGE_NAMESPACE, NVS_READWRITE, &my_handle);
+    if (err != ESP_OK) {
+        return err; // Ошибка при открытии NVS
+    }
+
+    err = nvs_set_u16(my_handle, "PressCalib", value);
+    if (err != ESP_OK) {
+        nvs_close(my_handle);
+        return err; // Ошибка при записи
+    }
+
+    err = nvs_commit(my_handle); // Сохранение изменений
+    nvs_close(my_handle); // Закрытие NVS
+    return err;
+}
+
+// Функция для чтения значения PressCalib из NVS
+esp_err_t ReadPressCalib(uint16_t* value) {
+    nvs_handle_t my_handle;
+    esp_err_t err = nvs_open(NVS_STORAGE_NAMESPACE, NVS_READONLY, &my_handle);
+    if (err != ESP_OK) {
+        return err; // Ошибка при открытии NVS
+    }
+
+    size_t required_size = sizeof(uint16_t);
+    err = nvs_get_u16(my_handle, "PressCalib", value);
+    if (err == ESP_OK) {
+        // Успешно прочитано
+    } else if (err == ESP_ERR_NVS_NOT_FOUND) {
+        // Ключ не найден, можно установить значение по умолчанию
+        *value = 9100*4.016F; // Значение по умолчанию
+    }
+
+    nvs_close(my_handle); // Закрытие NVS
+    return err;
 }

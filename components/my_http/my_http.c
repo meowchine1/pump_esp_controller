@@ -86,23 +86,26 @@ void http_task(void *pvParameters) {
     vTaskDelete(NULL);
 }
 
-void connection_monitor_task(void* arg) {
-    while (1) {
-        EventBits_t bits = xEventGroupGetBits(s_wifi_event_group);
+void connection_monitor_task(void *arg) {
+	while (1) {
+		EventBits_t bits = xEventGroupGetBits(s_wifi_event_group);
+		if (http_data_ready) {
+			http_data_ready = 0;
+			if ((bits & WIFI_CONNECTED_BIT) && !http_running &&
+				http_task_handle == NULL) {
+				ESP_LOGI("MONITOR", "Wi-Fi OK → старт HTTP задачи");
+				xTaskCreate(&http_task, "http_task", 8192, NULL, 5,
+							&http_task_handle);
+				http_running = true;
+			}
+		} else if (!(bits & WIFI_CONNECTED_BIT) && http_running) {
+			ESP_LOGW("MONITOR", "Wi-Fi потерян → остановка HTTP задачи");
+			send_http = false;
+			http_running = false;
+		}
 
-        if ((bits & WIFI_CONNECTED_BIT) && !http_running && http_task_handle == NULL) {
-            ESP_LOGI("MONITOR", "Wi-Fi OK → старт HTTP задачи");
-            xTaskCreate(&http_task, "http_task", 8192, NULL, 5, &http_task_handle);
-            http_running = true;
-        } 
-        else if (!(bits & WIFI_CONNECTED_BIT) && http_running) {
-            ESP_LOGW("MONITOR", "Wi-Fi потерян → остановка HTTP задачи");
-            send_http = false;
-            http_running = false;
-        }
-
-        vTaskDelay(pdMS_TO_TICKS(2000));
-    }
+		vTaskDelay(pdMS_TO_TICKS(2000));
+	}
 }
 
 int http_init() {
