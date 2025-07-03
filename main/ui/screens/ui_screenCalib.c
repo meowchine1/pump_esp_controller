@@ -239,6 +239,7 @@ void ui_screenCalib_screen_init(void)
     lv_obj_set_x(ui_pnlDigNum, -278);
     lv_obj_set_y(ui_pnlDigNum, -99);
     lv_obj_set_align(ui_pnlDigNum, LV_ALIGN_CENTER);
+    lv_obj_add_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN);     /// Flags
     lv_obj_clear_flag(ui_pnlDigNum, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_CLICK_FOCUSABLE |
                       LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_SNAPPABLE | LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_SCROLL_ELASTIC |
                       LV_OBJ_FLAG_SCROLL_MOMENTUM | LV_OBJ_FLAG_SCROLL_CHAIN);     /// Flags
