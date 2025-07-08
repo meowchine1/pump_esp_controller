@@ -32,12 +32,13 @@ typedef struct {
     float torque;
     int speed_rpm;
     int pressure_psi;
-    int pressure_threshold_d;
+    int pressure_threshold;
     int oil_temp_c;
     int oil_temp_f;
     int motor_temp_c;
     int motor_temp_f;
     int board_temp;
+    int power;
     //float linear_cm;
     //float linear_in;
     float flow_cm;

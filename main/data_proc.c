@@ -3,6 +3,7 @@
 #include "core/lv_obj.h"
 #include "extra/widgets/chart/lv_chart.h"
 #include "data_proc.h"
+#include "disp_proc.h"
 #include "lvgl.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -15,6 +16,7 @@
 #include <sys/_intsup.h>
 #include <math.h>
 #define DATA_POINTS 120
+extern uint16_t PressCalib;
 extern aspep_t aspep_packet;
 extern request_status_t Requested;
 uint16_t ZeroL = 59578; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
@@ -27,19 +29,25 @@ uint32_t AvBoardTemperature = 0;
 //uint16_t DispState = 0;
 uint16_t ButtonState = 0;
 extern void ChangeButtonsStates(void); 
+extern void digit_enter(uint16_t to_MC);
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
  bool http_data_ready = 0;
+ uint64_t ElongTime = 0;
  int16_t MaxPressure = 0; 
- int16_t MaxSpeed = 0;
+ uint32_t TorqueNm = 0;
  int16_t MaxV = 0;
  int16_t MaxPower = 0;
  float MaxLflow = 0;
  int16_t To = 0;
  int16_t Tm = 0; 
+ int16_t Tb = 0; 
+ int32_t PWR = 0; 
  uint16_t mc_reg_value;
 uint16_t temp_pressure = 0;
 bool calib_pressure_editing;
+static bool CalibAlarm = 0;
+static bool CalibInit = 0;
 static const char *LOG_TAG = "DATA";
 //static const char *LOG_TAG1 = "presstest";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit  
@@ -77,7 +85,7 @@ static void ui_update_callback(void *user_data) {
 		// Set CALIB pressure value
 	lv_label_set_text(ui_lblPressureCalib1,str);
 	
-	sprintf(str, "%d", ui_data.pressure_threshold_d);
+	sprintf(str, "%d", ui_data.pressure_threshold);
     lv_label_set_text(ui_PressureThreshold, str);
 	if(!calib_pressure_editing)
 	    lv_label_set_text(uic_lblPressureCalib, str);
@@ -101,7 +109,14 @@ static void ui_update_callback(void *user_data) {
     //lv_label_set_text(ui_ElongCmValueLbl, str);
     //sprintf(str, "%.1f", ui_data.linear_in);
     //lv_label_set_text(ui_ElongInchValueLbl, str);
-
+	static bool tempAlarm = 0;
+	if ((tempAlarm == 0) && (CalibAlarm == 1)){
+		tempAlarm = 1;
+		lv_obj_set_style_text_color(ui_PressureThreshold, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
+	} else if (((tempAlarm == 1) && (CalibAlarm == 0))) {
+		tempAlarm = 0;
+		lv_obj_set_style_text_color(ui_PressureThreshold, lv_color_hex(0xFFFF00), LV_PART_MAIN | LV_STATE_DEFAULT);
+	}
     sprintf(str, "%.1f", ui_data.flow_cm);
     lv_label_set_text(ui_FlowCmLbl, str);
     sprintf(str, "%.2f", ui_data.flow_in);
@@ -123,11 +138,29 @@ static void ui_update_callback(void *user_data) {
 
 void dataProc(void) {
     UiData_t temp;
-
+	static uint16_t temp_elong = 0;
+	static uint64_t old_time = 0;
     //temp.linear_cm = (ZeroL - aspep_packet.regs[0].value) * 22.5F / ZeroL;
     //temp.linear_in = (ZeroL - aspep_packet.regs[0].value) * 8.86F / ZeroL;
-    temp.pressure_threshold_d = aspep_packet.regs[0].value * 1000 / 4016;
-    temp.pressure_psi = aspep_packet.regs[1].value * 1000 / 4016;
+    temp.pressure_threshold = aspep_packet.regs[0].value ;
+    if (((temp.pressure_threshold < PressCalib + 2) && (temp.pressure_threshold > PressCalib - 2))){
+		//digit_enter(PressCalib);
+		//btn_event_handler(Touch_Calib_Save);
+		CalibAlarm = 0;
+	}else{
+		CalibAlarm = 1;
+/*
+		
+*/
+	}
+	if((CalibInit == 0) && (CalibAlarm == 1)){
+		CalibInit = 1;
+		Requested.command = PressCalib;  
+		PressCalib = Requested.command;
+		mc_reg_value = MC_REG_OIL_PRESSURE;
+		Requested.status = COMMAND_REQUESTED;
+	}
+    temp.pressure_psi = aspep_packet.regs[1].value ;
     temp.oil_temp_c = aspep_packet.regs[2].value / 425 - 40;
     temp.oil_temp_f = temp.oil_temp_c * 9 / 5 + 32;
     temp.battery_mv = aspep_packet.regs[3].value;
@@ -136,26 +169,42 @@ void dataProc(void) {
     temp.motor_temp_f = temp.motor_temp_c * 9 / 5 + 32;
     temp.flow_cm = aspep_packet.regs[6].value * 0.01995533347F;
     temp.flow_in = aspep_packet.regs[6].value * 0.0078564305F;
+    temp.button_state = aspep_packet.regs[7].value;// & 0x03FE;
     temp.vcpu = aspep_packet.regs[9].value;
     temp.vref = aspep_packet.regs[10].value;
     temp.torque = (float)aspep_packet.regs[11].value / 100;
     temp.board_temp = aspep_packet.regs[12].value;
+    temp.power = ((uint32_t)aspep_packet.regs[13].value << 16) | (uint32_t)aspep_packet.regs[14].value;
+	if ((READ_BIT(temp_elong, ValveElongActiv) == 0) &&
+		(READ_BIT(temp.button_state, ValveElongActiv) == ValveElongActiv)) {
+		old_time = esp_timer_get_time() / 1000;
+		SET_BIT(temp_elong, ValveElongActiv);
+	} else if ((READ_BIT(temp_elong, ValveElongActiv) == ValveElongActiv) &&
+			   (READ_BIT(temp.button_state, ValveElongActiv) == 0)) {
+		old_time = esp_timer_get_time() / 1000 - ElongTime;
+		CLEAR_BIT(temp_elong, ValveElongActiv);
+	}
+	if (READ_BIT(temp_elong, ValveElongActiv) == ValveElongActiv) {
+		ElongTime =
+			(esp_timer_get_time() / 1000) - old_time; // Update ElongTime
+	}
 	if (MaxPressure < temp.pressure_psi){
 			MaxPressure = temp.pressure_psi;
-			MaxSpeed = temp.speed_rpm;
 			MaxV = temp.battery_mv;
 			MaxLflow = temp.flow_in;
 			To = temp.oil_temp_f;
 			Tm = temp.motor_temp_f;
+			Tb = temp.board_temp;
+			PWR = PWR + temp.power;
+			if (ElongTime != 0){
+				TorqueNm = PWR / ElongTime;
+			}
 		}
-    snprintf(temp.debug_str, sizeof(temp.debug_str), "Bat Cross %d°\nVbat %dmV Vref %dmV",
-             (int)aspep_packet.regs[8].value / 1000, (int)temp.battery_mv, (int)temp.vref);
-    temp.button_state = aspep_packet.regs[7].value;// & 0x03FE;
     //ESP_LOGD("state_recieved", "%d", temp.button_state);
     /*if (temp.button_state != ui_data.button_state) {
 		ui_btn_ready = true;
-	}    */     
-    ui_data = temp;
+	}    */
+	ui_data = temp;
     ui_data_ready = true;
 
     lv_async_call(ui_update_callback, NULL);
@@ -223,9 +272,9 @@ void create_data(void) { //ToDataProc
     aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM3;
     aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM4;
     aspep_packet.regs[len++].id = MC_REG_HEATS_TEMP;
-    aspep_packet.regs[len++].id = MC_REG_STATUS;
-    aspep_packet.regs[len++].id = MC_REG_FAULTS_FLAGS;
     aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER; // 32 bit
+    aspep_packet.regs[len++].id = MC_REG_FAULTS_FLAGS; // 32 bit
+    aspep_packet.regs[len++].id = MC_REG_STATUS; // 8 bit 
     //    arrangement required //7001 motor power
     aspep_packet.regs_nums = len;
     ESP_LOGD(LOG_TAG, "REGISTERS");

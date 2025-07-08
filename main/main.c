@@ -61,7 +61,7 @@ extern request_status_t Requested;
 uint32_t  * user_data;
 extern uint16_t ZeroL;
 extern uint16_t AvLinear;
-
+extern void calib_init(void);
 /**********************
  *  STATIC PROTOTYPES
  **********************/
@@ -111,7 +111,7 @@ void app_main() {
 	esp_log_level_set("wifi", ESP_LOG_WARN);
 	esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
 	esp_log_level_set("event", ESP_LOG_WARN);
-	
+	calib_init();
 	mcp_init();
 	xTaskCreate(mcp_read_task, "uart_read_task", 4096, NULL, configMAX_PRIORITIES - 25, NULL);
 	//xTaskCreate(aspep_task, "aspep_task", 4096, NULL, configMAX_PRIORITIES - 2, NULL);

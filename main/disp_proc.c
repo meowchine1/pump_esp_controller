@@ -14,6 +14,7 @@
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "core/lv_obj.h"
 
 #define NVS_STORAGE_NAMESPACE "storage"
 #define TAG "DISP"
@@ -35,7 +36,7 @@ uint8_t state_lvgl_screens = 0;
 extern bool http_data_ready;
 extern bool calib_pressure_editing;
 uint16_t PressCalib = 0; 
-
+uint16_t psi_input = 0;
 typedef struct {
     lv_obj_t *btn;
     lv_obj_t *label;        // Можно NULL, если надпись не меняется
@@ -98,11 +99,11 @@ void btn_event_handler(TouchButtonType btn_code) {
     esp_err_t save_ret = SavePressCalib(PressCalib);
     if (save_ret == ESP_OK) {
         printf("PressCalib сохранен: %d\n", PressCalib);
+        lv_obj_set_style_text_color(ui_lblPressureCalib, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
     } else {
         printf("Ошибка при сохранении PressCalib: %s\n", esp_err_to_name(save_ret));
+        lv_obj_set_style_text_color(ui_lblPressureCalib, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
     }
-
-	
 		break;
 	default:
 		Requested.command = btn_code << 1;
@@ -170,26 +171,22 @@ void btn_calib_pressure(void) {
 		calib_pressure_editing = 1;
 	    lv_obj_set_style_text_color(ui_lblPressureCalib, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
 		lv_label_set_text(uic_lblPressureCalib,"0");
- 
+ 		psi_input = 0;
+ 		lv_obj_clear_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN);     /// Flags
 }
-void btn_digit_pressure(uint8_t digit) {
-	static uint16_t psi_input = 0;
-	char str[64] = {};
-	if (digit < 10) {
-		psi_input = (psi_input * 10) + digit;
-	} else if (digit == 10) { // BKSP
-		psi_input = psi_input / 10;
-	} else if (digit == 11) { // ENTER
-			// 
+
+void digit_enter(uint16_t to_MC){
 	    lv_obj_set_style_text_color(ui_lblPressureCalib, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
 		calib_pressure_editing = 0;
-	
-		Requested.command = (psi_input)*4.016F;
+		Requested.command = to_MC;  //ошибка протокола TODO:
 		PressCalib = Requested.command;
 		mc_reg_value = MC_REG_OIL_PRESSURE;
 		Requested.status = COMMAND_REQUESTED;
+}
 
-	}
+void SetCalibValue(void *arg) {
+	uint16_t psi_input = *(uint16_t *)arg; // Приводим void * к uint16_t *
+	char str[64] = {};
 	if (psi_input > 20000) {
 		sprintf(str, "*****");
 		psi_input = 0;
@@ -197,8 +194,19 @@ void btn_digit_pressure(uint8_t digit) {
 		sprintf(str, "%d", psi_input);
 	}
 	lv_label_set_text(uic_lblPressureCalib, str);
+}
 
-	temp_pressure = psi_input * 4.016;
+void btn_digit_pressure(uint8_t digit) {
+	if (digit < 10) {
+		psi_input = (psi_input * 10) + digit;
+	} else if (digit == 10) { // BKSP
+		psi_input = psi_input / 10;
+	} else if (digit == 11) { // ENTER
+		digit_enter((psi_input));
+		lv_obj_add_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN);     /// Flags
+	}
+	lv_async_call(SetCalibValue, &psi_input);
+	temp_pressure = psi_input;
 }
 
 // Функция для сохранения значения PressCalib в NVS
@@ -219,7 +227,16 @@ esp_err_t SavePressCalib(uint16_t value) {
     nvs_close(my_handle); // Закрытие NVS
     return err;
 }
-
+void calib_init(void){
+	// Инициализация NVS
+    esp_err_t ret = nvs_flash_init();
+    if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        ret = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(ret);
+	ReadPressCalib( &PressCalib);
+}
 // Функция для чтения значения PressCalib из NVS
 esp_err_t ReadPressCalib(uint16_t* value) {
     nvs_handle_t my_handle;
@@ -228,13 +245,13 @@ esp_err_t ReadPressCalib(uint16_t* value) {
         return err; // Ошибка при открытии NVS
     }
 
-    size_t required_size = sizeof(uint16_t);
+    //size_t required_size = sizeof(uint16_t);
     err = nvs_get_u16(my_handle, "PressCalib", value);
     if (err == ESP_OK) {
         // Успешно прочитано
     } else if (err == ESP_ERR_NVS_NOT_FOUND) {
         // Ключ не найден, можно установить значение по умолчанию
-        *value = 9100*4.016F; // Значение по умолчанию
+        *value = 7000; // Значение по умолчанию
     }
 
     nvs_close(my_handle); // Закрытие NVS
