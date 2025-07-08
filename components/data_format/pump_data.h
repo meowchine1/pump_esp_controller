@@ -16,13 +16,15 @@
 
 
 typedef struct {
-    int16_t dPressure;
-    int16_t dSpeed;
-    int16_t V;
-    int16_t L;
-    int16_t To;
-    int16_t Tm;
-    uint8_t id;
+    uint8_t mac[6];          // MAC-адрес устройства
+    float MaxLflow;          // F: максимальный поток (л/мин)
+    int16_t MaxPressure;     // P: давление (например, мБар)
+    int16_t To;              // Температура масла (°C)
+    int16_t Tm;              // Температура мотора (°C)
+    int16_t Tb;              // Температура блока (°C) — преобразуется в °F при отправке
+    int16_t TorqueNm;        // Крутящий момент в мН·м (будет /1000)
+    int16_t MaxV;            // Напряжение (мВ или В × 10)
+    uint32_t ElongTime;      // Время удлинения в мс (будет делиться на 1000)
 } Pump_data_t;
 
 

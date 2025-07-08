@@ -53,11 +53,12 @@ You should define in sdkconfig this parameters:
 #define EXAMPLE_PING_INTERVAL      1
 
 extern TaskHandle_t internet_task_handle;
-extern bool send_wifi;
+//extern bool send_wifi;
 extern bool telemetry_notify_enabled;
 static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
 static uint8_t own_addr_type;
 extern bool http_data_ready;
+uint8_t mac[6];
 /* FreeRTOS event group to signal when we are connected*/
 EventGroupHandle_t s_wifi_event_group;
 
@@ -138,6 +139,7 @@ void wifi_init_sta(void)
     };
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA) );
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config) );
+    esp_wifi_get_mac(WIFI_MODE_STA, mac);
     ESP_ERROR_CHECK(esp_wifi_start() );
 
     ESP_LOGI(TAG, "wifi_init_sta finished.");
@@ -562,7 +564,7 @@ void ble_wifi_coex_init(){
 
     ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
     wifi_init_sta();
-    send_wifi = true;
+    //send_wifi = true;
     // my code 
     run_internet_task(); 
     // my code

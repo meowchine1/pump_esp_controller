@@ -16,7 +16,7 @@
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT      BIT1
 
-int run_internet_task();
+int run_internet_task(void);
 
 
 

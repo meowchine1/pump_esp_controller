@@ -8,8 +8,12 @@
 #include <string.h>
 #include <stdlib.h>
 #include <inttypes.h>
-//#include "data_proc.h"
 #include "pump_data.h"
+
+
+ 
+
+
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT      BIT1
 
@@ -26,16 +30,9 @@ static bool http_running = false;
 static bool send_http = false;
 
 extern EventGroupHandle_t s_wifi_event_group;
-extern const int WIFI_CONNECTED_BIT;
-
-// External sensor data
-extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb, TorqueNm;
-extern uint32_t ElongTime;
-extern float MaxLflow;
-extern uint8_t mac[6];
-extern bool http_data_ready;*/
-
 extern bool http_data_ready;
+// External sensor data
+ 
 
 esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
     return ESP_OK;
@@ -65,10 +62,8 @@ static void http_rest_with_url(void) {
     esp_http_client_set_header(client, "Content-Type", "application/json");
 
     char body[128];
-    snprintf(body, sizeof(body), "{\"ID\":%02x%02x%02x%02x%02x%02x,\"F\":%.2f,\"P\":%d,\"To\":%d,\"Tm\":%d,\"Tb\":%d,\"Nm\":%.2f,\"U\":%d,\"t\":%.2f}", //,\"Torq\":%d
-    			mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
-             MaxLflow, MaxPressure, To, Tm, ((Tb * 9 / 5) + 32), ((float)TorqueNm / 1000), MaxV, ((float)ElongTime / 1000)); //,TorqueNm);
-        ESP_LOGI(TAG, "HTTP body: %s", body);
+    get_pump_data(body, sizeof(body));
+    ESP_LOGI(TAG, "HTTP body: %s", body);
     esp_http_client_set_post_field(client, body, strlen(body));
 
     esp_err_t err = esp_http_client_perform(client);
@@ -116,14 +111,17 @@ void connection_monitor_task_http(void *arg) {
 	}
 }
 
-int http_init() {
-    if (http_monitor_task_handle == NULL) {
+int http_init(void) {
+	
+	http_rest_with_url();
+	
+   /* if (http_monitor_task_handle == NULL) {
         BaseType_t xReturned = xTaskCreate(&connection_monitor_task_http, "http_monitor", 4096, NULL, 5, &http_monitor_task_handle);
         if (xReturned != pdPASS) {
             ESP_LOGE(TAG, "Failed to create HTTP monitor task");
             return 1;
         }
-    }
+    }*/
 
     return 0;
 }

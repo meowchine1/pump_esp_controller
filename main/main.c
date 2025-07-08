@@ -122,10 +122,7 @@ void app_main() {
 	 * to core 0 */
 	xTaskCreatePinnedToCore(guiTask, "gui", 4096 , NULL, 0, NULL, 1);
 	
-	ble_wifi_coex_init();
-	//ble_app_main();
-	//wifi_app_main();
-	//init();
+	ble_wifi_coex_init(); 
 }
 
 

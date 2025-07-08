@@ -24,7 +24,7 @@
 
 
 bool mqtt_running = false;
-bool send_wifi = false;
+bool send_mqtt = false;
 
 TaskHandle_t mqtt_task_handle = NULL;
 TaskHandle_t monitor_task_handle = NULL;
@@ -81,9 +81,9 @@ void mqtt_task(void *pvParameters) {
     esp_mqtt_client_start(mqtt_client);
     mqtt_running = true;
 
-    send_wifi = true;
+    send_mqtt = true;
 
-    while (send_wifi) {
+    while (send_mqtt) {
         mqtt_send_telemetry();
         vTaskDelay(pdMS_TO_TICKS(2000));
     }
@@ -108,7 +108,7 @@ void connection_monitor_task(void* arg) {
         } 
         else if (!(bits & WIFI_CONNECTED_BIT) && mqtt_running) {
             ESP_LOGW("MONITOR", "Wi-Fi потерян → остановка MQTT задачи");
-            send_wifi = false;
+            send_mqtt = false;
         }
 
         vTaskDelay(pdMS_TO_TICKS(2000));

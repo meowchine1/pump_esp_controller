@@ -11,6 +11,6 @@
 
  
 #include "stdint.h"
-int mqtt_init();
+int mqtt_init(void);
 
 #endif /* COMPONENTS_MY_MQTT_MY_MQTT_H_ */
