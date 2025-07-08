@@ -9,12 +9,19 @@
 #include <inttypes.h>
 #include "my_mqtt.h"
 #include <stdbool.h>
-#include "data_proc.h"
+#include "pump_data.h"
+
+ 
 
 #define TAG "MQTT"
 
 #define MQTT_URI "mqtt://mqtt.thingsboard.cloud"
 #define ACCESS_TOKEN "MyToken111"
+
+
+#define WIFI_CONNECTED_BIT BIT0
+#define WIFI_FAIL_BIT      BIT1
+
 
 bool mqtt_running = false;
 bool send_wifi = false;
@@ -26,9 +33,8 @@ TaskHandle_t monitor_task_handle = NULL;
 uint8_t id = 17;*/
 
 esp_mqtt_client_handle_t mqtt_client = NULL;
-
 extern EventGroupHandle_t s_wifi_event_group;
-extern const int WIFI_CONNECTED_BIT;
+ 
 
 static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_t event_id, void *event_data) {
     esp_mqtt_event_handle_t event = event_data;
@@ -49,12 +55,9 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
 
 static void mqtt_send_telemetry(void) {
     if (mqtt_client == NULL) return;
-
     char payload[128];
-    snprintf(payload, sizeof(payload),
-             "{\"ID\":%d,\"L\":%d,\"P\":%d,\"To\":%d,\"Tm\":%d,\"S\":%d,\"V\":%d}",
-             id, L, dPressure, To, Tm, dSpeed, V);
-
+    // void get_pump_data(char *payload, size_t payload_size);
+    get_pump_data(payload, sizeof(payload));
     int msg_id = esp_mqtt_client_publish(mqtt_client, "v1/devices/me/telemetry", payload, 0, 1, 0);
     if (msg_id == -1) {
         ESP_LOGE(TAG, "Failed to send telemetry");

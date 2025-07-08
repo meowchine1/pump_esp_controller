@@ -8,24 +8,29 @@
 #ifndef COMPONENTS_DATA_FORMAT_PUMP_DATA_H_
 #define COMPONENTS_DATA_FORMAT_PUMP_DATA_H_
 
+#pragma once
+
+ 
+#include <stdint.h>
+#include <stdio.h>
+
 
 typedef struct {
-	int16_t dPressure = 36546, 
-	dSpeed = 3000, 
-	V = 56, 
-	L = 7, 
-	To = 40, 
-	Tm = 48;
-	uint8_t id = 17;
-	
-}  pump_data;
+    int16_t dPressure;
+    int16_t dSpeed;
+    int16_t V;
+    int16_t L;
+    int16_t To;
+    int16_t Tm;
+    uint8_t id;
+} Pump_data_t;
 
-// External sensor data
-extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm;
-extern float MaxLflow;
-extern uint8_t mac[6];
-extern bool http_data_ready;
 
+void get_pump_data(char *payload, size_t payload_size);
+
+void get_ble_pump_data(uint8_t *payload, size_t payload_size);
+
+ 
 
 
  

@@ -40,11 +40,16 @@
 
 #include "gatt_svr.h"
 
-#define EXAMPLE_ESP_WIFI_SSID      CONFIG_EXAMPLE_ESP_WIFI_SSID
-#define EXAMPLE_ESP_WIFI_PASS      CONFIG_EXAMPLE_ESP_WIFI_PASSWORD
-#define EXAMPLE_ESP_MAXIMUM_RETRY  CONFIG_EXAMPLE_ESP_MAXIMUM_RETRY
-#define EXAMPLE_PING_IP            CONFIG_EXAMPLE_ESP_PING_IP
-#define EXAMPLE_PING_COUNT         CONFIG_EXAMPLE_ESP_PING_COUNT
+/*
+You should define in sdkconfig this parameters:
+
+ CONFIG_ESP_WIFI_SSID
+ CONFIG_ESP_WIFI_PASSWORD
+ CONFIG_ESP_MAXIMUM_RETRY
+ CONFIG_ESP_PING_IP
+ CONFIG_ESP_PING_COUNT
+ 
+ */
 #define EXAMPLE_PING_INTERVAL      1
 
 extern TaskHandle_t internet_task_handle;
@@ -59,8 +64,7 @@ EventGroupHandle_t s_wifi_event_group;
 /* The event group allows multiple bits for each event, but we only care about two events:
  * - we are connected to the AP with an IP
  * - we failed to connect after the maximum amount of retries */
-#define WIFI_CONNECTED_BIT BIT0
-#define WIFI_FAIL_BIT      BIT1
+ #include "networkInterface.h"
 
 static const char *TAG = "wifi_prph_coex";
 
@@ -77,7 +81,7 @@ static void event_handler(void* arg, esp_event_base_t event_base,
     else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
         ESP_LOGW(TAG, "Wi-Fi disconnected");
 
-        if (s_retry_num < EXAMPLE_ESP_MAXIMUM_RETRY) {
+        if (s_retry_num < CONFIG_ESP_MAXIMUM_RETRY) {
             esp_wifi_connect();
             s_retry_num++;
             ESP_LOGI(TAG, "Retry to connect to the AP, attempt %d", s_retry_num);
@@ -124,8 +128,8 @@ void wifi_init_sta(void)
 
     wifi_config_t wifi_config = {
         .sta = {
-            .ssid = EXAMPLE_ESP_WIFI_SSID,
-            .password = EXAMPLE_ESP_WIFI_PASS,
+            .ssid = CONFIG_ESP_WIFI_SSID,
+            .password = CONFIG_ESP_WIFI_PASSWORD,
             /* Setting a password implies station will connect to all security modes including WEP/WPA.
              * However these modes are deprecated and not advisable to be used. In case your Access point
              * doesn't support WPA2, these mode can be enabled by commenting below line */
@@ -150,10 +154,10 @@ void wifi_init_sta(void)
      * happened. */
     if (bits & WIFI_CONNECTED_BIT) {
         ESP_LOGI(TAG, "connected to ap SSID:%s password:%s",
-                 EXAMPLE_ESP_WIFI_SSID, EXAMPLE_ESP_WIFI_PASS);
+                 CONFIG_ESP_WIFI_SSID, CONFIG_ESP_WIFI_PASSWORD);
     } else if (bits & WIFI_FAIL_BIT) {
         ESP_LOGI(TAG, "Failed to connect to SSID:%s, password:%s",
-                 EXAMPLE_ESP_WIFI_SSID, EXAMPLE_ESP_WIFI_PASS);
+                 CONFIG_ESP_WIFI_SSID, CONFIG_ESP_WIFI_PASSWORD);
     } else {
         ESP_LOGE(TAG, "UNEXPECTED EVENT");
     }
@@ -218,7 +222,7 @@ static int do_ping_cmd(void)
     static esp_ping_handle_t ping;
 
     config.interval_ms = (uint32_t)(EXAMPLE_PING_INTERVAL * 1000);
-    config.count = (uint32_t)(EXAMPLE_PING_COUNT);
+    config.count = (uint32_t)(CONFIG_ESP_PING_COUNT);
 
     // parse IP address
     ip_addr_t target_addr;
@@ -228,8 +232,8 @@ static int do_ping_cmd(void)
     memset(&target_addr, 0, sizeof(target_addr));
 
     /* convert domain name to IP address */
-    if (getaddrinfo(EXAMPLE_PING_IP, NULL, &hint, &res) != 0) {
-        printf("ping: unknown host %s\n", EXAMPLE_PING_IP);
+    if (getaddrinfo(CONFIG_ESP_PING_IP, NULL, &hint, &res) != 0) {
+        printf("ping: unknown host %s\n", CONFIG_ESP_PING_IP);
         return 1;
     }
     if (res->ai_family == AF_INET) {
@@ -582,7 +586,6 @@ void ble_wifi_coex_init(){
 
     /* XXX Need to have template for store */
     ble_store_config_init();
-   
     nimble_port_freertos_init(bleprph_host_task);
 }
  

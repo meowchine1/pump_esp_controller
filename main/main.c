@@ -102,6 +102,7 @@ void uart_write(const char *data) {
  **********************/
 
 void app_main() {
+	ESP_LOGI(TAG, "START MAIN");
 	//uart init and start data receive from MCDSK based board 
 	//esp_log_level_set("aspep", ESP_LOG_WARN);
 	//esp_log_level_set("DATA", ESP_LOG_WARN);
@@ -123,7 +124,7 @@ void app_main() {
 	
 	ble_wifi_coex_init();
 	//ble_app_main();
-	wifi_app_main();
+	//wifi_app_main();
 	//init();
 }
 

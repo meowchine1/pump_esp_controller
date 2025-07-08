@@ -26,17 +26,9 @@
 #include "services/ans/ble_svc_ans.h"
 #include "esp_log.h"
 
+#include "pump_data.h"
 
-// id, L, dPressure, To, Tm, dSpeed, V
-typedef struct __attribute__((packed)) {
-    uint8_t id;        // 1 байт
-    float   L;         // 4 байта
-    float   dPressure; // 4 байта
-    float   To;        // 4 байта
-    float   Tm;        // 4 байта
-    float   dSpeed;    // 4 байта
-    float   V;         // 4 байта
-} telemetry_data_t;
+ 
 
 static const ble_uuid128_t uuid_telemetry = 
     BLE_UUID128_INIT(0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
@@ -48,21 +40,9 @@ static const ble_uuid128_t uuid_telemetry_ch =
 
 static uint16_t telemetry_val_handle = 0;
 uint16_t telemetry_conn_handle = BLE_HS_CONN_HANDLE_NONE;
+uint8_t telemetry_data[128];
+bool telemetry_notify_enabled = false;
 
-telemetry_data_t telemetry_data = {
-    .id = 1,
-    .L = 123.4f,
-    .dPressure = 1.01f,
-    .To = 25.0f,
-    .Tm = 45.0f,
-    .dSpeed = 10.2f,
-    .V = 11.1f
-};
-
-// Флаг подписки на уведомления (CCCD)
- bool telemetry_notify_enabled = false;
-
-// Callback чтения характеристики telemetry
 static int gatt_svr_chr_access_telemetry(uint16_t conn_handle, uint16_t attr_handle,
                               struct ble_gatt_access_ctxt *ctxt, void *arg) {
 								  
@@ -70,6 +50,7 @@ static int gatt_svr_chr_access_telemetry(uint16_t conn_handle, uint16_t attr_han
     switch (ctxt->op) {
     case BLE_GATT_ACCESS_OP_READ_CHR:
         // Отправляем данные telemetry_data клиенту
+        get_ble_pump_data(telemetry_data, sizeof(telemetry_data));
         int rc = os_mbuf_append(ctxt->om, &telemetry_data, sizeof(telemetry_data));
         return rc == 0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
 
@@ -307,29 +288,7 @@ gatt_svr_register_cb(struct ble_gatt_register_ctxt *ctxt, void *arg)
     }
 }
 
-void telemetry_task(void *param)
-{
-    while (1) {    
-        
-                    
-        if ((telemetry_conn_handle != BLE_HS_CONN_HANDLE_NONE) & telemetry_notify_enabled) { 
-            // Пример: обновим данные (здесь можно заменить на реальные датчики)
-            telemetry_data.V += 0.1f;
-            if (telemetry_data.V > 15.0f) telemetry_data.V = 11.0f;
-
-            telemetry_data.Tm += 0.5f;
-            if (telemetry_data.Tm > 100.0f) telemetry_data.Tm = 45.0f;
-
-            telemetry_data.dPressure += 0.01f;
-            if (telemetry_data.dPressure > 2.0f) telemetry_data.dPressure = 1.01f;
-
-            // Отправка уведомления
-            telemetry_notify(telemetry_conn_handle, telemetry_val_handle);
-        }
-
-        vTaskDelay(pdMS_TO_TICKS(1000)); // каждую 1 секунду
-    }
-}
+ 
  
 
 int
@@ -351,7 +310,7 @@ gatt_svr_init(void)
         return rc;
     }
     
-    xTaskCreate(telemetry_task, "telemetry_task", 4096, NULL, 5, NULL);
+    
 
     return 0;
 }

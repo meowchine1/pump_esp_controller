@@ -7,7 +7,10 @@
 #include <string.h>
 #include <stdlib.h>
 #include <inttypes.h>
-#include "data_proc.h"
+//#include "data_proc.h"
+#include "pump_data.h"
+#define WIFI_CONNECTED_BIT BIT0
+#define WIFI_FAIL_BIT      BIT1
 
 #define PATH "/api/v1/m0G6zzNJzZKh9bSc2jyC/telemetry"
 #define HOST "thingsboard.cloud"
@@ -22,13 +25,14 @@ static bool http_running = false;
 static bool send_http = false;
 
 extern EventGroupHandle_t s_wifi_event_group;
-extern const int WIFI_CONNECTED_BIT;
-
+ 
 /*// External sensor data
 extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm;
 extern float MaxLflow;
 extern uint8_t mac[6];
 extern bool http_data_ready;*/
+
+extern bool http_data_ready;
 
 esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
     return ESP_OK;
@@ -58,10 +62,12 @@ static void http_rest_with_url(void) {
     esp_http_client_set_header(client, "Content-Type", "application/json");
 
     char body[128];
-    snprintf(body, sizeof(body), "{\"ID\":%02x%02x%02x%02x%02x%02x,\"L\":%F,\"P\":%d,\"To\":%d,\"Tm\":%d,\"S\":%d,\"V\":%d}", 
+    // void get_pump_data(char *payload, size_t payload_size);
+    get_pump_data(body, sizeof(body));
+    /*snprintf(body, sizeof(body), "{\"ID\":%02x%02x%02x%02x%02x%02x,\"L\":%F,\"P\":%d,\"To\":%d,\"Tm\":%d,\"S\":%d,\"V\":%d}", 
     			mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
-             MaxLflow, MaxPressure, To, Tm, MaxSpeed, MaxV);
-        ESP_LOGI(TAG, "HTTP body: %s", body);
+             MaxLflow, MaxPressure, To, Tm, MaxSpeed, MaxV);*/
+    ESP_LOGI(TAG, "HTTP body: %s", body);
     esp_http_client_set_post_field(client, body, strlen(body));
 
     esp_err_t err = esp_http_client_perform(client);
@@ -87,7 +93,7 @@ void http_task(void *pvParameters) {
     vTaskDelete(NULL);
 }
 
-void connection_monitor_task(void *arg) {
+void connection_monitor_task_http(void *arg) {
 	while (1) {
 		EventBits_t bits = xEventGroupGetBits(s_wifi_event_group);
 		if (http_data_ready) {

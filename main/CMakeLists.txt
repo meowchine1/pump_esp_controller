@@ -16,6 +16,9 @@ set(requires
     #esp_ping 
     #esp_netif 
     #lwip
+    lvgl__lvgl
+    espressif__esp_lvgl_port 
+    vitoralho__lvgl_esp32_drivers
 )
 
 idf_build_get_property(target IDF_TARGET)
