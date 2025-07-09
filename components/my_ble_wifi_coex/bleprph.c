@@ -549,7 +549,6 @@ void bleprph_host_task(void *param)
 
     nimble_port_freertos_deinit();
 }
-
  
 void ble_wifi_coex_init(){
 	 int rc;
@@ -566,7 +565,7 @@ void ble_wifi_coex_init(){
     wifi_init_sta();
     //send_wifi = true;
     // my code 
-    run_internet_task(); 
+    //run_internet_task(); 
     // my code
     ret = nimble_port_init();
     if (ret != ESP_OK) {

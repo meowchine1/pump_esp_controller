@@ -17,7 +17,14 @@
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT      BIT1
 
-#define PATH "/api/v1/m0G6zzNJzZKh9bSc2jyC/telemetry"
+//#define PATH "/api/v1/m0G6zzNJzZKh9bSc2jyC/telemetry"
+// 241000SBP168H-2507-110
+#define PATH "/api/v1/T3u5OdBzdgPNlTjB9iDW/telemetry"  
+// 241000SBP268H-2507-111
+//#define PATH "/api/v1/g2b4PPQEAtP5P6HwYMFg/telemetry"  
+// 241000SBP368A-2507-112
+//#define PATH "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"   
+
 #define HOST "thingsboard.cloud"
 #define PORT 80 
 
@@ -77,36 +84,40 @@ static void http_rest_with_url(void) {
 }
 
 void http_task(void *pvParameters) {
-    send_http = true;
-
-    while (send_http) {
-        http_rest_with_url();
-        vTaskDelay(pdMS_TO_TICKS(5000));
-    }
-
-    ESP_LOGI(TAG, "HTTP task exiting");
-    http_task_handle = NULL;
-    vTaskDelete(NULL);
+	/*    send_http = true;
+		while (send_http) {
+				http_rest_with_url();
+			vTaskDelay(pdMS_TO_TICKS(5000));
+		}
+	*/
+	while (1) {
+		if (http_data_ready == 1) {
+			http_rest_with_url();
+			http_data_ready = 0;
+		ESP_LOGI(TAG, "HTTP data was sent");
+		}
+		ESP_LOGI(TAG, "HTTP data CHECK");
+		vTaskDelay(pdMS_TO_TICKS(2000));
+	}
+	ESP_LOGI(TAG, "HTTP task exiting");
+	http_task_handle = NULL;
+	vTaskDelete(NULL);
 }
 
 void connection_monitor_task_http(void *arg) {
 	while (1) {
 		EventBits_t bits = xEventGroupGetBits(s_wifi_event_group);
-		if (http_data_ready) {
-			http_data_ready = 0;
-			if ((bits & WIFI_CONNECTED_BIT) && !http_running &&
-				http_task_handle == NULL) {
-				ESP_LOGI("MONITOR", "Wi-Fi OK → старт HTTP задачи");
+		if ((bits & WIFI_CONNECTED_BIT) && !http_running &&
+			http_task_handle == NULL) {
+			ESP_LOGI("MONITOR", "Wi-Fi OK → старт HTTP задачи");
 				xTaskCreate(&http_task, "http_task", 8192, NULL, 5,
-							&http_task_handle);
+						&http_task_handle);
 				http_running = true;
-			}
 		} else if (!(bits & WIFI_CONNECTED_BIT) && http_running) {
 			ESP_LOGW("MONITOR", "Wi-Fi потерян → остановка HTTP задачи");
 			send_http = false;
 			http_running = false;
 		}
-
 		vTaskDelay(pdMS_TO_TICKS(2000));
 	}
 }

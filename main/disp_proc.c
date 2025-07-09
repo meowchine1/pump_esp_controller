@@ -37,6 +37,7 @@ extern bool http_data_ready;
 extern bool calib_pressure_editing;
 uint16_t PressCalib = 0; 
 uint16_t psi_input = 0;
+extern int run_internet_task(void);
 typedef struct {
     lv_obj_t *btn;
     lv_obj_t *label;        // Можно NULL, если надпись не меняется
@@ -122,7 +123,7 @@ void btn_event_handler(TouchButtonType btn_code) {
 }*/
 
 void ChangeButtonsStates(void) {
-	uint16_t temp_elong = 0;
+	static uint16_t temp_elong = 0;
     // Enable Motor Button
     if (READ_BIT(ui_data.button_state, ButtonMotorDisp) == ButtonMotorDisp) {
       //SET_BIT(DispState, ButtonMotorDisp);
@@ -137,23 +138,21 @@ void ChangeButtonsStates(void) {
       lv_label_set_text(ui_StartMotorLbl, "START\nMOTOR"); // изменение надписи
     }
 
-    
-    if (READ_BIT(ui_data.button_state, ButtonElongDisp) == ButtonElongDisp) {
+	if (READ_BIT(ui_data.button_state, ButtonElongDisp) == ButtonElongDisp) {
 		temp_elong |= ButtonElongDisp;
-      //SET_BIT(DispState, ButtonElongDisp);
-      //lv_obj_add_state(ui_Valve1Btn, LV_STATE_CHECKED);
-       lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
-   } else {
-	   if (READ_BIT(temp_elong, ButtonElongDisp)== ButtonElongDisp){
-			   http_data_ready = 1;
-			   CLEAR_BIT(temp_elong, ButtonElongDisp);
-		   }
-      // Disable Elongation Button
-      //CLEAR_BIT(DispState, ButtonElongDisp);
-      //lv_obj_clear_state(ui_Valve1Btn, LV_STATE_CHECKED);
-      lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
-    }
-    // Enable Retract Button
+		ESP_LOGD(TAG, "HttpDataReady %d", temp_elong);
+		lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(0xFF0000),
+									  LV_PART_MAIN | LV_STATE_DEFAULT);
+	} else {
+		if (READ_BIT(temp_elong, ButtonElongDisp) == ButtonElongDisp) {
+			http_data_ready = 1;
+			CLEAR_BIT(temp_elong, ButtonElongDisp);
+			ESP_LOGD(TAG, "HttpDataReady %d", temp_elong);
+		}
+		lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(0x00FF00),
+									  LV_PART_MAIN | LV_STATE_DEFAULT);
+	}
+	// Enable Retract Button
     if (READ_BIT(ui_data.button_state, ButtonRetractDisp) == ButtonRetractDisp) {
       //SET_BIT(DispState, ButtonRetractDisp);
       //lv_obj_add_state(ui_Valve2Btn, LV_STATE_CHECKED);
