@@ -181,7 +181,7 @@ void dataProc(void) {
 		SET_BIT(temp_elong, ValveElongActiv);
 	} else if ((READ_BIT(temp_elong, ValveElongActiv) == ValveElongActiv) &&
 			   (READ_BIT(temp.button_state, ValveElongActiv) == 0)) {
-		old_time = esp_timer_get_time() / 1000 - ElongTime;
+//		ElongTime = esp_timer_get_time() / 1000 - old_time;
 		CLEAR_BIT(temp_elong, ValveElongActiv);
 	}
 	if (READ_BIT(temp_elong, ValveElongActiv) == ValveElongActiv) {

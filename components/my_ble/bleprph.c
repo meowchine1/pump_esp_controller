@@ -543,9 +543,8 @@ void bleprph_host_task(void *param)
 
     nimble_port_freertos_deinit();
 }
-
  
-void init(){
+void ble_init(void){
 	 int rc;
 
     /* Initialize NVS — it is used to store PHY calibration data */
@@ -558,9 +557,9 @@ void init(){
 
     ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
     wifi_init_sta();
-    send_wifi = true;
+    //send_wifi = true;
     // my code 
-    run_internet_task(); 
+    //run_internet_task(); 
     // my code
     ret = nimble_port_init();
     if (ret != ESP_OK) {

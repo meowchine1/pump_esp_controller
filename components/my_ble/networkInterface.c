@@ -13,7 +13,7 @@
  
  TaskHandle_t internet_task_handle;
  
-int run_http_task() {
+int run_http_task(void) {
     return http_init();
 }
 
@@ -21,7 +21,7 @@ int run_mqtt_task() {
     return mqtt_init();
 }
 
-int run_internet_task()
+int run_internet_task(void)
 {
 #ifdef HTTP 
     return run_http_task();
