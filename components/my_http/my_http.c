@@ -123,8 +123,14 @@ void connection_monitor_task_http(void *arg) {
 }
 
 int http_init(void) {
+	EventBits_t bits = xEventGroupGetBits(s_wifi_event_group);
 	
-	http_rest_with_url();
+	if ((bits & WIFI_CONNECTED_BIT) ){
+				http_rest_with_url();
+			} else{
+				ESP_LOGW("MONITOR", "http_init FAILED");
+			}
+	 
 	
    /* if (http_monitor_task_handle == NULL) {
         BaseType_t xReturned = xTaskCreate(&connection_monitor_task_http, "http_monitor", 4096, NULL, 5, &http_monitor_task_handle);
