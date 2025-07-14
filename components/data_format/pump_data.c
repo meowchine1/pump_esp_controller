@@ -15,7 +15,6 @@ extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb, TorqueNm;
 extern uint32_t ElongTime;
 extern float MaxLflow;
 extern uint8_t mac[6];
-extern bool http_data_ready;
 
 Pump_data_t pump_data;
 
@@ -45,7 +44,7 @@ void get_pump_data(char *payload, size_t payload_size) {
         pump_data.MaxV,
         (float)pump_data.ElongTime / 1000.0f);           // мс → сек
 
-    http_data_ready = true;
+
 }
 
 void get_ble_pump_data(uint8_t *payload, size_t payload_size) {
