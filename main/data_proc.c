@@ -33,6 +33,7 @@ extern void digit_enter(uint16_t to_MC);
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
  bool http_data_ready = 0;
+ bool ble_data_ready = 0;
  uint64_t ElongTime = 0;
  int16_t MaxPressure = 0; 
  uint32_t TorqueNm = 0;

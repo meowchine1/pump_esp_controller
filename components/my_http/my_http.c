@@ -94,22 +94,33 @@ void wifi_disconnect()
 void http_sender_task(void *arg)
 {
     while (1) {
-        if (http_data_ready) {
-            wifi_connect();
-            EventBits_t bits = xEventGroupWaitBits(s_wifi_event_group,
+		
+		EventBits_t bits = xEventGroupWaitBits(s_wifi_event_group,
                                                    WIFI_CONNECTED_BIT,
                                                    pdFALSE,
                                                    pdTRUE,
                                                    pdMS_TO_TICKS(3000));
-            if (bits & WIFI_CONNECTED_BIT) {
-                http_rest_with_url();   
-            } 
-            wifi_disconnect();
+                                                          
+        if (bits & WIFI_CONNECTED_BIT){
+			
+			if (http_data_ready) {
+				ESP_LOGI(TAG, "HTTP SENDER TASK, http_data_ready");
+            wifi_connect();
+            http_rest_with_url();
+            http_data_ready = 0;
+        } else {
+			ESP_LOGI(TAG, "HTTP SENDER TASK, wifi disconnected");
+			wifi_disconnect();
+		}
+			
+	} else {
+		
+		ESP_LOGI(TAG, "HTTP SENDER TASK, wifi not connected");
+	}
+                                                   
+         
 
-            http_data_ready = false;
-        }
-
-        vTaskDelay(pdMS_TO_TICKS(1000)); // проверяем раз в 1 сек
+        vTaskDelay(pdMS_TO_TICKS(5000)); // проверяем раз в 5 сек
     }
 }
 

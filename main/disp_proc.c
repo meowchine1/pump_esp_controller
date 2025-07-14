@@ -34,6 +34,7 @@ extern uint16_t mc_reg_value;
 extern uint16_t temp_pressure;
 uint8_t state_lvgl_screens = 0;
 extern bool http_data_ready;
+extern bool ble_data_ready;
 extern bool calib_pressure_editing;
 uint16_t PressCalib = 0; 
 uint16_t psi_input = 0;
@@ -146,6 +147,7 @@ void ChangeButtonsStates(void) {
 	} else {
 		if (READ_BIT(temp_elong, ButtonElongDisp) == ButtonElongDisp) {
 			http_data_ready = 1;
+			ble_data_ready = 1;
 			CLEAR_BIT(temp_elong, ButtonElongDisp);
 			ESP_LOGD(TAG, "HttpDataReady %d", temp_elong);
 		}
