@@ -85,36 +85,50 @@ static int s_retry_num = 0;
 static void event_handler(void* arg, esp_event_base_t event_base,
                           int32_t event_id, void* event_data)
 {
-    ESP_LOGW(TAG, "event_handler");
-    ESP_LOGE(TAG, "event_handler");
+    ESP_LOGW(TAG, "event_handler called");
+    ESP_LOGD(TAG, "event_base: %s, event_id: %ld", event_base, event_id);
 
-    if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_START) {
-        esp_wifi_connect();
-    } 
-    else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
-        ESP_LOGW(TAG, "Wi-Fi disconnected");
+    if (event_base == WIFI_EVENT) {
+        switch (event_id) {
+            case WIFI_EVENT_STA_START:
+                ESP_LOGI(TAG, "Wi-Fi started, connecting to AP...");
+                esp_wifi_connect();
+                break;
 
-        xEventGroupClearBits(s_wifi_event_group, WIFI_CONNECTED_BIT);  // <== добавлено
+            case WIFI_EVENT_STA_DISCONNECTED:
+                ESP_LOGW(TAG, "Wi-Fi disconnected");
 
-        if (s_retry_num < CONFIG_ESP_MAXIMUM_RETRY) {
-            esp_wifi_connect();
-            s_retry_num++;
-            ESP_LOGI(TAG, "Retry to connect to the AP, attempt %d", s_retry_num);
-        } else {
-            ESP_LOGE(TAG, "Reached max retries. Set FAIL bit.");
-            xEventGroupSetBits(s_wifi_event_group, WIFI_FAIL_BIT);
+                // Очистить бит соединения
+                xEventGroupClearBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
+
+                if (s_retry_num < CONFIG_ESP_MAXIMUM_RETRY) {
+                    esp_wifi_connect();
+                    s_retry_num++;
+                    ESP_LOGI(TAG, "Retrying to connect to the AP (attempt %d)", s_retry_num);
+                } else {
+                    ESP_LOGE(TAG, "Max retries reached. Setting FAIL bit.");
+                    xEventGroupSetBits(s_wifi_event_group, WIFI_FAIL_BIT);
+                }
+                break;
+
+            default:
+                ESP_LOGW(TAG, "Unhandled WIFI_EVENT id: %ld", event_id);
+                break;
         }
     } 
     else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t* event = (ip_event_got_ip_t*) event_data;
-        ESP_LOGI(TAG, "Got IP: " IPSTR, IP2STR(&event->ip_info.ip));
+
+        ESP_LOGI(TAG, "Got IP Address: " IPSTR, IP2STR(&event->ip_info.ip));
 
         s_retry_num = 0;
 
+        // Очистить бит ошибки, установить бит подключения
         xEventGroupClearBits(s_wifi_event_group, WIFI_FAIL_BIT);
         xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
     }
 }
+
 
 void wifi_init_sta(void)
 {

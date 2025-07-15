@@ -203,8 +203,8 @@ void dataProc(void) {
 	 
 	}
 	if (READ_BIT(temp_elong, ValveElongActiv) == ValveElongActiv) {
-		ElongTime =
-			(esp_timer_get_time() / 1000) - old_time; // Update ElongTime
+		ElongTime = temp.elong_time;
+		//	(esp_timer_get_time() / 1000) - old_time; // Update ElongTime
 	}
 	if (MaxPressure < temp.pressure_psi){
 			MaxPressure = temp.pressure_psi;

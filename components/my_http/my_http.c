@@ -2,31 +2,29 @@
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
 #include "freertos/event_groups.h"
-#include <stdint.h>
-#include <string.h>
-#include <stdlib.h>
-#include <inttypes.h>
+#include "freertos/task.h"
 #include "pump_data.h"
+#include <inttypes.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "esp_wifi.h"
- 
-
 
 #define WIFI_CONNECTED_BIT BIT0
-#define WIFI_FAIL_BIT      BIT1
+#define WIFI_FAIL_BIT BIT1
 
-//#define PATH "/api/v1/m0G6zzNJzZKh9bSc2jyC/telemetry"
-// 241000SBP168H-2507-110
-#define PATH "/api/v1/T3u5OdBzdgPNlTjB9iDW/telemetry"  
+// #define PATH "/api/v1/m0G6zzNJzZKh9bSc2jyC/telemetry"
+//  241000SBP168H-2507-110
+#define PATH "/api/v1/T3u5OdBzdgPNlTjB9iDW/telemetry"
 // 241000SBP268H-2507-111
-//#define PATH "/api/v1/g2b4PPQEAtP5P6HwYMFg/telemetry"  
+// #define PATH "/api/v1/g2b4PPQEAtP5P6HwYMFg/telemetry"
 // 241000SBP368A-2507-112
-//#define PATH "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"   
+// #define PATH "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 
 #define HOST "thingsboard.cloud"
-#define PORT 80 
+#define PORT 80
 
 #define MAX_HTTP_OUTPUT_BUFFER 2048
 static const char *TAG = "HTTP";
@@ -40,101 +38,88 @@ static bool send_http = false;
 extern EventGroupHandle_t s_wifi_event_group;
 extern bool http_data_ready;
 // External sensor data
- 
- 
-esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
-    return ESP_OK;
-}
+
+esp_err_t _http_event_handler(esp_http_client_event_t *evt) { return ESP_OK; }
 
 static void http_rest_with_url(void) {
-    char response[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};
+	char response[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};
 
-    esp_http_client_config_t config = {
-        .host = HOST,
-        .port = PORT,
-        .path = PATH,  
-        .method = HTTP_METHOD_POST,
-        .event_handler = _http_event_handler,
-        .user_data = response,
-    };
+	esp_http_client_config_t config = {
+		.host = HOST,
+		.port = PORT,
+		.path = PATH,
+		.method = HTTP_METHOD_POST,
+		.event_handler = _http_event_handler,
+		.user_data = response,
+	};
 
-    esp_http_client_handle_t client = esp_http_client_init(&config);
-    if (client == NULL) {
-        ESP_LOGE(TAG, "Failed to init http client");
-        return;
-    }
+	esp_http_client_handle_t client = esp_http_client_init(&config);
+	if (client == NULL) {
+		ESP_LOGE(TAG, "Failed to init http client");
+		return;
+	}
 
-    esp_http_client_set_header(client, "Content-Type", "application/json");
+	esp_http_client_set_header(client, "Content-Type", "application/json");
 
-    char body[128];
-    get_pump_data(body, sizeof(body));
-    ESP_LOGI(TAG, "HTTP body: %s", body);
-    esp_http_client_set_post_field(client, body, strlen(body));
+	char body[128];
+	get_pump_data(body, sizeof(body));
+	ESP_LOGI(TAG, "HTTP body: %s", body);
+	esp_http_client_set_post_field(client, body, strlen(body));
 
-    esp_err_t err = esp_http_client_perform(client);
-    if (err == ESP_OK) {
-        ESP_LOGI(TAG, "HTTP Status = %d", esp_http_client_get_status_code(client));
-    } else {
-        ESP_LOGE(TAG, "HTTP POST failed: %s", esp_err_to_name(err));
-    }
-
-    esp_http_client_cleanup(client);
-} 
-void wifi_connect()
-{
-	 
-    ESP_ERROR_CHECK(esp_wifi_start());
-    // При необходимости esp_wifi_connect(); если не auto-connect
-}
-
-void wifi_disconnect()
-{
-    ESP_ERROR_CHECK(esp_wifi_stop());
-}
-
-void http_sender_task(void *arg)
-{
-    while (1) {
-		
-		EventBits_t bits = xEventGroupWaitBits(s_wifi_event_group,
-                                                   WIFI_CONNECTED_BIT,
-                                                   pdFALSE,
-                                                   pdTRUE,
-                                                   pdMS_TO_TICKS(3000));
-                                                          
-        if (bits & WIFI_CONNECTED_BIT){
-			ESP_LOGI(TAG, "(bits & WIFI_CONNECTED_BIT) == True");
-			
-		if (http_data_ready) {
-				ESP_LOGI(TAG, "HTTP SENDER TASK, http_data_ready");
-            wifi_connect();
-            http_rest_with_url();
-            http_data_ready = 0;
-        } else {
-			ESP_LOGI(TAG, "HTTP SENDER TASK, disconnect wifi");
-			wifi_disconnect();
-		}
-			
+	esp_err_t err = esp_http_client_perform(client);
+	if (err == ESP_OK) {
+		ESP_LOGI(TAG, "HTTP Status = %d",
+				 esp_http_client_get_status_code(client));
 	} else {
-		
-		ESP_LOGI(TAG, "HTTP SENDER TASK, wifi not connected");
+		ESP_LOGE(TAG, "HTTP POST failed: %s", esp_err_to_name(err));
 	}
-                                                   
-         
 
-        vTaskDelay(pdMS_TO_TICKS(5000)); // проверяем раз в 5 сек
-    }
+	esp_http_client_cleanup(client);
+}
+void wifi_connect() {
+
+	ESP_ERROR_CHECK(esp_wifi_start());
+	// При необходимости esp_wifi_connect(); если не auto-connect
 }
 
+void wifi_disconnect() { ESP_ERROR_CHECK(esp_wifi_stop()); }
 
-int http_init() { 
-     if (http_sender_task_handle == NULL) {
-        BaseType_t xReturned = xTaskCreate(&http_sender_task, "http_sender_task", 10096, NULL, 5, &http_sender_task_handle);
-        if (xReturned != pdPASS) {
-            ESP_LOGE(TAG, "Failed to create HTTP http_sender_task");
-            return 1;
-        }
+void http_sender_task(void *arg) {
+	while (1) {
+
+		if (http_data_ready) {
+			ESP_LOGI(TAG, "http data ready");
+			EventBits_t bits =
+				xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT,
+									pdFALSE, pdTRUE, pdMS_TO_TICKS(3000));
+
+			if (bits & WIFI_CONNECTED_BIT) {
+				ESP_LOGI(TAG, "wifi was connected");
+			} else {
+				wifi_connect();
+				ESP_LOGI(TAG, "call wifi connect");
+			}
+			http_rest_with_url();
+			http_data_ready = 0;
+			wifi_disconnect();
+		} else {
+			ESP_LOGI(TAG, "data not ready");
+		}
+
+		vTaskDelay(pdMS_TO_TICKS(5000)); // проверяем раз в 5 сек
 	}
-	
+}
+
+int http_init() {
+	if (http_sender_task_handle == NULL) {
+		BaseType_t xReturned =
+			xTaskCreate(&http_sender_task, "http_sender_task", 10096, NULL, 5,
+						&http_sender_task_handle);
+		if (xReturned != pdPASS) {
+			ESP_LOGE(TAG, "Failed to create HTTP http_sender_task");
+			return 1;
+		}
+	}
+
 	return 0;
 }

@@ -18,6 +18,7 @@
 #include "driver/gpio.h"
 #include "driver/uart.h"
 #include "esp_freertos_hooks.h"
+#include "esp_log_level.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_log.h"
@@ -112,6 +113,7 @@ void app_main() {
 	esp_log_level_set("wifi_prph_coex", ESP_LOG_INFO); 
 	esp_log_level_set("GATT", ESP_LOG_INFO);   
 	esp_log_level_set("HTTP", ESP_LOG_INFO); 
+	esp_log_level_set("DISP", ESP_LOG_DEBUG); 
 	/*dimerm logs*/
 /*	esp_log_level_set("esp_netif_handlers", ESP_LOG_WARN);
 	esp_log_level_set("WIFI", ESP_LOG_WARN);
