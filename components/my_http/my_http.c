@@ -82,6 +82,7 @@ static void http_rest_with_url(void) {
 } 
 void wifi_connect()
 {
+	 
     ESP_ERROR_CHECK(esp_wifi_start());
     // При необходимости esp_wifi_connect(); если не auto-connect
 }
@@ -102,6 +103,7 @@ void http_sender_task(void *arg)
                                                    pdMS_TO_TICKS(3000));
                                                           
         if (bits & WIFI_CONNECTED_BIT){
+			ESP_LOGI(TAG, "(bits & WIFI_CONNECTED_BIT) == True");
 			
 		if (http_data_ready) {
 				ESP_LOGI(TAG, "HTTP SENDER TASK, http_data_ready");
@@ -109,7 +111,7 @@ void http_sender_task(void *arg)
             http_rest_with_url();
             http_data_ready = 0;
         } else {
-			ESP_LOGI(TAG, "HTTP SENDER TASK, wifi disconnected");
+			ESP_LOGI(TAG, "HTTP SENDER TASK, disconnect wifi");
 			wifi_disconnect();
 		}
 			
