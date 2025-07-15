@@ -10,7 +10,7 @@
 #include <inttypes.h>
 #include "pump_data.h"
 
-
+#include "esp_wifi.h"
  
 
 
@@ -33,6 +33,7 @@ static const char *TAG = "HTTP";
 
 TaskHandle_t http_task_handle = NULL;
 TaskHandle_t http_monitor_task_handle = NULL;
+TaskHandle_t http_sender_task_handle = NULL;
 static bool http_running = false;
 static bool send_http = false;
 
@@ -40,7 +41,7 @@ extern EventGroupHandle_t s_wifi_event_group;
 extern bool http_data_ready;
 // External sensor data
  
-
+ 
 esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
     return ESP_OK;
 }
@@ -51,10 +52,7 @@ static void http_rest_with_url(void) {
     esp_http_client_config_t config = {
         .host = HOST,
         .port = PORT,
-        .path = PATH, 
-//curl -v -X POST http://thingsboard.cloud/api/v1/8s3DTDirP0gGL3JoZhO0/telemetry --header Content-Type:application/json --data "{temperature:25}"
-//curl -v -X POST http://thingsboard.cloud/api/v1/uODHZvjR9CaivkcyWcPq/telemetry --header Content-Type:application/json --data "{temperature:25}"
-// 241000SBP-2506-021  token  m0G6zzNJzZKh9bSc2jyC
+        .path = PATH,  
         .method = HTTP_METHOD_POST,
         .event_handler = _http_event_handler,
         .user_data = response,
@@ -81,67 +79,60 @@ static void http_rest_with_url(void) {
     }
 
     esp_http_client_cleanup(client);
+} 
+void wifi_connect()
+{
+    ESP_ERROR_CHECK(esp_wifi_start());
+    // При необходимости esp_wifi_connect(); если не auto-connect
 }
 
-void http_task(void *pvParameters) {
-	/*    send_http = true;
-		while (send_http) {
-				http_rest_with_url();
-			vTaskDelay(pdMS_TO_TICKS(5000));
-		}
-	*/
-	while (1) {
-		if (http_data_ready == 1) {
-			http_rest_with_url();
-			http_data_ready = 0;
-		ESP_LOGI(TAG, "HTTP data was sent");
-		}
-		ESP_LOGI(TAG, "HTTP data CHECK");
-		vTaskDelay(pdMS_TO_TICKS(2000));
-	}
-	ESP_LOGI(TAG, "HTTP task exiting");
-	http_task_handle = NULL;
-	vTaskDelete(NULL);
+void wifi_disconnect()
+{
+    ESP_ERROR_CHECK(esp_wifi_stop());
 }
 
-void connection_monitor_task_http(void *arg) {
-	while (1) {
-		EventBits_t bits = xEventGroupGetBits(s_wifi_event_group);
-		if ((bits & WIFI_CONNECTED_BIT) && !http_running &&
-			http_task_handle == NULL) {
-			ESP_LOGI("MONITOR", "Wi-Fi OK → старт HTTP задачи");
-				xTaskCreate(&http_task, "http_task", 8192, NULL, 5,
-						&http_task_handle);
-				http_running = true;
-		} else if (!(bits & WIFI_CONNECTED_BIT) && http_running) {
-			ESP_LOGW("MONITOR", "Wi-Fi потерян → остановка HTTP задачи");
-			send_http = false;
-			http_running = false;
+void http_sender_task(void *arg)
+{
+    while (1) {
+		
+		EventBits_t bits = xEventGroupWaitBits(s_wifi_event_group,
+                                                   WIFI_CONNECTED_BIT,
+                                                   pdFALSE,
+                                                   pdTRUE,
+                                                   pdMS_TO_TICKS(3000));
+                                                          
+        if (bits & WIFI_CONNECTED_BIT){
+			
+			if (http_data_ready) {
+				ESP_LOGI(TAG, "HTTP SENDER TASK, http_data_ready");
+            wifi_connect();
+            http_rest_with_url();
+            http_data_ready = 0;
+        } else {
+			ESP_LOGI(TAG, "HTTP SENDER TASK, wifi disconnected");
+			wifi_disconnect();
 		}
-		vTaskDelay(pdMS_TO_TICKS(2000));
+			
+	} else {
+		
+		ESP_LOGI(TAG, "HTTP SENDER TASK, wifi not connected");
 	}
+                                                   
+         
+
+        vTaskDelay(pdMS_TO_TICKS(5000)); // проверяем раз в 5 сек
+    }
 }
 
-int http_init(void) {
-	EventBits_t bits = xEventGroupGetBits(s_wifi_event_group);
-	
-	if ((bits & WIFI_CONNECTED_BIT) ){ 
-		if (http_data_ready == 1) {
-			http_rest_with_url();
-			http_data_ready = 0;  
-			} 
-		} else{
-			ESP_LOGW("MONITOR", "http_init FAILED");
-	}
-	 
-	
-   /* if (http_monitor_task_handle == NULL) {
-        BaseType_t xReturned = xTaskCreate(&connection_monitor_task_http, "http_monitor", 4096, NULL, 5, &http_monitor_task_handle);
+
+int http_init() { 
+     if (http_sender_task_handle == NULL) {
+        BaseType_t xReturned = xTaskCreate(&http_sender_task, "http_sender_task", 4096, NULL, 5, &http_sender_task_handle);
         if (xReturned != pdPASS) {
-            ESP_LOGE(TAG, "Failed to create HTTP monitor task");
+            ESP_LOGE(TAG, "Failed to create HTTP http_sender_task");
             return 1;
         }
-    }*/
-
-    return 0;
+	}
+	
+	return 0;
 }

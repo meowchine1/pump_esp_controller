@@ -13,7 +13,7 @@
 
  #include "stdint.h"
 
-int http_init(void) ;
+int http_init (void) ;
 void http_task(void *pvParameters);
 
 #endif /* COMPONENTS_MY_HTTP_MY_HTTP_H_ */

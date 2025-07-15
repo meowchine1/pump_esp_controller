@@ -60,8 +60,7 @@ extern TaskHandle_t internet_task_handle;
 //extern bool send_wifi;
 extern bool telemetry_notify_enabled;
 static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
-static uint8_t own_addr_type;
-extern bool http_data_ready;
+static uint8_t own_addr_type; 
 uint8_t mac[6];
 /* FreeRTOS event group to signal when we are connected*/
 EventGroupHandle_t s_wifi_event_group;
@@ -553,6 +552,27 @@ void bleprph_host_task(void *param)
 
     nimble_port_freertos_deinit();
 }
+
+TaskHandle_t ble_task_handle = NULL;
+void send_ble_task(void *arg){
+	
+	while(1){
+		
+		telemetry_notify();
+		
+		vTaskDelay(pdMS_TO_TICKS(5000)); // проверяем раз в 5 сек
+	}
+	
+}
+
+void run_ble_task(void){
+	     if (ble_task_handle == NULL) {
+        BaseType_t xReturned = xTaskCreate(&send_ble_task, "http_sender_task", 4096, NULL, 5, &ble_task_handle);
+        if (xReturned != pdPASS) {
+            ESP_LOGE(TAG, "Failed to create HTTP send_ble_task");
+        }
+	}
+}
  
 void ble_wifi_coex_init(){
 	 int rc;
@@ -567,10 +587,7 @@ void ble_wifi_coex_init(){
 
     ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
     wifi_init_sta();
-    //send_wifi = true;
-    // my code 
-    //run_internet_task(); 
-    // my code
+    run_internet_task();
     ret = nimble_port_init();
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Failed to init nimble %d ", ret);
@@ -592,5 +609,7 @@ void ble_wifi_coex_init(){
     /* XXX Need to have template for store */
     ble_store_config_init();
     nimble_port_freertos_init(bleprph_host_task);
+    
+    run_ble_task();
 }
  

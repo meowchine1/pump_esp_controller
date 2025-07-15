@@ -17,7 +17,7 @@
 #define WIFI_FAIL_BIT      BIT1
 
 int run_internet_task(void);
-
+ 
 
 
 #endif /* COMPONENTS_MY_BLE_NETWORKINTERFACE_H_ */

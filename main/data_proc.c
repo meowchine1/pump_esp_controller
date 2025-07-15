@@ -33,6 +33,7 @@ extern void digit_enter(uint16_t to_MC);
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
  bool http_data_ready = 0;
+ bool ble_data_ready = 0;
  uint64_t ElongTime = 0;
  int16_t MaxPressure = 0; 
  uint32_t TorqueNm = 0;
@@ -63,12 +64,9 @@ float NTC_calc(uint16_t adc_ntc);
 //pressure_series = lv_chart_add_series(ui_Chart1, lv_color_hex(0xFF0018), LV_CHART_AXIS_SECONDARY_Y);;
 //linear_series = lv_chart_add_series(ui_Chart1, lv_color_hex(0x0C00FF), LV_CHART_AXIS_PRIMARY_Y);;
 
-extern void http_init(void);
+ 
 
-void start_wifi_task(void){
-	http_init();
-	
-}
+ 
 
 UiData_t ui_data;  // shared data
 static volatile bool ui_data_ready = false;
@@ -202,7 +200,7 @@ void dataProc(void) {
 //		ElongTime = esp_timer_get_time() / 1000 - old_time;
 		CLEAR_BIT(temp_elong, ValveElongActiv);
 		// 
-		start_wifi_task();
+	 
 	}
 	if (READ_BIT(temp_elong, ValveElongActiv) == ValveElongActiv) {
 		ElongTime =

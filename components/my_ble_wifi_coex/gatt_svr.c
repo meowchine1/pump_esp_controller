@@ -27,7 +27,12 @@
 #include "esp_log.h"
 
 #include "pump_data.h"
-extern void get_ble_pump_data(uint8_t *payload, size_t payload_size);
+
+
+//extern void get_ble_pump_data(uint8_t *payload, size_t payload_size);
+//static const char* TAG = "wifi_prph_coex";
+static const char *TAG = "GATT";
+
 static const ble_uuid128_t uuid_telemetry = 
     BLE_UUID128_INIT(0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
                      0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x01);
@@ -41,16 +46,62 @@ uint16_t telemetry_conn_handle = BLE_HS_CONN_HANDLE_NONE;
 uint8_t telemetry_data[128];
 bool telemetry_notify_enabled = false;
 
+
+int send_pump_data(struct ble_gatt_access_ctxt *ctxt){
+	
+	// Подготовка данных
+    get_ble_pump_data(telemetry_data, sizeof(telemetry_data));
+
+    // Отправка клиенту
+    int rc = os_mbuf_append(ctxt->om, telemetry_data, sizeof(Pump_data_t));
+    if (rc != 0) {
+        return BLE_ATT_ERR_INSUFFICIENT_RES;
+    }
+
+    // Распарсить данные для отладки
+    uint8_t *mac         = &telemetry_data[0];
+    float    MaxLflow    = *(float*)    &telemetry_data[6];
+    int16_t  MaxPressure = *(int16_t*)  &telemetry_data[10];
+    int16_t  To          = *(int16_t*)  &telemetry_data[12];
+    int16_t  Tm          = *(int16_t*)  &telemetry_data[14];
+    int16_t  Tb          = *(int16_t*)  &telemetry_data[16];
+    int16_t  TorqueNm    = *(int16_t*)  &telemetry_data[18];
+    int16_t  MaxV        = *(int16_t*)  &telemetry_data[20];
+    uint32_t ElongTime   = *(uint32_t*) &telemetry_data[22];
+
+    float Tb_F = Tb * 1.8f + 32.0f;
+
+    // Вывод в терминал
+    ESP_LOGI("GATT", "Telemetry sent:");
+    ESP_LOGI("GATT", "  MAC: %02X:%02X:%02X:%02X:%02X:%02X",
+             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    ESP_LOGI("GATT", "  MaxLflow: %.2f L/min", MaxLflow);
+    ESP_LOGI("GATT", "  MaxPressure: %d mBar", MaxPressure);
+    ESP_LOGI("GATT", "  To: %d °C", To);
+    ESP_LOGI("GATT", "  Tm: %d °C", Tm);
+    ESP_LOGI("GATT", "  Tb: %d °C (%.2f °F)", Tb, Tb_F);
+    ESP_LOGI("GATT", "  Torque: %.3f N·m", TorqueNm / 1000.0f);
+    ESP_LOGI("GATT", "  MaxV: %.1f V", MaxV / 10.0f);
+    ESP_LOGI("GATT", "  Elongation Time: %.3f s", ElongTime / 1000.0f);
+    
+    return 0;
+}
+
 static int gatt_svr_chr_access_telemetry(uint16_t conn_handle, uint16_t attr_handle,
                               struct ble_gatt_access_ctxt *ctxt, void *arg) {
-								  
-	ESP_LOGI("GATT", "gatt_svr_chr_access_telemetry");
+    ESP_LOGI("GATT", "gatt_svr_chr_access_telemetry");
+
     switch (ctxt->op) {
-    case BLE_GATT_ACCESS_OP_READ_CHR:
-        // Отправляем данные telemetry_data клиенту
-        get_ble_pump_data(telemetry_data, sizeof(telemetry_data));
-        int rc = os_mbuf_append(ctxt->om, &telemetry_data, sizeof(telemetry_data));
-        return rc == 0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
+    case BLE_GATT_ACCESS_OP_READ_CHR: {
+		
+		ESP_LOGI(TAG, "BLE_GATT_ACCESS_OP_READ_CHR");
+		if ((conn_handle == telemetry_conn_handle) && (attr_handle == telemetry_val_handle)){
+			return send_pump_data(ctxt);
+			}
+		 
+
+        return 0;
+    }
 
     default:
         return BLE_ATT_ERR_UNLIKELY;
@@ -59,52 +110,67 @@ static int gatt_svr_chr_access_telemetry(uint16_t conn_handle, uint16_t attr_han
 
 #define BLE_GATT_CCC_NOTIFY   0x0001
 // Callback для дескриптора Client Characteristic Configuration (CCCD)
-static int gatt_svr_chr_access_cccd(uint16_t conn_handle, uint16_t attr_handle, struct ble_gatt_access_ctxt *ctxt, void *arg) {
-    ESP_LOGI("GATT", "gatt_svr_chr_access_cccd");
+static int gatt_svr_chr_access_cccd(uint16_t conn_handle, uint16_t attr_handle,
+                                    struct ble_gatt_access_ctxt *ctxt, void *arg) {
+    ESP_LOGI(TAG, "gatt_svr_chr_access_cccd");
+
     if (ctxt->op == BLE_GATT_ACCESS_OP_WRITE_DSC) {
         uint16_t cccd_val;
         int rc = ble_hs_mbuf_to_flat(ctxt->om, &cccd_val, sizeof(cccd_val), NULL);
         if (rc != 0) {
             return BLE_ATT_ERR_UNLIKELY;
         }
+
         telemetry_notify_enabled = (cccd_val == BLE_GATT_CCC_NOTIFY);
-        ESP_LOGI("GATT", "Notify enabled 92: %d", telemetry_notify_enabled);
+        if (telemetry_notify_enabled) {
+            telemetry_conn_handle = conn_handle;  // <- сохраняем подключение
+            ESP_LOGI(TAG, "Notify enabled, conn_handle=%d", conn_handle);
+        } else {
+            telemetry_conn_handle = BLE_HS_CONN_HANDLE_NONE;  // <- отключились
+            ESP_LOGI(TAG, "Notify disabled");
+        }
+
         return 0;
     } else if (ctxt->op == BLE_GATT_ACCESS_OP_READ_DSC) {
         uint16_t cccd_val = telemetry_notify_enabled ? BLE_GATT_CCC_NOTIFY : 0;
-        return os_mbuf_append(ctxt->om, &cccd_val, sizeof(cccd_val)) == 0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
+        return os_mbuf_append(ctxt->om, &cccd_val, sizeof(cccd_val)) == 0
+            ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
     }
 
     return BLE_ATT_ERR_UNLIKELY;
 }
 
- 
+
+extern  bool ble_data_ready;
 // Функция для отправки уведомления при включенной подписке
-void telemetry_notify(uint16_t conn_handle, uint16_t val_handle)
+void telemetry_notify(void)
 {
-	ESP_LOGI("GATT", "106 Notify enabled: %d", telemetry_notify_enabled);
-	 
-    if (telemetry_notify_enabled) {
-		 
-        struct os_mbuf *om;
+    ESP_LOGI(TAG, "Notify enabled: %d telemetry_conn_handle:%d  ", telemetry_notify_enabled , telemetry_conn_handle);
 
-        // Создаем буфер для передачи
-        om = ble_hs_mbuf_from_flat(&telemetry_data, sizeof(telemetry_data));
-        if (!om) {
-            ESP_LOGE("GATT", "Failed to allocate mbuf for notification");
-            return;
-        }
+    if (telemetry_notify_enabled && (telemetry_conn_handle != BLE_HS_CONN_HANDLE_NONE)) {
+		ESP_LOGI(TAG, "ble_data_ready: %d", ble_data_ready );
+        if (ble_data_ready) {
+			ESP_LOGI(TAG, "ble_data_ready enabled:");
+            struct os_mbuf *om;
 
-        // Отправляем уведомление по handle характеристики
-        int rc = ble_gatts_notify_custom(conn_handle, val_handle, om);
-        if (rc != 0) {
-            ESP_LOGE("GATT", "Notify error: %d", rc);
+            get_ble_pump_data(telemetry_data, sizeof(telemetry_data));
+
+            om = ble_hs_mbuf_from_flat(telemetry_data, sizeof(telemetry_data));
+            if (!om) {
+                ESP_LOGE(TAG, "Failed to allocate mbuf for notification");
+                return;
+            }
+
+            int rc = ble_gatts_notify_custom(telemetry_conn_handle, telemetry_val_handle, om);
+            if (rc != 0) {
+                ESP_LOGE(TAG, "Notify error: %d", rc);
+            } else {
+                ESP_LOGI(TAG, "Notification sent");
+                ble_data_ready = 0;  // Сбрасываем только после успешной отправки
+            }
         }
-        else{
-			ESP_LOGE("GATT", " send notification");
-		}
     }
-}
+} 
 
 /**
  * The vendor specific security test service consists of two characteristics:
@@ -128,7 +194,7 @@ static const ble_uuid128_t gatt_svr_chr_sec_test_static_uuid =
     BLE_UUID128_INIT(0xf7, 0x6d, 0xc9, 0x07, 0x71, 0x00, 0x16, 0xb0,
                      0xe1, 0x45, 0x7e, 0x89, 0x9e, 0x65, 0x3a, 0x5c);
 
-static const char* TAG = "wifi_prph_coex";
+ 
 
 static uint8_t gatt_svr_sec_test_static_val;
 
