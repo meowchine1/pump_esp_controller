@@ -48,6 +48,7 @@ uint16_t temp_pressure = 0;
 bool calib_pressure_editing;
 static bool CalibAlarm = 0;
 static bool CalibInit = 0;
+static bool MaxPressureFlag = 0;
 static const char *LOG_TAG = "DATA";
 //static const char *LOG_TAG1 = "presstest";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit  
@@ -129,8 +130,19 @@ static void ui_update_callback(void *user_data) {
 
     sprintf(str, "%dv", ui_data.battery_mv);
     lv_label_set_text(ui_BatteryVolumeLbl, str);
+    
+    sprintf(str, "Elong %.2f", ((float)ui_data.elong_time)/1000);
+    lv_label_set_text(ui_LinearLbl, str);
+    
+    if (MaxPressureFlag){
+		sprintf(str, "Max %d", MaxPressure);
+    	lv_label_set_text(ui_PressureThresholdSetLevel, str);
+	}else{
+		sprintf(str, "Set Level");
+    	lv_label_set_text(ui_PressureThresholdSetLevel, str);
+	}
 
-    lv_label_set_text(ui_Data, ui_data.debug_str);
+    //lv_label_set_text(ui_Data, ui_data.debug_str);
     
     //if (ui_btn_ready) {
 	//	ui_btn_ready = false;
@@ -176,14 +188,15 @@ void dataProc(void) {
     temp.flow_in = aspep_packet.regs[6].value * 0.0078564305F;
     temp.button_state = aspep_packet.regs[7].value;// & 0x03FE;
     temp.vcpu = aspep_packet.regs[9].value;
-    temp.vref = aspep_packet.regs[10].value;
-    temp.torque = (float)aspep_packet.regs[11].value / 100;
+    temp.elong_time = aspep_packet.regs[10].value;
+    temp.torque = (float)aspep_packet.regs[11].value / 1000;
     temp.board_temp = aspep_packet.regs[12].value;
     temp.power = ((uint32_t)aspep_packet.regs[13].value << 16) | (uint32_t)aspep_packet.regs[14].value;
 	if ((READ_BIT(temp_elong, ValveElongActiv) == 0) &&
 		(READ_BIT(temp.button_state, ValveElongActiv) == ValveElongActiv)) {
 		old_time = esp_timer_get_time() / 1000;
 		SET_BIT(temp_elong, ValveElongActiv);
+		MaxPressureFlag = 1;
 	} else if ((READ_BIT(temp_elong, ValveElongActiv) == ValveElongActiv) &&
 			   (READ_BIT(temp.button_state, ValveElongActiv) == 0)) {
 //		ElongTime = esp_timer_get_time() / 1000 - old_time;
@@ -289,6 +302,13 @@ void create_data(void) { //ToDataProc
         (uint8_t)get_command(GET_DATA_ELEMENT, MOTOR_ID) & 0x00ff;
     aspep_packet.tx_data[ind++] =
         (uint8_t)get_command(GET_DATA_ELEMENT, MOTOR_ID) >> 8U;
+        
+     for (int i = 0; i < len; i++) {
+    b16.source = aspep_packet.regs[i].id;
+    aspep_packet.tx_data[ind++] = b16.res[0] | MOTOR_ID;
+    aspep_packet.tx_data[ind++] = b16.res[1];
+  }
+        
     break;
   case COMMAND:
     aspep_packet.regs[len++].id = mc_reg_value;
@@ -299,6 +319,13 @@ void create_data(void) { //ToDataProc
         (uint8_t)get_command(SET_DATA_ELEMENT, MOTOR_ID) & 0x00ff;
     aspep_packet.tx_data[ind++] =
         (uint8_t)get_command(SET_DATA_ELEMENT, MOTOR_ID) >> 8U;
+        
+    b16.source = aspep_packet.regs[0].id;
+    aspep_packet.tx_data[ind++] = b16.res[0] | MOTOR_ID;;
+    aspep_packet.tx_data[ind++] = b16.res[1];
+    b16.source = aspep_packet.regs[1].id;
+    aspep_packet.tx_data[ind++] = b16.res[0];
+    aspep_packet.tx_data[ind++] = b16.res[1];
 
     ESP_LOGD(LOG_TAG, "COMMAND");
     break;
@@ -308,11 +335,6 @@ void create_data(void) { //ToDataProc
     break;
   }
 
-  for (int i = 0; i < len; i++) {
-    b16.source = aspep_packet.regs[i].id;
-    aspep_packet.tx_data[ind++] = b16.res[0] | MOTOR_ID;
-    aspep_packet.tx_data[ind++] = b16.res[1];
-  }
   aspep_packet.tx_data_length = ind;
   aspep_packet.tx_data_type = DATA_PACKET;
   packet = (DATA_PACKET | (((uint32_t)aspep_packet.tx_data_length) << 4U));

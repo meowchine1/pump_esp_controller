@@ -45,7 +45,7 @@ typedef struct {
     float flow_in;
     uint16_t battery_mv;
     uint16_t vcpu;
-    uint16_t vref;
+    uint16_t elong_time;
     uint16_t button_state;
     char debug_str[128];
     
