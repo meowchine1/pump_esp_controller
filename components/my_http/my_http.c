@@ -103,7 +103,7 @@ void http_sender_task(void *arg)
                                                           
         if (bits & WIFI_CONNECTED_BIT){
 			
-			if (http_data_ready) {
+		if (http_data_ready) {
 				ESP_LOGI(TAG, "HTTP SENDER TASK, http_data_ready");
             wifi_connect();
             http_rest_with_url();
@@ -127,7 +127,7 @@ void http_sender_task(void *arg)
 
 int http_init() { 
      if (http_sender_task_handle == NULL) {
-        BaseType_t xReturned = xTaskCreate(&http_sender_task, "http_sender_task", 4096, NULL, 5, &http_sender_task_handle);
+        BaseType_t xReturned = xTaskCreate(&http_sender_task, "http_sender_task", 10096, NULL, 5, &http_sender_task_handle);
         if (xReturned != pdPASS) {
             ESP_LOGE(TAG, "Failed to create HTTP http_sender_task");
             return 1;
