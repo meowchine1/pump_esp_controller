@@ -30,6 +30,7 @@ typedef struct {
     //float linear_in;
     float flow_cm;
     float flow_in;
+    uint16_t elong_time;
     uint16_t battery_mv;
     uint16_t vcpu;
     uint16_t vref;

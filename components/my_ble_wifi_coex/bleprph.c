@@ -250,7 +250,7 @@ static void cmd_ping_on_ping_end(esp_ping_handle_t hdl, void *args) {
 	// callback, instead we can call delete function from other tasks
 	esp_ping_delete_session(hdl);
 }
-
+#ifdef ping_test
 static int do_ping_cmd(void) {
 	esp_ping_config_t config = ESP_PING_DEFAULT_CONFIG();
 	static esp_ping_handle_t ping;
@@ -292,7 +292,7 @@ static int do_ping_cmd(void) {
 
 	return 0;
 }
-
+#endif
 void ble_store_config_init(void);
 
 /**
