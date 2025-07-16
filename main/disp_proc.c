@@ -42,6 +42,8 @@ extern bool calib_pressure_editing;
 uint16_t PressCalib = 0; 
 uint16_t psi_input = 0;
 extern int run_internet_task(void);
+extern bool MaxPressureFlag;
+
 typedef struct {
     lv_obj_t *btn;
     lv_obj_t *label;        // Можно NULL, если надпись не меняется
@@ -144,7 +146,7 @@ void ChangeButtonsStates(void) {
 
 	if (READ_BIT(ui_data.button_state, ButtonElongDisp) == ButtonElongDisp) {
 		temp_elong |= ButtonElongDisp;
-		ESP_LOGD(TAG, "HttpDataReady %d", temp_elong);
+		ESP_LOGD(TAG, "ButtonElongDispUP temp_elong %d", temp_elong);
 		lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(0xFF0000),
 									  LV_PART_MAIN | LV_STATE_DEFAULT);
 	} else {
@@ -152,7 +154,7 @@ void ChangeButtonsStates(void) {
 			
 			http_create_task(); 
 			CLEAR_BIT(temp_elong, ButtonElongDisp);
-			ESP_LOGD(TAG, "HttpDataReady %d", temp_elong);
+			ESP_LOGD(TAG, "ButtonElongDispDOWN stemp_elong %d", temp_elong);
 		}
 		lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(0x00FF00),
 									  LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -161,6 +163,7 @@ void ChangeButtonsStates(void) {
     if (READ_BIT(ui_data.button_state, ButtonRetractDisp) == ButtonRetractDisp) {
       //SET_BIT(DispState, ButtonRetractDisp);
       //lv_obj_add_state(ui_Valve2Btn, LV_STATE_CHECKED);
+		MaxPressureFlag = 0;
       lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
 	} else {
       // Disable Retract Button

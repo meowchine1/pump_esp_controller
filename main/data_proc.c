@@ -49,13 +49,13 @@ extern uint32_t compute_header_crc(uint32_t headerPtr);
  int16_t To = 0;
  int16_t Tm = 0; 
  int16_t Tb = 0; 
- int32_t PWR = 0; 
+ //int32_t PWR = 0; 
  uint16_t mc_reg_value;
 uint16_t temp_pressure = 0;
 bool calib_pressure_editing;
 static bool CalibAlarm = 0;
 static bool CalibInit = 0;
-static bool MaxPressureFlag = 0;
+bool MaxPressureFlag = 0;
 static const char *LOG_TAG = "DATA";
 //static const char *LOG_TAG1 = "presstest";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit  
@@ -115,10 +115,6 @@ static void ui_update_callback(void *user_data) {
     lv_obj_set_x(ui_Piston, (int16_t)((365 * ui_data.flow_cm / 22.5F)-185));
     lv_slider_set_value(ui_SliderLinear, (int32_t)(ui_data.flow_cm * 10), LV_ANIM_OFF);
 
-    //sprintf(str, "%.1f", ui_data.linear_cm);
-    //lv_label_set_text(ui_ElongCmValueLbl, str);
-    //sprintf(str, "%.1f", ui_data.linear_in);
-    //lv_label_set_text(ui_ElongInchValueLbl, str);
 	static bool tempAlarm = 0;
 	if ((tempAlarm == 0) && (CalibAlarm == 1)){
 		tempAlarm = 1;
@@ -191,38 +187,34 @@ void dataProc(void) {
     temp.flow_cm = aspep_packet.regs[6].value * 0.01995533347F;
     temp.flow_in = aspep_packet.regs[6].value * 0.0078564305F; // More than 514 inches  to 65536 vslue
     temp.button_state = aspep_packet.regs[7].value;// & 0x03FE;
-    temp.vcpu = aspep_packet.regs[9].value;
+    temp.max_pressure = aspep_packet.regs[8].value;
     temp.elong_time = aspep_packet.regs[10].value;
     temp.torque = (float)aspep_packet.regs[11].value / 1000;
     temp.board_temp = aspep_packet.regs[12].value;
     temp.power = ((uint32_t)aspep_packet.regs[13].value << 16) | (uint32_t)aspep_packet.regs[14].value;
 	if ((READ_BIT(temp_elong, ValveElongActiv) == 0) &&
 		(READ_BIT(temp.button_state, ValveElongActiv) == ValveElongActiv)) {
-		//old_time = esp_timer_get_time() / 1000;
 		SET_BIT(temp_elong, ValveElongActiv);
 		MaxPressureFlag = 1;
 	} else if ((READ_BIT(temp_elong, ValveElongActiv) == ValveElongActiv) &&
 			   (READ_BIT(temp.button_state, ValveElongActiv) == 0)) {
-//		ElongTime = esp_timer_get_time() / 1000 - old_time;
 		CLEAR_BIT(temp_elong, ValveElongActiv);
 		// 
 	 
 	}
 	if (READ_BIT(temp_elong, ValveElongActiv) == ValveElongActiv) {
-		ElongTime = temp.elong_time;
-		//	(esp_timer_get_time() / 1000) - old_time; // Update ElongTime
 	}
-	if (MaxPressure < temp.pressure_psi){
-			MaxPressure = temp.pressure_psi;
+	if (temp.pressure_threshold < temp.max_pressure){
+			MaxPressure = temp.max_pressure;
 			MaxV = temp.battery_mv;
 			MaxLflow = temp.flow_in;
 			To = temp.oil_temp_f;
 			Tm = temp.motor_temp_f;
 			Tb = temp.board_temp;
-			PWR = PWR + temp.power;
-			if (ElongTime != 0){
-				TorqueNm = PWR / ElongTime;
-			}
+			TorqueNm = temp.torque;
+			ElongTime = temp.elong_time;
+
+			ESP_LOGD("MAXDATA","%d %d %d %d %.2f %d %d %d %d %d", temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV, MaxLflow, To, Tm, Tb, TorqueNm, ElongTime);
 		}
     //ESP_LOGD("state_recieved", "%d", temp.button_state);
     /*if (temp.button_state != ui_data.button_state) {

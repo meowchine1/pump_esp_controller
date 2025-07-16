@@ -21,7 +21,7 @@
 // 241000SBP268H-2507-111
 // #define PATH "/api/v1/g2b4PPQEAtP5P6HwYMFg/telemetry"
 // 241000SBP368A-2507-112
-// #define PATH "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
+//  #define PATH "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 
 #define HOST "thingsboard.cloud"
 #define PORT 80
@@ -85,18 +85,31 @@ void wifi_connect() {
 void wifi_disconnect() { ESP_ERROR_CHECK(esp_wifi_stop()); }
 
 void http_sender_task(void *arg) {
+	ESP_LOGI(TAG, "http_sender_task start");
 	EventBits_t bits =
 		xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
 							pdTRUE, pdMS_TO_TICKS(3000));
+
+	ESP_LOGI(TAG, "WIFI_CONNECTED_BIT=%d bits=%d  bits & WIFI_CONNECTED_BIT=%d",
+			 WIFI_CONNECTED_BIT, bits, bits & WIFI_CONNECTED_BIT);
 
 	if (!(bits & WIFI_CONNECTED_BIT)) {
 		wifi_connect();
 		ESP_LOGI(TAG, "wifi_connect");
 	}
-	http_rest_with_url();
-	wifi_disconnect(); 
-	
-	ESP_LOGI(TAG, "http_rest_with_url()  wifi_disconnect()");
+
+	bits = xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
+							   pdTRUE, pdMS_TO_TICKS(3000));
+
+	if ((bits & WIFI_CONNECTED_BIT)) {
+		ESP_LOGI(TAG, "wifi connected sucessfully, send");
+		http_rest_with_url();
+		wifi_disconnect();
+	} else {
+		ESP_LOGI(TAG, "wifi doesnot connected sucessfully");
+	}
+
+	http_sender_task_handle = NULL;
 	vTaskDelete(NULL);
 }
 

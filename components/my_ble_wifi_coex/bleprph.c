@@ -547,6 +547,7 @@ void bleprph_host_task(void *param) {
 TaskHandle_t ble_task_handle = NULL;
 void send_ble_task(void *arg) {
 	telemetry_notify();
+	ble_task_handle = NULL;
 	vTaskDelete(NULL);
 }
 
