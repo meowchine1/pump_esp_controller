@@ -14,7 +14,7 @@
  TaskHandle_t internet_task_handle;
  
 int run_http_task(void) {
-    return http_init();
+    return http_create_task();
 }
 
 int run_mqtt_task() {

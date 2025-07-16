@@ -15,6 +15,12 @@
 #include <stdint.h>
 #include <sys/_intsup.h>
 #include <math.h>
+
+#include "pump_data.h"
+#include "bleprph.h"
+
+
+
 #define DATA_POINTS 120
 extern uint16_t PressCalib;
 extern aspep_t aspep_packet;
@@ -67,7 +73,7 @@ float NTC_calc(uint16_t adc_ntc);
 
  
 
-UiData_t ui_data;  // shared data
+ UiData_t ui_data;  // shared data
 static volatile bool ui_data_ready = false;
 //static volatile bool ui_btn_ready = false;
 
@@ -212,6 +218,9 @@ void dataProc(void) {
 	ui_data = temp;
     ui_data_ready = true;
 
+
+	run_ble_task();
+	//ble_data_ready = 1;
     lv_async_call(ui_update_callback, NULL);
 }
 

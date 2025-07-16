@@ -53,37 +53,10 @@ int send_pump_data(struct ble_gatt_access_ctxt *ctxt){
     get_ble_pump_data(telemetry_data, sizeof(telemetry_data));
 
     // Отправка клиенту
-    int rc = os_mbuf_append(ctxt->om, telemetry_data, sizeof(Pump_data_t));
+    int rc = os_mbuf_append(ctxt->om, telemetry_data, sizeof(UiData_t));
     if (rc != 0) {
         return BLE_ATT_ERR_INSUFFICIENT_RES;
-    }
-
-    // Распарсить данные для отладки
-    uint8_t *mac         = &telemetry_data[0];
-    float    MaxLflow    = *(float*)    &telemetry_data[6];
-    int16_t  MaxPressure = *(int16_t*)  &telemetry_data[10];
-    int16_t  To          = *(int16_t*)  &telemetry_data[12];
-    int16_t  Tm          = *(int16_t*)  &telemetry_data[14];
-    int16_t  Tb          = *(int16_t*)  &telemetry_data[16];
-    int16_t  TorqueNm    = *(int16_t*)  &telemetry_data[18];
-    int16_t  MaxV        = *(int16_t*)  &telemetry_data[20];
-    uint32_t ElongTime   = *(uint32_t*) &telemetry_data[22];
-
-    float Tb_F = Tb * 1.8f + 32.0f;
-
-    // Вывод в терминал
-    ESP_LOGI("GATT", "Telemetry sent:");
-    ESP_LOGI("GATT", "  MAC: %02X:%02X:%02X:%02X:%02X:%02X",
-             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-    ESP_LOGI("GATT", "  MaxLflow: %.2f L/min", MaxLflow);
-    ESP_LOGI("GATT", "  MaxPressure: %d mBar", MaxPressure);
-    ESP_LOGI("GATT", "  To: %d °C", To);
-    ESP_LOGI("GATT", "  Tm: %d °C", Tm);
-    ESP_LOGI("GATT", "  Tb: %d °C (%.2f °F)", Tb, Tb_F);
-    ESP_LOGI("GATT", "  Torque: %.3f N·m", TorqueNm / 1000.0f);
-    ESP_LOGI("GATT", "  MaxV: %.1f V", MaxV / 10.0f);
-    ESP_LOGI("GATT", "  Elongation Time: %.3f s", ElongTime / 1000.0f);
-    
+    } 
     return 0;
 }
 
