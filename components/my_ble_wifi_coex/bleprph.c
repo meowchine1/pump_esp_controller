@@ -48,19 +48,16 @@ You should define in sdkconfig this parameters:
  CONFIG_ESP_PING_COUNT
 
  */
-//#define CONFIG_ESP_WIFI_SSID_ "GTI - Guest"
-// #define CONFIG_ESP_WIFI_PASSWORD_  "Staffordguest"
+// #define CONFIG_ESP_WIFI_SSID_ "GTI - Guest"
+//  #define CONFIG_ESP_WIFI_PASSWORD_  "Staffordguest"
 
 //  #define CONFIG_ESP_WIFI_SSID_ 		"Verizon-RC400L-EA",
 //  #define CONFIG_ESP_WIFI_PASSWORD_   "44424f4f",
 
-//#define CONFIG_ESP_WIFI_SSID_ 		"WiFi-DOM.ru-8698"
-//#define CONFIG_ESP_WIFI_PASSWORD_   "cjbavXX72K"
+// #define CONFIG_ESP_WIFI_SSID_ 		"WiFi-DOM.ru-8698"
+// #define CONFIG_ESP_WIFI_PASSWORD_   "cjbavXX72K"
 
-
-
- 
-#define EXAMPLE_PING_INTERVAL      1
+#define EXAMPLE_PING_INTERVAL 1
 
 extern TaskHandle_t internet_task_handle;
 // extern bool send_wifi;
@@ -81,57 +78,54 @@ static const char *TAG = "wifi_prph_coex";
 
 static int s_retry_num = 0;
 
-static void event_handler(void* arg, esp_event_base_t event_base,
-                          int32_t event_id, void* event_data)
-{
-    ESP_LOGW(TAG, "event_handler called");
-    ESP_LOGD(TAG, "event_base: %s, event_id: %ld", event_base, event_id);
+static void event_handler(void *arg, esp_event_base_t event_base,
+						  int32_t event_id, void *event_data) {
+	ESP_LOGW(TAG, "event_handler called");
+	ESP_LOGD(TAG, "event_base: %s, event_id: %ld", event_base, event_id);
 
-    if (event_base == WIFI_EVENT) {
-        switch (event_id) {
-            case WIFI_EVENT_STA_START:
-                ESP_LOGI(TAG, "Wi-Fi started, connecting to AP...");
-                esp_wifi_connect();
-                break;
+	if (event_base == WIFI_EVENT) {
+		switch (event_id) {
+		case WIFI_EVENT_STA_START:
+			ESP_LOGI(TAG, "Wi-Fi started, connecting to AP...");
+			esp_wifi_connect();
+			break;
 
-            case WIFI_EVENT_STA_DISCONNECTED:
-                ESP_LOGW(TAG, "Wi-Fi disconnected");
+		case WIFI_EVENT_STA_DISCONNECTED:
+			ESP_LOGW(TAG, "Wi-Fi disconnected");
 
-                // Очистить бит соединения
-                xEventGroupClearBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
+			// Очистить бит соединения
+			xEventGroupClearBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
 
-                if (s_retry_num < CONFIG_ESP_MAXIMUM_RETRY) {
-                    esp_wifi_connect();
-                    s_retry_num++;
-                    ESP_LOGI(TAG, "Retrying to connect to the AP (attempt %d)", s_retry_num);
-                } else {
-                    ESP_LOGE(TAG, "Max retries reached. Setting FAIL bit.");
-                    xEventGroupSetBits(s_wifi_event_group, WIFI_FAIL_BIT);
-                }
-                break;
+			if (s_retry_num < CONFIG_ESP_MAXIMUM_RETRY) {
+				esp_wifi_connect();
+				s_retry_num++;
+				ESP_LOGI(TAG, "Retrying to connect to the AP (attempt %d)",
+						 s_retry_num);
+			} else {
+				ESP_LOGE(TAG, "Max retries reached. Setting FAIL bit.");
+				xEventGroupSetBits(s_wifi_event_group, WIFI_FAIL_BIT);
+			}
+			break;
 
-            default:
-                ESP_LOGW(TAG, "Unhandled WIFI_EVENT id: %ld", event_id);
-                break;
-        }
-    } 
-    else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
-        ip_event_got_ip_t* event = (ip_event_got_ip_t*) event_data;
+		default:
+			ESP_LOGW(TAG, "Unhandled WIFI_EVENT id: %ld", event_id);
+			break;
+		}
+	} else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
+		ip_event_got_ip_t *event = (ip_event_got_ip_t *)event_data;
 
-        ESP_LOGI(TAG, "Got IP Address: " IPSTR, IP2STR(&event->ip_info.ip));
+		ESP_LOGI(TAG, "Got IP Address: " IPSTR, IP2STR(&event->ip_info.ip));
 
 		s_retry_num = 0;
 
-        // Очистить бит ошибки, установить бит подключения
-        xEventGroupClearBits(s_wifi_event_group, WIFI_FAIL_BIT);
-        xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
-    }
+		// Очистить бит ошибки, установить бит подключения
+		xEventGroupClearBits(s_wifi_event_group, WIFI_FAIL_BIT);
+		xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
+	}
 }
 
-
-void wifi_init_sta(void)
-{
-    s_wifi_event_group = xEventGroupCreate();
+void wifi_init_sta(void) {
+	s_wifi_event_group = xEventGroupCreate();
 
 	ESP_ERROR_CHECK(esp_netif_init());
 
@@ -194,7 +188,7 @@ void wifi_init_sta(void)
 	   ESP_EVENT_ANY_ID, instance_any_id));
 	   vEventGroupDelete(s_wifi_event_group);*/
 }
-
+#ifdef ping_test
 static void cmd_ping_on_ping_success(esp_ping_handle_t hdl, void *args) {
 	uint8_t ttl;
 	uint16_t seqno;
@@ -250,7 +244,7 @@ static void cmd_ping_on_ping_end(esp_ping_handle_t hdl, void *args) {
 	// callback, instead we can call delete function from other tasks
 	esp_ping_delete_session(hdl);
 }
-#ifdef ping_test
+
 static int do_ping_cmd(void) {
 	esp_ping_config_t config = ESP_PING_DEFAULT_CONFIG();
 	static esp_ping_handle_t ping;
@@ -551,14 +545,17 @@ void bleprph_host_task(void *param) {
 }
 
 TaskHandle_t ble_task_handle = NULL;
-void send_ble_task(void *arg) { telemetry_notify(); }
+void send_ble_task(void *arg) {
+	telemetry_notify();
+	vTaskDelete(NULL);
+}
 
 void run_ble_task(void) {
 	if (ble_task_handle == NULL) {
-		BaseType_t xReturned = xTaskCreate(&send_ble_task, "http_sender_task",
+		BaseType_t xReturned = xTaskCreate(&send_ble_task, "ble_sender_task",
 										   4096, NULL, 5, &ble_task_handle);
 		if (xReturned != pdPASS) {
-			ESP_LOGE(TAG, "Failed to create HTTP send_ble_task");
+			ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
 		}
 	}
 }
@@ -599,5 +596,4 @@ void ble_wifi_coex_init() {
 	/* XXX Need to have template for store */
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
- 
 }

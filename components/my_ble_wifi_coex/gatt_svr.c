@@ -131,7 +131,6 @@ void telemetry_notify(void)
             om = ble_hs_mbuf_from_flat(telemetry_data, sizeof(telemetry_data));
             if (!om) {
                 ESP_LOGE(TAG, "Failed to allocate mbuf for notification");
-                return;
             }
 
             int rc = ble_gatts_notify_custom(telemetry_conn_handle, telemetry_val_handle, om);

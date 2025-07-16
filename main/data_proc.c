@@ -160,7 +160,7 @@ static void ui_update_callback(void *user_data) {
 void dataProc(void) {
     UiData_t temp;
 	static uint16_t temp_elong = 0;
-	static uint64_t old_time = 0;
+	//static uint64_t old_time = 0;
     //temp.linear_cm = (ZeroL - aspep_packet.regs[0].value) * 22.5F / ZeroL;
     //temp.linear_in = (ZeroL - aspep_packet.regs[0].value) * 8.86F / ZeroL;
     temp.pressure_threshold = aspep_packet.regs[0].value ;
@@ -189,7 +189,7 @@ void dataProc(void) {
     temp.motor_temp_c = NTC_calc(aspep_packet.regs[5].value);
     temp.motor_temp_f = temp.motor_temp_c * 9 / 5 + 32;
     temp.flow_cm = aspep_packet.regs[6].value * 0.01995533347F;
-    temp.flow_in = aspep_packet.regs[6].value * 0.0078564305F;
+    temp.flow_in = aspep_packet.regs[6].value * 0.0078564305F; // More than 514 inches  to 65536 vslue
     temp.button_state = aspep_packet.regs[7].value;// & 0x03FE;
     temp.vcpu = aspep_packet.regs[9].value;
     temp.elong_time = aspep_packet.regs[10].value;
@@ -198,7 +198,7 @@ void dataProc(void) {
     temp.power = ((uint32_t)aspep_packet.regs[13].value << 16) | (uint32_t)aspep_packet.regs[14].value;
 	if ((READ_BIT(temp_elong, ValveElongActiv) == 0) &&
 		(READ_BIT(temp.button_state, ValveElongActiv) == ValveElongActiv)) {
-		old_time = esp_timer_get_time() / 1000;
+		//old_time = esp_timer_get_time() / 1000;
 		SET_BIT(temp_elong, ValveElongActiv);
 		MaxPressureFlag = 1;
 	} else if ((READ_BIT(temp_elong, ValveElongActiv) == ValveElongActiv) &&

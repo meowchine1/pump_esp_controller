@@ -32,8 +32,8 @@ static const char *TAG = "HTTP";
 TaskHandle_t http_task_handle = NULL;
 TaskHandle_t http_monitor_task_handle = NULL;
 TaskHandle_t http_sender_task_handle = NULL;
-static bool http_running = false;
-static bool send_http = false;
+// static bool http_running = false;
+// static bool send_http = false;
 
 extern EventGroupHandle_t s_wifi_event_group;
 extern bool http_data_ready;
@@ -84,28 +84,20 @@ void wifi_connect() {
 
 void wifi_disconnect() { ESP_ERROR_CHECK(esp_wifi_stop()); }
 
-void http_sender_task(void *arg) { 
+void http_sender_task(void *arg) {
 	EventBits_t bits =
 		xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
 							pdTRUE, pdMS_TO_TICKS(3000));
 
-	if (bits & WIFI_CONNECTED_BIT) {
-		ESP_LOGI(TAG, "(bits & WIFI_CONNECTED_BIT) == True");
-
-		if (http_data_ready) {
-			ESP_LOGI(TAG, "HTTP SENDER TASK, http_data_ready");
-			wifi_connect();
-			http_rest_with_url();
-			http_data_ready = 0;
-		} else {
-			ESP_LOGI(TAG, "HTTP SENDER TASK, disconnect wifi");
-			wifi_disconnect();
-		}
-
-	} else {
-
-		ESP_LOGI(TAG, "HTTP SENDER TASK, wifi not connected");
-	} 
+	if (!(bits & WIFI_CONNECTED_BIT)) {
+		wifi_connect();
+		ESP_LOGI(TAG, "wifi_connect");
+	}
+	http_rest_with_url();
+	wifi_disconnect(); 
+	
+	ESP_LOGI(TAG, "http_rest_with_url()  wifi_disconnect()");
+	vTaskDelete(NULL);
 }
 
 int http_create_task() {

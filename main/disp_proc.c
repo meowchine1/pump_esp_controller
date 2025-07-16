@@ -150,8 +150,7 @@ void ChangeButtonsStates(void) {
 	} else {
 		if (READ_BIT(temp_elong, ButtonElongDisp) == ButtonElongDisp) {
 			
-			http_create_task();
-			//http_data_ready = 1;  
+			http_create_task(); 
 			CLEAR_BIT(temp_elong, ButtonElongDisp);
 			ESP_LOGD(TAG, "HttpDataReady %d", temp_elong);
 		}
