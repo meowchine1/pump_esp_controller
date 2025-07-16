@@ -13,22 +13,34 @@
  
 #include <stdint.h>
 #include <stdio.h>
-
+ 
 
 typedef struct {
-    uint8_t mac[6];          // MAC-адрес устройства
-    float MaxLflow;          // F: максимальный поток (л/мин)
-    int16_t MaxPressure;     // P: давление (например, мБар)
-    int16_t To;              // Температура масла (°C)
-    int16_t Tm;              // Температура мотора (°C)
-    int16_t Tb;              // Температура блока (°C) — преобразуется в °F при отправке
-    int16_t TorqueNm;        // Крутящий момент в мН·м (будет /1000)
-    int16_t MaxV;            // Напряжение (мВ или В × 10)
-    uint32_t ElongTime;      // Время удлинения в мс (будет делиться на 1000)
-} Pump_data_t;
+    float torque;
+    int speed_rpm;
+    int pressure_psi;
+    int pressure_threshold;
+    int oil_temp_c;
+    int oil_temp_f;
+    int motor_temp_c;
+    int motor_temp_f;
+    int board_temp;
+    int power;
+    //float linear_cm;
+    //float linear_in;
+    float flow_cm;
+    float flow_in;
+    uint16_t battery_mv;
+    uint16_t vcpu;
+    uint16_t vref;
+    uint16_t button_state;
+    char debug_str[128];
+    
+} UiData_t;
 
-
-void get_pump_data(char *payload, size_t payload_size);
+ 
+ 
+void get_http_pump_data(char *payload, size_t payload_size);
 
 void get_ble_pump_data(uint8_t *payload, size_t payload_size);
 

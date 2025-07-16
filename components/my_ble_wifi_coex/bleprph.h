@@ -10,6 +10,6 @@
 
 
 void ble_wifi_coex_init(void);
-
+void run_ble_task(void);
 
 #endif /* MAIN_BLEPRPH_H_ */

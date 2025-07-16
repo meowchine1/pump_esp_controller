@@ -62,7 +62,7 @@ static void http_rest_with_url(void) {
 	esp_http_client_set_header(client, "Content-Type", "application/json");
 
 	char body[128];
-	get_pump_data(body, sizeof(body));
+	get_http_pump_data(body, sizeof(body));
 	ESP_LOGI(TAG, "HTTP body: %s", body);
 	esp_http_client_set_post_field(client, body, strlen(body));
 
@@ -84,36 +84,34 @@ void wifi_connect() {
 
 void wifi_disconnect() { ESP_ERROR_CHECK(esp_wifi_stop()); }
 
-void http_sender_task(void *arg) {
-	while (1) {
+void http_sender_task(void *arg) { 
+	EventBits_t bits =
+		xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
+							pdTRUE, pdMS_TO_TICKS(3000));
+
+	if (bits & WIFI_CONNECTED_BIT) {
+		ESP_LOGI(TAG, "(bits & WIFI_CONNECTED_BIT) == True");
 
 		if (http_data_ready) {
-			ESP_LOGI(TAG, "http data ready");
-			EventBits_t bits =
-				xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT,
-									pdFALSE, pdTRUE, pdMS_TO_TICKS(3000));
-
-			if (bits & WIFI_CONNECTED_BIT) {
-				ESP_LOGI(TAG, "wifi was connected");
-			} else {
-				wifi_connect();
-				ESP_LOGI(TAG, "call wifi connect");
-			}
+			ESP_LOGI(TAG, "HTTP SENDER TASK, http_data_ready");
+			wifi_connect();
 			http_rest_with_url();
 			http_data_ready = 0;
-			wifi_disconnect();
 		} else {
-			ESP_LOGI(TAG, "data not ready");
+			ESP_LOGI(TAG, "HTTP SENDER TASK, disconnect wifi");
+			wifi_disconnect();
 		}
 
-		vTaskDelay(pdMS_TO_TICKS(5000)); // проверяем раз в 5 сек
-	}
+	} else {
+
+		ESP_LOGI(TAG, "HTTP SENDER TASK, wifi not connected");
+	} 
 }
 
-int http_init() {
+int http_create_task() {
 	if (http_sender_task_handle == NULL) {
 		BaseType_t xReturned =
-			xTaskCreate(&http_sender_task, "http_sender_task", 10096, NULL, 5,
+			xTaskCreate(&http_sender_task, "http_sender_task", 4096, NULL, 5,
 						&http_sender_task_handle);
 		if (xReturned != pdPASS) {
 			ESP_LOGE(TAG, "Failed to create HTTP http_sender_task");

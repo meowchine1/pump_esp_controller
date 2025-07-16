@@ -57,7 +57,7 @@ static void mqtt_send_telemetry(void) {
     if (mqtt_client == NULL) return;
     char payload[128];
     // void get_pump_data(char *payload, size_t payload_size);
-    get_pump_data(payload, sizeof(payload));
+    get_http_pump_data(payload, sizeof(payload));
     int msg_id = esp_mqtt_client_publish(mqtt_client, "v1/devices/me/telemetry", payload, 0, 1, 0);
     if (msg_id == -1) {
         ESP_LOGE(TAG, "Failed to send telemetry");

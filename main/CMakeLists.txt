@@ -7,6 +7,8 @@ file(GLOB_RECURSE SRC_UI "ui/*.c")
 
 set(requires
 	my_ble_wifi_coex
+	my_http
+	data_format
 	#esp_stubs 
     esp_event 
     esp-tls 

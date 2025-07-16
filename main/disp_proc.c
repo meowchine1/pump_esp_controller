@@ -16,6 +16,9 @@
 #include "freertos/task.h"
 #include "core/lv_obj.h"
 
+#include "my_http.h"
+ #include "pump_data.h"
+
 #define NVS_STORAGE_NAMESPACE "storage"
 #define TAG "DISP"
 
@@ -146,8 +149,9 @@ void ChangeButtonsStates(void) {
 									  LV_PART_MAIN | LV_STATE_DEFAULT);
 	} else {
 		if (READ_BIT(temp_elong, ButtonElongDisp) == ButtonElongDisp) {
-			http_data_ready = 1;
-			ble_data_ready = 1;
+			
+			http_create_task();
+			//http_data_ready = 1;  
 			CLEAR_BIT(temp_elong, ButtonElongDisp);
 			ESP_LOGD(TAG, "HttpDataReady %d", temp_elong);
 		}

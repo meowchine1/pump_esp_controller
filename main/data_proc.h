@@ -28,7 +28,7 @@ void create_data(void);
 #define POSITION_VAL(VAL)     (__CLZ(__RBIT(VAL)))
 
 
-typedef struct {
+/*typedef struct {
     float torque;
     int speed_rpm;
     int pressure_psi;
@@ -49,4 +49,4 @@ typedef struct {
     uint16_t button_state;
     char debug_str[128];
     
-} UiData_t;
+} UiData_t;*/
