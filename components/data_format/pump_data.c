@@ -29,7 +29,7 @@ void get_http_pump_data(char *payload, size_t payload_size) {
 			 (Tb * 9 / 5) + 32,			// в °F
 			 (float)TorqueNm , // мН·м → Н·м
 			 MaxV,
-			 (float)(ElongTime / 1000)); // мс → сек
+			 ((float)(ElongTime) / 1000)); // мс → сек
 }
 
 

@@ -41,7 +41,7 @@ extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
  bool http_data_ready = 0;
  bool ble_data_ready = 0;
- uint64_t ElongTime = 0;
+ uint32_t ElongTime = 0;
  int16_t MaxPressure = 0; 
  uint32_t TorqueNm = 0;
  int16_t MaxV = 0;
@@ -138,7 +138,7 @@ static void ui_update_callback(void *user_data) {
     sprintf(str, "%dv", ui_data.battery_mv);
     lv_label_set_text(ui_BatteryVolumeLbl, str);
     
-    sprintf(str, "Elong %.2f", ((float)ui_data.elong_time)/1000);
+    sprintf(str, "Elong %.2f", ((float)ui_data.elong_time_millis)/1000);
     lv_label_set_text(ui_LinearLbl, str);
     
     if (MaxPressureFlag){
@@ -194,7 +194,7 @@ void dataProc(void) {
     temp.flow_in = aspep_packet.regs[6].value * 0.0078564305F; // More than 514 inches  to 65536 vslue
     temp.button_state = aspep_packet.regs[7].value;// & 0x03FE;
     temp.max_pressure = aspep_packet.regs[8].value;
-    temp.elong_time = aspep_packet.regs[10].value;
+    temp.elong_time_millis = aspep_packet.regs[10].value;
     temp.torque = (float)aspep_packet.regs[11].value / 1000;
     temp.board_temp = aspep_packet.regs[12].value;
 
@@ -398,7 +398,6 @@ float NTC_calc(uint16_t adc_ntc) {
 	return out;
 }
 void ElongStarted(void){
-	MaxPressureFlag = 0;
 
 }
 void ElongStopted(void){
@@ -410,12 +409,17 @@ void ElongStopted(void){
 	Tm = temp.motor_temp_f;
 	Tb = temp.board_temp;
 	TorqueNm = temp.torque;
-	ElongTime = temp.elong_time;
+	ElongTime = temp.elong_time_millis;
 	http_create_task(); 
 	ESP_LOGD("MAXDATA","%d %d %d %d %.2f %d %d %d %d %d", temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV, MaxLflow, To, Tm, Tb, TorqueNm, ElongTime);
 }
 void RetractStarted(void){
-	
+	MaxPressureFlag = 0; // 
+	MaxPressure = 0;
+	MaxV = 0;
+	MaxLflow = 0;
+	TorqueNm = 0;
+	ElongTime = 0;
 }
 void RetractStopted(void){
 	

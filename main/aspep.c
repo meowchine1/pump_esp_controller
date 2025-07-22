@@ -77,6 +77,7 @@ void mcp_init(void) {
     uart_param_config(UART_NUM, &uart_config); // ✅ Сначала конфигурация
     uart_set_pin(UART_NUM, TXD_PIN, RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
     uart_driver_install(UART_NUM, RX_BUF_SIZE * 2, 0, 0, NULL, 0); // ✅ Потом установка драйвера
+
 }
 
 static uint8_t const CRC4_Lookup8[] = {
@@ -237,9 +238,9 @@ uint8_t send_mcp_packet(void) {
 }
 
 uint8_t decode_reg_values(void) { 
-  uint8_t el = 0;
+  //uint8_t el = 0;
   uint8_t ind = 4;
-  uint8_t len_str;
+  //uint8_t len_str;
   for (int i = 0; i < aspep_packet.regs_nums; i++) {
     if ((aspep_packet.regs[i].id & TYPE_POS_MASK) == TYPE_DATA_8BIT) { //.type
       aspep_packet.regs[i].value = aspep_packet.rx_data[ind++];
@@ -266,28 +267,19 @@ uint8_t decode_reg_values(void) {
                (unsigned int)aspep_packet.regs[i].value,
                (int)aspep_packet.regs[i].value);
     } else if ((aspep_packet.regs[i].id & TYPE_POS_MASK) == TYPE_DATA_STRING) {
-      aspep_packet.regs[i].str[0] = '0';
-      el = aspep_packet.rx_data[ind++];
-      while (el != 0x00) {
-        ESP_LOGD(LOG_TAG, "EL %c", (char)el);
-        len_str = sizeof(aspep_packet.regs[i].str);
-        aspep_packet.regs[i].str[len_str] = (char)el;
-        aspep_packet.regs[i].str[len_str + 1] = '0';
+    uint8_t el = aspep_packet.rx_data[ind++];
+    size_t str_len = 0;
+    size_t max_len = sizeof(aspep_packet.regs[i].str) - 1; // резервируем место под \0
 
-        ESP_LOGD(LOG_TAG, "ELS %s", aspep_packet.regs[i].str);
+    while ((el != 0x00) && (str_len < max_len)) {
+        aspep_packet.regs[i].str[str_len++] = (char)el;
         el = aspep_packet.rx_data[ind++];
-        // sprintf(aspep_packet.regs[i].str, "%s%c", aspep_packet.regs[i].str,
-        // (char)el); 
-        // sprintf(ch, "%c", (char)el);
-        // aspep_packet.regs[i].str += ch;
+    }
+    aspep_packet.regs[i].str[str_len] = '\0'; // завершение строки
 
-        // aspep_packet.regs[i].str.concat(ch);
-        // sprintf(aspep_packet.regs[i].str, "%s%c", aspep_packet.regs[i].str,
-        // ch); aspep_packet.regs[i].string_length++;
-      }
-      ESP_LOGD(LOG_TAG, "REGID %d STRING %s",
-               aspep_packet.regs[i].id | MOTOR_ID, aspep_packet.regs[i].str);
-    } else {
+    ESP_LOGD(LOG_TAG, "REGID %d STRING %s", aspep_packet.regs[i].id | MOTOR_ID,
+             aspep_packet.regs[i].str);
+	} else {
       ESP_LOGD(LOG_TAG, "REGID %d ERROR TYPE %d",
                aspep_packet.regs[i].id, // here receive
                (aspep_packet.regs[i].id & TYPE_POS_MASK));
@@ -299,29 +291,48 @@ uint8_t decode_reg_values(void) {
 }
 
 void mcp_read_task(void *arg) {
+    ESP_LOGI(LOG_TAG, "mcp_read_task started");
 
-  while (1) {
-    mcp_stm_loop(); // Подготовка соединения, отправка пакета
+    while (1) {
+        // 1. Поддержка соединения и служебный обмен
+        mcp_stm_loop();
 
-    aspep_packet.rx_data_length =
-        uart_read_bytes(UART_NUM, aspep_packet.rx_data, RX_BUF_SIZE - 1,
-                        300 / portTICK_PERIOD_MS); // portTICK_RATE_MS
-    aspep_packet.rx_data_type = ((uint32_t)(aspep_packet.rx_data[0] & 0x0f));
-    for (int i = 0; i < aspep_packet.rx_data_length; i++) {
-      // ESP_LOGI(LOG_TAG, "%02X", aspep_packet.rx_data[i]);
+        // 2. Чтение данных с UART
+        int len = uart_read_bytes(UART_NUM, aspep_packet.rx_data, RX_BUF_SIZE - 1, pdMS_TO_TICKS(300));
+
+        if (len > 0) {
+            aspep_packet.rx_data_length = len;
+            aspep_packet.rx_data_type = (uint32_t)(aspep_packet.rx_data[0] & 0x0F);
+
+            // 3. Логирование полученных байтов (ограничено по длине)
+            #if LOG_LOCAL_LEVEL >= ESP_LOG_DEBUG
+            char hex_log[RX_BUF_SIZE * 3] = {0};
+            char *p = hex_log;
+            int limit = (len < RX_BUF_SIZE) ? len : RX_BUF_SIZE - 1;
+
+            for (int i = 0; i < limit && (p - hex_log) < sizeof(hex_log) - 4; i++) {
+                p += snprintf(p, 4, "%02X ", aspep_packet.rx_data[i]);
+            }
+            ESP_LOGD(LOG_TAG, "RX [%d]: %s", len, hex_log);
+            #endif
+
+            ESP_LOGI(LOG_TAG, "Received %d bytes, type: 0x%02X", len, aspep_packet.rx_data_type);
+        }
+        else if (len == 0) {
+            ESP_LOGW(LOG_TAG, "UART read timeout.");
+        }
+        else {
+            ESP_LOGE(LOG_TAG, "UART read failed (len = %d)", len);
+        }
+
+        // 4. Задержка между итерациями
+        vTaskDelay(pdMS_TO_TICKS(30));
     }
-    ESP_LOGD(LOG_TAG, "Recieved %d", aspep_packet.rx_data_length);
-    /*if (aspep_packet.rx_data_length > 0) {
-      aspep_packet.rx_data[aspep_packet.rx_data_length] =
-          '0'; // Null-terminate the string
-    }*/
-    ESP_LOGI(LOG_TAG, "Recieved %d", aspep_packet.rx_data_length);
 
-    vTaskDelay(30);
-  }
-  // free(data);
-  vTaskDelete(NULL);
+    // Не будет достигнуто, но оставлено для полноты
+    vTaskDelete(NULL);
 }
+
 
 uint8_t mcp_stm_loop(void) {
   char hexstring[255] = "";
