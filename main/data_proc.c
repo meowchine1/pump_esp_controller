@@ -18,6 +18,7 @@
 
 #include "pump_data.h"
 #include "bleprph.h"
+#include "my_http.h"
 
 
 
@@ -62,6 +63,10 @@ int32_t CtoF(int32_t *C) { // celsius to fahrenheit
   return (*C * 9 / 5) + 32;
 }
 float NTC_calc(uint16_t adc_ntc);
+void ElongStarted(void);
+void ElongStopted(void);
+void RetractStarted(void);
+void RetractStopted(void);
 
 //lv_chart_series_t *pressure_series;
 //lv_chart_series_t *linear_series;
@@ -75,6 +80,8 @@ float NTC_calc(uint16_t adc_ntc);
  
 
  UiData_t ui_data;  // shared data
+ UiData_t temp;		// as buffer
+
 static volatile bool ui_data_ready = false;
 //static volatile bool ui_btn_ready = false;
 
@@ -154,8 +161,7 @@ static void ui_update_callback(void *user_data) {
 
 
 void dataProc(void) {
-    UiData_t temp;
-	static uint16_t temp_elong = 0;
+ 	static uint16_t temp_state = 0;
 	//static uint64_t old_time = 0;
     //temp.linear_cm = (ZeroL - aspep_packet.regs[0].value) * 22.5F / ZeroL;
     //temp.linear_in = (ZeroL - aspep_packet.regs[0].value) * 8.86F / ZeroL;
@@ -191,35 +197,36 @@ void dataProc(void) {
     temp.elong_time = aspep_packet.regs[10].value;
     temp.torque = (float)aspep_packet.regs[11].value / 1000;
     temp.board_temp = aspep_packet.regs[12].value;
-    temp.power = ((uint32_t)aspep_packet.regs[13].value << 16) | (uint32_t)aspep_packet.regs[14].value;
-	if ((READ_BIT(temp_elong, ValveElongActiv) == 0) &&
-		(READ_BIT(temp.button_state, ValveElongActiv) == ValveElongActiv)) {
-		SET_BIT(temp_elong, ValveElongActiv);
-		MaxPressureFlag = 1;
-	} else if ((READ_BIT(temp_elong, ValveElongActiv) == ValveElongActiv) &&
-			   (READ_BIT(temp.button_state, ValveElongActiv) == 0)) {
-		CLEAR_BIT(temp_elong, ValveElongActiv);
-		// 
-	 
-	}
-	if (READ_BIT(temp_elong, ValveElongActiv) == ValveElongActiv) {
-	}
-	if (temp.pressure_threshold < temp.max_pressure){
-			MaxPressure = temp.max_pressure;
-			MaxV = temp.battery_mv;
-			MaxLflow = temp.flow_in;
-			To = temp.oil_temp_f;
-			Tm = temp.motor_temp_f;
-			Tb = temp.board_temp;
-			TorqueNm = temp.torque;
-			ElongTime = temp.elong_time;
 
-			ESP_LOGD("MAXDATA","%d %d %d %d %.2f %d %d %d %d %d", temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV, MaxLflow, To, Tm, Tb, TorqueNm, ElongTime);
-		}
-    //ESP_LOGD("state_recieved", "%d", temp.button_state);
-    /*if (temp.button_state != ui_data.button_state) {
-		ui_btn_ready = true;
-	}    */
+	union {
+	    uint32_t u32;
+	    float f32;
+	} u;
+	u.u32 = ((uint32_t)aspep_packet.regs[13].value << 16) | (uint32_t)aspep_packet.regs[14].value;
+	temp.power = u.f32;
+
+	if ((READ_BIT(temp_state, ValveElongActiv) == 0) &&
+		(READ_BIT(temp.button_state, ValveElongActiv) == ValveElongActiv)) {
+			// EVENT Elongation Started 
+		ElongStarted();
+		SET_BIT(temp_state, ValveElongActiv);
+	} else if ((READ_BIT(temp_state, ValveElongActiv) == ValveElongActiv) &&
+			   (READ_BIT(temp.button_state, ValveElongActiv) == 0)) {
+			// EVENT Elongation Stoped
+		ElongStopted();
+		CLEAR_BIT(temp_state, ValveElongActiv);
+	}
+	if ((READ_BIT(temp_state, ValveRetractActiv) == 0) &&
+		(READ_BIT(temp.button_state, ValveRetractActiv) == ValveRetractActiv)) {
+			// EVENT Retract Started 
+		RetractStarted();
+		SET_BIT(temp_state, ValveRetractActiv);
+	} else if ((READ_BIT(temp_state, ValveRetractActiv) == ValveRetractActiv) &&
+			   (READ_BIT(temp.button_state, ValveRetractActiv) == 0)) {
+			// EVENT Retract Stoped
+		RetractStopted();
+		CLEAR_BIT(temp_state, ValveRetractActiv);
+	}
 	ui_data = temp;
     ui_data_ready = true;
 
@@ -389,4 +396,27 @@ float NTC_calc(uint16_t adc_ntc) {
 		num = 0;
 	}
 	return out;
+}
+void ElongStarted(void){
+	MaxPressureFlag = 0;
+
+}
+void ElongStopted(void){
+	MaxPressureFlag = 1;
+	MaxPressure = temp.max_pressure;
+	MaxV = temp.battery_mv;
+	MaxLflow = temp.flow_in;
+	To = temp.oil_temp_f;
+	Tm = temp.motor_temp_f;
+	Tb = temp.board_temp;
+	TorqueNm = temp.torque;
+	ElongTime = temp.elong_time;
+	http_create_task(); 
+	ESP_LOGD("MAXDATA","%d %d %d %d %.2f %d %d %d %d %d", temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV, MaxLflow, To, Tm, Tb, TorqueNm, ElongTime);
+}
+void RetractStarted(void){
+	
+}
+void RetractStopted(void){
+	
 }

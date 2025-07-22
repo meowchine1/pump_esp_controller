@@ -25,7 +25,7 @@ typedef struct {
     int motor_temp_c;
     int motor_temp_f;
     int board_temp;
-    int power;
+    float power;
     //float linear_cm;
     //float linear_in;
     float flow_cm;

@@ -61,21 +61,22 @@ static inline uint32_t __bswap_32(uint32_t x) {
  
 request_status_t Requested = {
     .type = REGISTERS, .status = RECIVED, .command = 0};
+    
 int32_t CtoF(uint32_t *C);
+
 void mcp_init(void) {
-  const uart_config_t uart_config = {
-      .baud_rate = 9600, //115200, // 1843200,
-      .data_bits = UART_DATA_8_BITS,
-      .parity = UART_PARITY_DISABLE,
-      .stop_bits = UART_STOP_BITS_1,
-      .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
-      .source_clk = UART_SCLK_DEFAULT,
-  };
-  // We won't use a buffer for sending data.
-  uart_driver_install(UART_NUM, RX_BUF_SIZE * 2, 0, 0, NULL, 0);
-  uart_param_config(UART_NUM, &uart_config);
-  uart_set_pin(UART_NUM, TXD_PIN, RXD_PIN, UART_PIN_NO_CHANGE,
-               UART_PIN_NO_CHANGE);
+    const uart_config_t uart_config = {
+        .baud_rate = 9600,
+        .data_bits = UART_DATA_8_BITS,
+        .parity    = UART_PARITY_DISABLE,
+        .stop_bits = UART_STOP_BITS_1,
+        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+        .source_clk = UART_SCLK_DEFAULT,
+    };
+
+    uart_param_config(UART_NUM, &uart_config); // ✅ Сначала конфигурация
+    uart_set_pin(UART_NUM, TXD_PIN, RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+    uart_driver_install(UART_NUM, RX_BUF_SIZE * 2, 0, 0, NULL, 0); // ✅ Потом установка драйвера
 }
 
 static uint8_t const CRC4_Lookup8[] = {

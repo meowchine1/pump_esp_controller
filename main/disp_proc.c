@@ -6,6 +6,7 @@
 #include "screens/ui_screenCalib.h"
 #include "screens/ui_screenPump.h"
 #include "ui.h"
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include "nvs_flash.h"
@@ -43,6 +44,7 @@ uint16_t PressCalib = 0;
 uint16_t psi_input = 0;
 extern int run_internet_task(void);
 extern bool MaxPressureFlag;
+extern bool executed;
 
 typedef struct {
     lv_obj_t *btn;
@@ -132,14 +134,10 @@ void ChangeButtonsStates(void) {
 	static uint16_t temp_elong = 0;
     // Enable Motor Button
     if (READ_BIT(ui_data.button_state, ButtonMotorDisp) == ButtonMotorDisp) {
-      //SET_BIT(DispState, ButtonMotorDisp);
-     // lv_obj_add_state(ui_StartMotorBtn, LV_STATE_CHECKED);
-  	  lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
+ 	  lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
       lv_label_set_text(ui_StartMotorLbl, "STOP\nMOTOR"); // изменение надписи
     } else {
       // Disable Motor Button
-      //CLEAR_BIT(DispState, ButtonMotorDisp);
-      //lv_obj_clear_state(ui_StartMotorBtn, LV_STATE_CHECKED);
       lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
       lv_label_set_text(ui_StartMotorLbl, "START\nMOTOR"); // изменение надписи
     }
@@ -151,8 +149,6 @@ void ChangeButtonsStates(void) {
 									  LV_PART_MAIN | LV_STATE_DEFAULT);
 	} else {
 		if (READ_BIT(temp_elong, ButtonElongDisp) == ButtonElongDisp) {
-			
-			http_create_task(); 
 			CLEAR_BIT(temp_elong, ButtonElongDisp);
 			ESP_LOGD(TAG, "ButtonElongDispDOWN stemp_elong %d", temp_elong);
 		}
@@ -161,14 +157,9 @@ void ChangeButtonsStates(void) {
 	}
 	// Enable Retract Button
     if (READ_BIT(ui_data.button_state, ButtonRetractDisp) == ButtonRetractDisp) {
-      //SET_BIT(DispState, ButtonRetractDisp);
-      //lv_obj_add_state(ui_Valve2Btn, LV_STATE_CHECKED);
-		MaxPressureFlag = 0;
       lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
 	} else {
       // Disable Retract Button
-      //CLEAR_BIT(DispState, ButtonRetractDisp);
-      //lv_obj_clear_state(ui_Valve2Btn, LV_STATE_CHECKED);
       lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
     }
     ESP_LOGD(TAG, "DispState %04X", ui_data.button_state);
