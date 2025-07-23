@@ -25,12 +25,12 @@ typedef struct {
     int motor_temp_c;
     int motor_temp_f;
     int board_temp;
-    int power;
+    float power;
     //float linear_cm;
     //float linear_in;
     float flow_cm;
     float flow_in;
-    uint16_t elong_time;
+    uint16_t elong_time_millis;
     uint16_t battery_mv;
     uint16_t max_pressure; // reading from PARAM1
     //uint16_t vref;

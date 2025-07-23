@@ -21,7 +21,7 @@
 // 241000SBP268H-2507-111
 // #define PATH "/api/v1/g2b4PPQEAtP5P6HwYMFg/telemetry"
 // 241000SBP368A-2507-112
-//  #define PATH "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
+// #define PATH "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 
 #define HOST "thingsboard.cloud"
 #define PORT 80

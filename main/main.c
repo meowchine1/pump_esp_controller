@@ -108,7 +108,7 @@ void app_main() {
 	esp_log_level_set("*", ESP_LOG_ERROR);      // По умолчанию только ошибки
 	//esp_log_level_set("wifi_prph_coex", ESP_LOG_INFO); 
 	//esp_log_level_set("GATT", ESP_LOG_INFO);   
-	//esp_log_level_set("HTTP", ESP_LOG_INFO); 
+	esp_log_level_set("HTTP", ESP_LOG_INFO); 
 	esp_log_level_set("DISP", ESP_LOG_DEBUG); 
 	/*dimerm logs*/
 	esp_log_level_set("aspep", ESP_LOG_DEBUG);
@@ -123,7 +123,7 @@ void app_main() {
 	
 	calib_init();
 	mcp_init();
-	xTaskCreate(mcp_read_task, "uart_read_task", 4096, NULL, configMAX_PRIORITIES - 25, NULL);
+	xTaskCreate(mcp_read_task, "uart_read_task", 6144, NULL, configMAX_PRIORITIES - 25, NULL);
 	//xTaskCreate(aspep_task, "aspep_task", 4096, NULL, configMAX_PRIORITIES - 2, NULL);
 
 	/* If you want to use a task to create the graphic, you NEED to create a
