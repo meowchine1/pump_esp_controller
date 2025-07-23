@@ -6,6 +6,7 @@
  */
 
 #include "esp_log.h"
+#include "esp_log_timestamp.h"
 #include "nvs_flash.h"
 /* BLE */
 #include "bleprph.h"
@@ -54,8 +55,8 @@ You should define in sdkconfig this parameters:
 //  #define CONFIG_ESP_WIFI_SSID_ 		"Verizon-RC400L-EA",
 //  #define CONFIG_ESP_WIFI_PASSWORD_   "44424f4f",
 
-// #define CONFIG_ESP_WIFI_SSID_ 		"WiFi-DOM.ru-8698"
-// #define CONFIG_ESP_WIFI_PASSWORD_   "cjbavXX72K"
+#define CONFIG_ESP_WIFI_SSID		"WiFi-DOM.ru-8698"
+#define CONFIG_ESP_WIFI_PASSWORD   "cjbavXX72K"
 
 #define EXAMPLE_PING_INTERVAL 1
 
@@ -561,6 +562,70 @@ void run_ble_task(void) {
 	}
 }
 
+TaskHandle_t check_wifi_task_handle = NULL;
+
+void check_wifi_task() {
+    wifi_ap_record_t ap_info;
+    uint16_t ap_count = 0;
+
+    while (1) {
+        EventBits_t bits = xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE, pdTRUE, pdMS_TO_TICKS(3000));
+
+        if (!(bits & WIFI_CONNECTED_BIT)) {
+            ESP_LOGW(TAG, "WiFi disconnected, trying to reconnect...");
+
+            // Настроим точечное сканирование по SSID
+            wifi_scan_config_t scan_config = {
+                .ssid = (const uint8_t *)CONFIG_ESP_WIFI_SSID,
+                .bssid = NULL,
+                .channel = 0,
+                .show_hidden = true,
+                .scan_type = WIFI_SCAN_TYPE_ACTIVE,
+                .scan_time = {
+                    .active = {
+                        .min = 100,
+                        .max = 300
+                    }
+                }
+            };
+
+            if (esp_wifi_scan_start(&scan_config, true) == ESP_OK &&
+                esp_wifi_scan_get_ap_num(&ap_count) == ESP_OK &&
+                ap_count > 0) {
+
+                ESP_LOGI(TAG, "Target network '%s' found. Reconnecting...", CONFIG_ESP_WIFI_SSID);
+
+                wifi_config_t wifi_config = {0};
+                strcpy((char *)wifi_config.sta.ssid, CONFIG_ESP_WIFI_SSID);
+                strcpy((char *)wifi_config.sta.password, CONFIG_ESP_WIFI_PASSWORD);
+
+                esp_wifi_disconnect();  // отключим текущую попытку (если есть)
+                esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
+                esp_wifi_connect();
+
+            } else {
+                ESP_LOGE(TAG, "Target SSID '%s' not found", CONFIG_ESP_WIFI_SSID);
+            }
+        } else {
+            ESP_LOGD(TAG, "WiFi still connected");
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(5000)); // ждать перед следующей проверкой
+    }
+}
+
+void check_wifi(){
+	if (check_wifi_task_handle == NULL) {
+		BaseType_t xReturned = xTaskCreate(&check_wifi_task, "check_wifi_task",
+										   4096, NULL, 5, &ble_task_handle);
+		if (xReturned != pdPASS) {
+			ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
+		}
+	}
+	
+}
+
+
 void ble_wifi_coex_init() {
 	int rc;
 
@@ -575,7 +640,9 @@ void ble_wifi_coex_init() {
 
 	ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
 	wifi_init_sta();
-	// run_internet_task();
+	
+	check_wifi();
+	//run_internet_task();
 	ret = nimble_port_init();
 	if (ret != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to init nimble %d ", ret);

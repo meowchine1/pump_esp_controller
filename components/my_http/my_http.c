@@ -95,7 +95,7 @@ void http_sender_task(void *arg) {
 
 	if (!(bits & WIFI_CONNECTED_BIT)) {
 		wifi_connect();
-		ESP_LOGI(TAG, "wifi_connect");
+		ESP_LOGI(TAG, "wifi_connect called");
 	}
 
 	bits = xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
