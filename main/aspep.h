@@ -392,8 +392,10 @@ enum STATES {
     STATE_CONNECTED,
     STATE_DISCONNECTED
 };
-      void mcp_init(void);
-      void mcp_read_task(void *arg);
+      void mcp_uart_init(void);
+//      void mcp_read_task(void *arg);
+ 	void mcp_rx_task(void *arg);
+ 	void mcp_request_task(void *arg);
       uint8_t mcp_stm_loop(void);
 
 #ifdef __cplusplus

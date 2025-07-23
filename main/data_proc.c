@@ -148,7 +148,9 @@ static void ui_update_callback(void *user_data) {
 		sprintf(str, "Set Level");
     	lv_label_set_text(ui_PressureThresholdSetLevel, str);
 	}
-
+	int32_t time_in_tens_of_s = esp_timer_get_time() / 100000; 
+	sprintf(str, "%.1f", (float)time_in_tens_of_s);
+	lv_label_set_text(ui_Label1,str);
     //lv_label_set_text(ui_Data, ui_data.debug_str);
     
     //if (ui_btn_ready) {
