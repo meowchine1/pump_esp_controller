@@ -31,6 +31,8 @@
 #include "driver/gpio.h"
 #include "driver/uart.h"
 #include "esp_log.h"
+#include "esp_task_wdt.h"
+
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -336,8 +338,9 @@ void mcp_rx_task(void *arg) {
 
 void mcp_request_task(void *arg) {
     ESP_LOGI("REQ", "mcp_request_task started");
-
+	esp_task_wdt_add(NULL);
     while (1) {
+		esp_task_wdt_reset();  // 🔄 Сброс watchdog в начале цикла
         mcp_stm_loop();  // Отправка запроса
 
         // Ждём ответа или таймаута
@@ -349,10 +352,10 @@ void mcp_request_task(void *arg) {
 
         vTaskDelay(pdMS_TO_TICKS(30)); // Интервал между запросами
     }
-
+	esp_task_wdt_delete(NULL);
     vTaskDelete(NULL);
 }
-
+/*
 void mcp_read_task(void *arg) {
     ESP_LOGI(LOG_TAG, "mcp_read_task started");
 
@@ -395,7 +398,7 @@ void mcp_read_task(void *arg) {
     // Не будет достигнуто, но оставлено для полноты
     vTaskDelete(NULL);
 }
-
+*/
 
 uint8_t mcp_stm_loop(void) {
   char hexstring[255] = "";
