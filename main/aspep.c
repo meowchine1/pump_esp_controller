@@ -31,6 +31,8 @@
 #include "driver/gpio.h"
 #include "driver/uart.h"
 #include "esp_log.h"
+#include "esp_task_wdt.h"
+
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -41,7 +43,7 @@
 #define UART_NUM UART_NUM_1
 
 // static const int RX_BUF_SIZE = 1024;
-#define RX_BUF_SIZE (1024)
+#define RX_BUF_SIZE (256)
 
 #define TXD_PIN (GPIO_NUM_17)
 #define RXD_PIN (GPIO_NUM_18)
@@ -57,13 +59,15 @@ static inline uint32_t __bswap_32(uint32_t x) {
            ((x << 24) & 0xff000000);
 }
 
+static QueueHandle_t uart_evt_queue;
+SemaphoreHandle_t response_sem;
 
  
 request_status_t Requested = {
     .type = REGISTERS, .status = RECIVED, .command = 0};
     
 int32_t CtoF(uint32_t *C);
-
+/*
 void mcp_init(void) {
     const uart_config_t uart_config = {
         .baud_rate = 9600,
@@ -78,7 +82,27 @@ void mcp_init(void) {
     uart_set_pin(UART_NUM, TXD_PIN, RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
     uart_driver_install(UART_NUM, RX_BUF_SIZE * 2, 0, 0, NULL, 0); // ✅ Потом установка драйвера
 
+}*/
+
+void mcp_uart_init(void) {
+    const uart_config_t uart_config = {
+        .baud_rate = 9600,
+        .data_bits = UART_DATA_8_BITS,
+        .parity    = UART_PARITY_DISABLE,
+        .stop_bits = UART_STOP_BITS_1,
+        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+        .source_clk = UART_SCLK_DEFAULT,
+    };
+    ESP_ERROR_CHECK(uart_param_config(UART_NUM, &uart_config));
+    ESP_ERROR_CHECK(uart_set_pin(UART_NUM, TXD_PIN, RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
+    ESP_ERROR_CHECK(uart_driver_install(UART_NUM, RX_BUF_SIZE * 2, 0, 20, &uart_evt_queue, 0));
+
+    //ESP_ERROR_CHECK(uart_set_pin(UART_NUM, 17, 16, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
+    ESP_LOGI("UART", "UART initialized");
 }
+
+
+
 
 static uint8_t const CRC4_Lookup8[] = {
     /*          0,    1,    2,    3,    4,    5,    6,    7,    8,    9,   A, B,
@@ -290,6 +314,48 @@ uint8_t decode_reg_values(void) {
   return 1;
 }
 
+void mcp_rx_task(void *arg) {
+    uart_event_t event;
+    uint8_t rx_buffer[128];
+    while (1) {
+        if (xQueueReceive(uart_evt_queue, &event, portMAX_DELAY)) {
+            if (event.type == UART_DATA) {
+                int len = uart_read_bytes(UART_NUM, rx_buffer, RX_BUF_SIZE, 20 / portTICK_PERIOD_MS);
+                if (len > 0) {
+                    aspep_packet.rx_data_length = len;
+                    memcpy(aspep_packet.rx_data, rx_buffer, len);
+                    aspep_packet.rx_data_type = (uint32_t)(rx_buffer[0] & 0x0F);
+
+                    ESP_LOGI("RX", "Received %d bytes, type: 0x%02X", len, aspep_packet.rx_data_type);
+
+                    // Сигнал mcp_request_task, что ответ получен
+                    xSemaphoreGive(response_sem);
+                }
+            }
+        }
+    }
+}
+
+void mcp_request_task(void *arg) {
+    ESP_LOGI("REQ", "mcp_request_task started");
+	esp_task_wdt_add(NULL);
+    while (1) {
+		esp_task_wdt_reset();  // 🔄 Сброс watchdog в начале цикла
+        mcp_stm_loop();  // Отправка запроса
+
+        // Ждём ответа или таймаута
+        if (xSemaphoreTake(response_sem, pdMS_TO_TICKS(500)) == pdTRUE) {
+            ESP_LOGI("REQ", "Response received");
+        } else {
+            ESP_LOGW("REQ", "No response within 500ms, retrying...");
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(30)); // Интервал между запросами
+    }
+	esp_task_wdt_delete(NULL);
+    vTaskDelete(NULL);
+}
+/*
 void mcp_read_task(void *arg) {
     ESP_LOGI(LOG_TAG, "mcp_read_task started");
 
@@ -332,7 +398,7 @@ void mcp_read_task(void *arg) {
     // Не будет достигнуто, но оставлено для полноты
     vTaskDelete(NULL);
 }
-
+*/
 
 uint8_t mcp_stm_loop(void) {
   char hexstring[255] = "";
@@ -431,7 +497,9 @@ uint8_t mcp_stm_loop(void) {
       }
     } else if (ACK == aspep_packet.rx_data_type) {
       ESP_LOGD(LOG_TAG, "ACK %s %d %d", hexstring, Requested.type, Requested.status);
-      decode_reg_values();
+      if(Requested.type == 1){
+		decode_reg_values();  
+	  }
       check_command();
     } else {
       ESP_LOGD(LOG_TAG, "UNKNOWN TYPE %d  %s", (int)aspep_packet.rx_data_type,

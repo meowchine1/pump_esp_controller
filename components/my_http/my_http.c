@@ -17,11 +17,11 @@
 
 // #define PATH "/api/v1/m0G6zzNJzZKh9bSc2jyC/telemetry"
 //  241000SBP168H-2507-110
-#define PATH "/api/v1/T3u5OdBzdgPNlTjB9iDW/telemetry"
+// #define PATH "/api/v1/T3u5OdBzdgPNlTjB9iDW/telemetry"
 // 241000SBP268H-2507-111
 // #define PATH "/api/v1/g2b4PPQEAtP5P6HwYMFg/telemetry"
 // 241000SBP368A-2507-112
-// #define PATH "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
+#define PATH "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 
 #define HOST "thingsboard.cloud"
 #define PORT 80

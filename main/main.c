@@ -72,6 +72,10 @@ static void create_demo_application(void);
 /**********************
  *   UART PREPARE
  **********************/
+ 
+
+extern SemaphoreHandle_t response_sem;
+
 /*#define UART_NUM UART_NUM_1
 #define BUF_SIZE (1024)
 
@@ -106,7 +110,7 @@ void app_main() {
 	ESP_LOGI(TAG, "START MAIN");
 	/*meowchine1 allowed log*/
 	esp_log_level_set("*", ESP_LOG_ERROR);      // По умолчанию только ошибки
-	//esp_log_level_set("wifi_prph_coex", ESP_LOG_INFO); 
+	esp_log_level_set("wifi_prph_coex", ESP_LOG_INFO); 
 	//esp_log_level_set("GATT", ESP_LOG_INFO);   
 	esp_log_level_set("HTTP", ESP_LOG_INFO); 
 	esp_log_level_set("DISP", ESP_LOG_DEBUG); 
@@ -122,8 +126,13 @@ void app_main() {
 	
 	
 	calib_init();
-	mcp_init();
-	xTaskCreate(mcp_read_task, "uart_read_task", 6144, NULL, configMAX_PRIORITIES - 25, NULL);
+	mcp_uart_init();
+	response_sem = xSemaphoreCreateBinary();
+
+    xTaskCreate(mcp_rx_task, "mcp_rx_task", 4096, NULL, 10, NULL);
+    xTaskCreate(mcp_request_task, "mcp_request_task", 4096, NULL, 9, NULL);
+
+	//xTaskCreate(mcp_read_task, "uart_read_task", 6144, NULL, configMAX_PRIORITIES - 25, NULL);
 	//xTaskCreate(aspep_task, "aspep_task", 4096, NULL, configMAX_PRIORITIES - 2, NULL);
 
 	/* If you want to use a task to create the graphic, you NEED to create a

@@ -52,11 +52,11 @@ You should define in sdkconfig this parameters:
 // #define CONFIG_ESP_WIFI_SSID_ "GTI - Guest"
 //  #define CONFIG_ESP_WIFI_PASSWORD_  "Staffordguest"
 
-//  #define CONFIG_ESP_WIFI_SSID_ 		"Verizon-RC400L-EA",
-//  #define CONFIG_ESP_WIFI_PASSWORD_   "44424f4f",
+//  #define CONFIG_ESP_WIFI_SSID 		"Verizon-RC400L-EA",
+//  #define CONFIG_ESP_WIFI_PASSWORD   "44424f4f",
 
-#define CONFIG_ESP_WIFI_SSID "WiFi-DOM.ru-8698"
-#define CONFIG_ESP_WIFI_PASSWORD "cjbavXX72K"
+//#define CONFIG_ESP_WIFI_SSID		"WiFi-DOM.ru-8698"
+//#define CONFIG_ESP_WIFI_PASSWORD   "cjbavXX72K"
 
 #define EXAMPLE_PING_INTERVAL 1
 
