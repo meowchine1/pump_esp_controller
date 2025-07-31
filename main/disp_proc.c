@@ -46,6 +46,12 @@ extern int run_internet_task(void);
 extern bool MaxPressureFlag;
 extern bool executed;
 
+
+// wifi new
+extern esp_err_t connect_to_wifi(const char *ssid, const char *password);
+extern void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
+extern esp_err_t get_password_by_ssid(const char *ssid, char *password_out, size_t maxlen);
+
 typedef struct {
     lv_obj_t *btn;
     lv_obj_t *label;        // Можно NULL, если надпись не меняется
