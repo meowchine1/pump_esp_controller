@@ -243,7 +243,7 @@ void dataProc(void) {
 		CLEAR_BIT(temp_state, ValveRetractActiv);
 	}
 	static uint8_t UnixTime_count = 0;
-	if (UnixTime_count > 20) {
+	if (++UnixTime_count > 20) {
 		UnixTime_count = 0;
 		if (format_time_mmddyyyy_hhmm_ampm(ui_data.unix_time, unix_time_str,
 										   sizeof(unix_time_str), true)) {
