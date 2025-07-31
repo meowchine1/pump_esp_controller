@@ -115,16 +115,17 @@ void app_main() {
 	esp_log_level_set("HTTP", ESP_LOG_INFO); 
 	esp_log_level_set("DISP", ESP_LOG_DEBUG); 
 	/*dimerm logs*/
-	esp_log_level_set("aspep", ESP_LOG_DEBUG);
+	//esp_log_level_set("aspep", ESP_LOG_DEBUG);
 	esp_log_level_set("DATA", ESP_LOG_DEBUG);
-	esp_log_level_set("MAXDATA", ESP_LOG_DEBUG);
+	//esp_log_level_set("UnixTime", ESP_LOG_INFO);
+	//esp_log_level_set("MAXDATA", ESP_LOG_DEBUG);
 	//esp_log_level_set("esp_netif_handlers", ESP_LOG_WARN);
 	//esp_log_level_set("WIFI", ESP_LOG_WARN);
 	//esp_log_level_set("wifi", ESP_LOG_WARN);
 	//esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
 	//esp_log_level_set("event", ESP_LOG_WARN);
 	
-	
+	init_timezone_texas_central();
 	calib_init();
 	mcp_uart_init();
 	response_sem = xSemaphoreCreateBinary();
@@ -140,7 +141,7 @@ void app_main() {
 	 * so on. NOTE: When not using Wi-Fi nor Bluetooth you can pin the guiTask
 	 * to core 0 */
 	xTaskCreatePinnedToCore(guiTask, "gui", 4096 , NULL, 0, NULL, 1);
-	
+
 	ble_wifi_coex_init(); 
 }
 

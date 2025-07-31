@@ -36,6 +36,7 @@ typedef struct {
     //uint16_t vref;
     uint16_t button_state;
     char debug_str[128];
+    uint32_t unix_time;
     
 } UiData_t;
 

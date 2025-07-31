@@ -96,7 +96,8 @@ void mcp_uart_init(void) {
     ESP_ERROR_CHECK(uart_param_config(UART_NUM, &uart_config));
     ESP_ERROR_CHECK(uart_set_pin(UART_NUM, TXD_PIN, RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
     ESP_ERROR_CHECK(uart_driver_install(UART_NUM, RX_BUF_SIZE * 2, 0, 20, &uart_evt_queue, 0));
-
+	gpio_set_pull_mode(RXD_PIN, GPIO_PULLUP_ENABLE);
+	gpio_set_pull_mode(TXD_PIN, GPIO_PULLUP_ENABLE);
     //ESP_ERROR_CHECK(uart_set_pin(UART_NUM, 17, 16, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
     ESP_LOGI("UART", "UART initialized");
 }
@@ -497,9 +498,9 @@ uint8_t mcp_stm_loop(void) {
       }
     } else if (ACK == aspep_packet.rx_data_type) {
       ESP_LOGD(LOG_TAG, "ACK %s %d %d", hexstring, Requested.type, Requested.status);
-      if(Requested.type == 1){
+      //if(Requested.type == 1){
 		decode_reg_values();  
-	  }
+	  //}
       check_command();
     } else {
       ESP_LOGD(LOG_TAG, "UNKNOWN TYPE %d  %s", (int)aspep_packet.rx_data_type,
