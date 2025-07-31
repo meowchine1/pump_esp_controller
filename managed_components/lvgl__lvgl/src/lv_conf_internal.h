@@ -774,7 +774,7 @@
     #ifdef CONFIG_LV_USE_MEM_MONITOR
         #define LV_USE_MEM_MONITOR CONFIG_LV_USE_MEM_MONITOR
     #else
-        #define LV_USE_MEM_MONITOR 1
+        #define LV_USE_MEM_MONITOR 0
     #endif
 #endif
 #if LV_USE_MEM_MONITOR
