@@ -40,6 +40,19 @@
 #include "string.h"
 #include "ui.h"
 
+#include "esp_heap_caps.h"
+
+#define LOG_TASK_RESOURCE_USAGE() do { \
+    TaskHandle_t handle = xTaskGetCurrentTaskHandle(); \
+    const char *task_name = pcTaskGetName(handle); \
+    size_t free_heap = heap_caps_get_free_size(MALLOC_CAP_INTERNAL); \
+    size_t min_heap = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL); \
+    size_t largest_block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL); \
+    UBaseType_t stack_hw = uxTaskGetStackHighWaterMark(handle); \
+    ESP_LOGI("RES_MON", "[%s] Heap: %d free / %d min / %d largest block, Stack left: %d words (%d bytes)", \
+        task_name, free_heap, min_heap, largest_block, stack_hw, stack_hw * sizeof(StackType_t)); \
+} while(0)
+
 #define UART_NUM UART_NUM_1
 
 // static const int RX_BUF_SIZE = 1024;
@@ -318,6 +331,8 @@ uint8_t decode_reg_values(void) {
 void mcp_rx_task(void *arg) {
     uart_event_t event;
     uint8_t rx_buffer[128];
+    int counter = 0;
+
     while (1) {
         if (xQueueReceive(uart_evt_queue, &event, portMAX_DELAY)) {
             if (event.type == UART_DATA) {
@@ -327,15 +342,18 @@ void mcp_rx_task(void *arg) {
                     memcpy(aspep_packet.rx_data, rx_buffer, len);
                     aspep_packet.rx_data_type = (uint32_t)(rx_buffer[0] & 0x0F);
 
-                    ESP_LOGI("RX", "Received %d bytes, type: 0x%02X", len, aspep_packet.rx_data_type);
-
-                    // Сигнал mcp_request_task, что ответ получен
                     xSemaphoreGive(response_sem);
                 }
+            }
+
+            if (++counter >= 100) {
+                counter = 0;
+                LOG_TASK_RESOURCE_USAGE();  // <-- лог каждые 100 событий
             }
         }
     }
 }
+
 
 void mcp_request_task(void *arg) {
     ESP_LOGI("REQ", "mcp_request_task started");

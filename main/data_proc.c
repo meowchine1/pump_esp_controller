@@ -25,8 +25,6 @@
 #include "bleprph.h"
 #include "my_http.h"
 
-
-
 #define DATA_POINTS 120
 extern uint16_t PressCalib;
 extern aspep_t aspep_packet;
