@@ -119,7 +119,7 @@ int mqtt_init() {
     BaseType_t xReturned;
 
     // Запуск задачи connection_monitor
-    xReturned = xTaskCreate(&connection_monitor_task, "connection_monitor", 4096, NULL, 5, &monitor_task_handle);
+    xReturned = xTaskCreate( connection_monitor_task, "connection_monitor", 4096, NULL, 5, &monitor_task_handle);
     if (xReturned != pdPASS) {
         ESP_LOGE(TAG, "Failed to create connection_monitor task");
         return 1;

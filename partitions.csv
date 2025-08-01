@@ -2,6 +2,6 @@
 # Note: если загрузчик увеличен — проверь оффсеты
 nvs,      data, nvs,     ,         0x6000,
 phy_init, data, phy,     ,         0x1000,
-factory,  app,  factory, ,         3500k,
-storage,  data, spiffs,  ,         3500k,
+factory,  app,  factory, ,         3500K,
+storage,  data, spiffs,  ,         3500K,
 wifi_nvs, data, nvs,   ,         0x10000,

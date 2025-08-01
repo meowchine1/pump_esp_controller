@@ -621,7 +621,7 @@ void check_wifi_task(void *arg) {
 
 void check_wifi() {
 	if (check_wifi_task_handle == NULL) {
-		BaseType_t xReturned = xTaskCreate(&check_wifi_task, "check_wifi_task",
+		BaseType_t xReturned = xTaskCreate( check_wifi_task, "check_wifi_task",
 										   4096, NULL, 5, &ble_task_handle);
 		if (xReturned != pdPASS) {
 			ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
@@ -839,7 +839,7 @@ TaskHandle_t check_nvs_task_handle = NULL;
 void test_nvs_write_ONLY_FOR_TEST(void) {
 	ESP_LOGI(TAG, " START test_nvs_write_ONLY_FOR_TEST" );
 	if (check_nvs_task_handle == NULL) {
-		BaseType_t xReturned = xTaskCreate(&test_nvs, "check_wifi_task", 4096,
+		BaseType_t xReturned = xTaskCreate( test_nvs, "check_wifi_task", 4096,
 										   NULL, 5, &check_nvs_task_handle);
 		if (xReturned != pdPASS) {
 			ESP_LOGE(TAG, "Failed to create check_nvs_task_handle");
