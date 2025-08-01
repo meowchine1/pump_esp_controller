@@ -553,20 +553,28 @@ void bleprph_host_task(void *param) {
 }
 
 TaskHandle_t ble_task_handle = NULL;
+
 void send_ble_task(void *arg) {
-	telemetry_notify();
-	ble_task_handle = NULL;
-	vTaskDelete(NULL);
+    telemetry_notify();
+    vTaskSuspend(NULL);  // Приостановить текущую задачу
 }
 
 void run_ble_task(void) {
-	if (ble_task_handle == NULL) {
-		BaseType_t xReturned = xTaskCreate(&send_ble_task, "ble_sender_task",
-										   512, NULL, 5, &ble_task_handle);
-		if (xReturned != pdPASS) {
-			ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
-		}
-	}
+    if (ble_task_handle == NULL) {
+        BaseType_t xReturned = xTaskCreate(send_ble_task, "ble_sender_task",
+                                           512, NULL, 5, &ble_task_handle);
+        if (xReturned != pdPASS) {
+            ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
+        }
+    } else {
+        // Если задача существует и приостановлена — возобновить её
+        eTaskState state = eTaskGetState(ble_task_handle);
+        if (state == eSuspended) {
+            vTaskResume(ble_task_handle);
+        } else {
+            ESP_LOGW(TAG, "BLE task exists but not suspended, state=%d", state);
+        }
+    }
 }
 
 TaskHandle_t check_wifi_task_handle = NULL;
