@@ -116,12 +116,14 @@ void http_sender_task(void *arg) {
 int http_create_task() {
 	if (http_sender_task_handle == NULL) {
 		BaseType_t xReturned =
-			xTaskCreate(http_sender_task, "http_sender_task", 10096, NULL, 5,
+			xTaskCreate(http_sender_task, "http_sender_task", 4096, NULL, 5,
 						&http_sender_task_handle);
 		if (xReturned != pdPASS) {
 			ESP_LOGE(TAG, "Failed to create HTTP http_sender_task %d", xReturned);
 			return 1;
 		}
+		UBaseType_t watermark = uxTaskGetStackHighWaterMark(NULL);
+		ESP_LOGI(TAG, "Stack high watermark: %u", watermark);
 	}
 
 	return 0;
