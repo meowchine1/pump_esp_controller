@@ -115,9 +115,9 @@ void app_main() {
 	esp_log_level_set("HTTP", ESP_LOG_INFO); 
 	esp_log_level_set("DISP", ESP_LOG_DEBUG); 
 	/*dimerm logs*/
-	//esp_log_level_set("aspep", ESP_LOG_DEBUG);
+	esp_log_level_set("aspep", ESP_LOG_DEBUG);
 	esp_log_level_set("DATA", ESP_LOG_DEBUG);
-	//esp_log_level_set("UnixTime", ESP_LOG_INFO);
+	esp_log_level_set("UnixTime", ESP_LOG_INFO);
 	//esp_log_level_set("MAXDATA", ESP_LOG_DEBUG);
 	//esp_log_level_set("esp_netif_handlers", ESP_LOG_WARN);
 	//esp_log_level_set("WIFI", ESP_LOG_WARN);
@@ -137,7 +137,7 @@ void app_main() {
 	 * Pinned task Otherwise there can be problem such as memory corruption and
 	 * so on. NOTE: When not using Wi-Fi nor Bluetooth you can pin the guiTask
 	 * to core 0 */
-	xTaskCreatePinnedToCore(guiTask, "gui", 8192 , NULL, 0, NULL, 1);
+	xTaskCreatePinnedToCore(guiTask, "gui", 6144 , NULL, 0, NULL, 1);
 
 	ble_wifi_coex_init(); 
 }

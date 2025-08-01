@@ -114,15 +114,16 @@ void http_sender_task(void *arg) {
 }
 
 int http_create_task() {
-	if (http_sender_task_handle == NULL) {
-		BaseType_t xReturned =
-			xTaskCreate(&http_sender_task, "http_sender_task", 10096, NULL, 5,
-						&http_sender_task_handle);
-		if (xReturned != pdPASS) {
-			ESP_LOGE(TAG, "Failed to create HTTP http_sender_task");
-			return 1;
-		}
-	}
+  if (http_sender_task_handle == NULL) {
+	  ESP_LOGI(TAG, "Free heap before task creation: %d", xPortGetFreeHeapSize());
+    BaseType_t xReturned =
+      xTaskCreate(http_sender_task, "http_sender_task", 6144, NULL, 5,
+            &http_sender_task_handle);
+    if (xReturned != pdPASS) {
+      ESP_LOGE(TAG, "Failed to create HTTP http_sender_task %d", xReturned);
+      return 1;
+    }
+  }
 
-	return 0;
+  return 0;
 }

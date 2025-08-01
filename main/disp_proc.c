@@ -137,39 +137,49 @@ void btn_event_handler(TouchButtonType btn_code) {
 }*/
 
 void ChangeButtonsStates(void) {
-	static uint16_t temp_elong = 0;
-    // Enable Motor Button
+    static uint16_t prev_button_state = 0xFFFF; // любое невозможное значение для гарантированного первого обновления
+    static uint16_t temp_elong = 0;
+
+    // Обновляем только при изменении
+    if (ui_data.button_state == prev_button_state)
+        return;  // Ничего не менялось — выходим
+
+    prev_button_state = ui_data.button_state; // Сохраняем новое состояние
+
+    // START/STOP MOTOR
     if (READ_BIT(ui_data.button_state, ButtonMotorDisp) == ButtonMotorDisp) {
- 	  lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
-      lv_label_set_text(ui_StartMotorLbl, "STOP\nMOTOR"); // изменение надписи
+        lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_label_set_text(ui_StartMotorLbl, "STOP\nMOTOR");
     } else {
-      // Disable Motor Button
-      lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
-      lv_label_set_text(ui_StartMotorLbl, "START\nMOTOR"); // изменение надписи
+        lv_obj_set_style_border_color(ui_StartMotorBtn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_label_set_text(ui_StartMotorLbl, "START\nMOTOR");
     }
 
-	if (READ_BIT(ui_data.button_state, ButtonElongDisp) == ButtonElongDisp) {
-		temp_elong |= ButtonElongDisp;
-		ESP_LOGD(TAG, "ButtonElongDispUP temp_elong %d", temp_elong);
-		lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(0xFF0000),
-									  LV_PART_MAIN | LV_STATE_DEFAULT);
-	} else {
-		if (READ_BIT(temp_elong, ButtonElongDisp) == ButtonElongDisp) {
-			CLEAR_BIT(temp_elong, ButtonElongDisp);
-			ESP_LOGD(TAG, "ButtonElongDispDOWN stemp_elong %d", temp_elong);
-		}
-		lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(0x00FF00),
-									  LV_PART_MAIN | LV_STATE_DEFAULT);
-	}
-	// Enable Retract Button
-    if (READ_BIT(ui_data.button_state, ButtonRetractDisp) == ButtonRetractDisp) {
-      lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
-	} else {
-      // Disable Retract Button
-      lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
+    // ELONG BUTTON (с временным флагом temp_elong)
+    if (READ_BIT(ui_data.button_state, ButtonElongDisp) == ButtonElongDisp) {
+        if ((temp_elong & ButtonElongDisp) == 0) {
+            temp_elong |= ButtonElongDisp;
+            ESP_LOGD(TAG, "ButtonElongDispUP temp_elong %d", temp_elong);
+            lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
+        }
+    } else {
+        if (READ_BIT(temp_elong, ButtonElongDisp) == ButtonElongDisp) {
+            CLEAR_BIT(temp_elong, ButtonElongDisp);
+            ESP_LOGD(TAG, "ButtonElongDispDOWN temp_elong %d", temp_elong);
+            lv_obj_set_style_border_color(ui_Valve1Btn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
+        }
     }
+
+    // RETRACT BUTTON
+    if (READ_BIT(ui_data.button_state, ButtonRetractDisp) == ButtonRetractDisp) {
+        lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
+    } else {
+        lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+
     ESP_LOGD(TAG, "DispState %04X", ui_data.button_state);
 }
+
 
 void btn_calib_pressure(void) {
 		calib_pressure_editing = 1;
