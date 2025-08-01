@@ -5,7 +5,7 @@
 void dataProc(void);
 void check_command(void);
 void create_data(void);
-
+void init_timezone_texas_central(void);
 //extern uint16_t CrossState;
 
 /** @addtogroup Exported_macros

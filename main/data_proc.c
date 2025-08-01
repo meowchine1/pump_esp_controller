@@ -1,6 +1,7 @@
 #include "aspep.h"
 #include "core/lv_disp.h"
 #include "core/lv_obj.h"
+#include "esp_rtc_time.h"
 #include "extra/widgets/chart/lv_chart.h"
 #include "data_proc.h"
 #include "disp_proc.h"
@@ -11,16 +12,18 @@
 #include "screens/ui_screenPump.h"
 #include "widgets/lv_slider.h"
 //#include <iomanip>
+#include <stdio.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <sys/_intsup.h>
 #include <math.h>
+#include <time.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/timers.h"
 
 #include "pump_data.h"
 #include "bleprph.h"
 #include "my_http.h"
-
-
 
 #define DATA_POINTS 120
 extern uint16_t PressCalib;
@@ -41,6 +44,12 @@ extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
  bool http_data_ready = 0;
  bool ble_data_ready = 0;
+bool MaxPressureFlag = 0;
+bool calib_pressure_editing;
+static bool CalibInit = 0;
+bool time_update_flag = 0;
+
+static bool CalibAlarm = 0;
  uint32_t ElongTime = 0;
  int16_t MaxPressure = 0; 
  uint32_t TorqueNm = 0;
@@ -53,11 +62,10 @@ extern uint32_t compute_header_crc(uint32_t headerPtr);
  //int32_t PWR = 0; 
  uint16_t mc_reg_value;
 uint16_t temp_pressure = 0;
-bool calib_pressure_editing;
-static bool CalibAlarm = 0;
-static bool CalibInit = 0;
-bool MaxPressureFlag = 0;
+TimerHandle_t timer;
 static const char *LOG_TAG = "DATA";
+char unix_time_str[32];
+
 //static const char *LOG_TAG1 = "presstest";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit  
   return (*C * 9 / 5) + 32;
@@ -67,17 +75,15 @@ void ElongStarted(void);
 void ElongStopted(void);
 void RetractStarted(void);
 void RetractStopted(void);
-
+bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time,
+                                    char *out, size_t out_size,
+                                    bool use_local);
 //lv_chart_series_t *pressure_series;
 //lv_chart_series_t *linear_series;
 
 //init series in UI screen
 //pressure_series = lv_chart_add_series(ui_Chart1, lv_color_hex(0xFF0018), LV_CHART_AXIS_SECONDARY_Y);;
 //linear_series = lv_chart_add_series(ui_Chart1, lv_color_hex(0x0C00FF), LV_CHART_AXIS_PRIMARY_Y);;
-
- 
-
- 
 
  UiData_t ui_data;  // shared data
  UiData_t temp;		// as buffer
@@ -88,75 +94,135 @@ static volatile bool ui_data_ready = false;
 static void ui_update_callback(void *user_data) {
     if (!ui_data_ready) return;
 
+    static typeof(ui_data) prev_data = {0};
     char str[64];
-    
-    sprintf(str, "%.2f", ui_data.torque);
-    lv_label_set_text(ui_TorqueNmValueLbl, str);
 
-    sprintf(str, "%d", ui_data.speed_rpm);
-    lv_label_set_text(ui_SpeedRPMLbl, str);
+    // torque
+    if (ui_data.torque != prev_data.torque) {
+        sprintf(str, "%.2f", ui_data.torque);
+        lv_label_set_text(ui_TorqueNmValueLbl, str);
+        prev_data.torque = ui_data.torque;
+    }
 
-    sprintf(str, "%d", ui_data.pressure_psi);
-    lv_label_set_text(ui_PressureVolLblpsi, str);
-    //lv_slider_set_value(ui_SliderPressure, ui_data.pressure_psi, LV_ANIM_OFF);
-		// Set CALIB pressure value
-	lv_label_set_text(ui_lblPressureCalib1,str);
-	
-	sprintf(str, "%d", ui_data.pressure_threshold);
-    lv_label_set_text(ui_PressureThreshold, str);
-	if(!calib_pressure_editing)
-	    lv_label_set_text(uic_lblPressureCalib, str);
+    // speed_rpm
+    if (ui_data.speed_rpm != prev_data.speed_rpm) {
+        sprintf(str, "%d", ui_data.speed_rpm);
+        lv_label_set_text(ui_SpeedRPMLbl, str);
+        prev_data.speed_rpm = ui_data.speed_rpm;
+    }
 
-    sprintf(str, "%d°\n%d°", ui_data.oil_temp_c, ui_data.oil_temp_f);
-    lv_label_set_text(ui_LabelOilTemperature, str);
-    lv_slider_set_value(ui_SliderOilTemperature, ui_data.oil_temp_c, LV_ANIM_OFF);
+    // pressure_psi
+    if (ui_data.pressure_psi != prev_data.pressure_psi) {
+        sprintf(str, "%d", ui_data.pressure_psi);
+        lv_label_set_text(ui_PressureVolLblpsi, str);
+        lv_label_set_text(ui_lblPressureCalib1, str);
+        prev_data.pressure_psi = ui_data.pressure_psi;
+    }
 
-    sprintf(str, "%d°\n%d°", ui_data.motor_temp_c, ui_data.motor_temp_f);
-    lv_label_set_text(ui_LabelMotorTemperature, str);
-    lv_slider_set_value(ui_SliderMotorTemperature, ui_data.motor_temp_c, LV_ANIM_OFF);
+    // pressure_threshold
+    if (ui_data.pressure_threshold != prev_data.pressure_threshold) {
+        sprintf(str, "%d", ui_data.pressure_threshold);
+        lv_label_set_text(ui_PressureThreshold, str);
+        if (!calib_pressure_editing)
+            lv_label_set_text(uic_lblPressureCalib, str);
+        prev_data.pressure_threshold = ui_data.pressure_threshold;
+    }
 
-    sprintf(str, "%d°\n%d°", ui_data.board_temp, (ui_data.board_temp * 9 / 5 + 32));
-    lv_label_set_text(ui_LabelBoardTemperature, str);
-    lv_slider_set_value(ui_SliderBoardTemperature, ui_data.board_temp, LV_ANIM_OFF);
+    // oil temp
+    if (ui_data.oil_temp_c != prev_data.oil_temp_c || ui_data.oil_temp_f != prev_data.oil_temp_f) {
+        sprintf(str, "%d°\n%d°", ui_data.oil_temp_c, ui_data.oil_temp_f);
+        lv_label_set_text(ui_LabelOilTemperature, str);
+        lv_slider_set_value(ui_SliderOilTemperature, ui_data.oil_temp_c, LV_ANIM_OFF);
+        prev_data.oil_temp_c = ui_data.oil_temp_c;
+        prev_data.oil_temp_f = ui_data.oil_temp_f;
+    }
 
-    lv_obj_set_x(ui_Piston, (int16_t)((365 * ui_data.flow_cm / 22.5F)-185));
-    lv_slider_set_value(ui_SliderLinear, (int32_t)(ui_data.flow_cm * 10), LV_ANIM_OFF);
+    // motor temp
+    if (ui_data.motor_temp_c != prev_data.motor_temp_c || ui_data.motor_temp_f != prev_data.motor_temp_f) {
+        sprintf(str, "%d°\n%d°", ui_data.motor_temp_c, ui_data.motor_temp_f);
+        lv_label_set_text(ui_LabelMotorTemperature, str);
+        lv_slider_set_value(ui_SliderMotorTemperature, ui_data.motor_temp_c, LV_ANIM_OFF);
+        prev_data.motor_temp_c = ui_data.motor_temp_c;
+        prev_data.motor_temp_f = ui_data.motor_temp_f;
+    }
 
-	static bool tempAlarm = 0;
-	if ((tempAlarm == 0) && (CalibAlarm == 1)){
-		tempAlarm = 1;
-		lv_obj_set_style_text_color(ui_PressureThreshold, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
-	} else if (((tempAlarm == 1) && (CalibAlarm == 0))) {
-		tempAlarm = 0;
-		lv_obj_set_style_text_color(ui_PressureThreshold, lv_color_hex(0xFFFF00), LV_PART_MAIN | LV_STATE_DEFAULT);
-	}
-    sprintf(str, "%.1f", ui_data.flow_cm);
-    lv_label_set_text(ui_FlowCmLbl, str);
-    sprintf(str, "%.2f", ui_data.flow_in);
-    lv_label_set_text(ui_FlowInchLbl, str);
+    // board temp
+    if (ui_data.board_temp != prev_data.board_temp) {
+        sprintf(str, "%d°\n%d°", ui_data.board_temp, (ui_data.board_temp * 9 / 5 + 32));
+        lv_label_set_text(ui_LabelBoardTemperature, str);
+        lv_slider_set_value(ui_SliderBoardTemperature, ui_data.board_temp, LV_ANIM_OFF);
+        prev_data.board_temp = ui_data.board_temp;
+    }
 
-    sprintf(str, "%dv", ui_data.battery_mv);
-    lv_label_set_text(ui_BatteryVolumeLbl, str);
-    
-    sprintf(str, "Elong %.2f", ((float)ui_data.elong_time_millis)/1000);
-    lv_label_set_text(ui_LinearLbl, str);
-    
-    if (MaxPressureFlag){
-		sprintf(str, "Max %d", MaxPressure);
-    	lv_label_set_text(ui_PressureThresholdSetLevel, str);
-	}else{
-		sprintf(str, "Set Level");
-    	lv_label_set_text(ui_PressureThresholdSetLevel, str);
-	}
-	int32_t time_in_tens_of_s = esp_timer_get_time() / 100000; 
-	sprintf(str, "%.1f", (float)(time_in_tens_of_s)/10);
-	lv_label_set_text(ui_Label1,str);
-    //lv_label_set_text(ui_Data, ui_data.debug_str);
-    
-    //if (ui_btn_ready) {
-	//	ui_btn_ready = false;
-		ChangeButtonsStates();
-	//}
+    // flow_cm
+    if (ui_data.flow_cm != prev_data.flow_cm) {
+        lv_obj_set_x(ui_Piston, (int16_t)((365 * ui_data.flow_cm / 22.5F)-185));
+        lv_slider_set_value(ui_SliderLinear, (int32_t)(ui_data.flow_cm * 10), LV_ANIM_OFF);
+        sprintf(str, "%.1f", ui_data.flow_cm);
+        lv_label_set_text(ui_FlowCmLbl, str);
+        prev_data.flow_cm = ui_data.flow_cm;
+    }
+
+    // flow_in
+    if (ui_data.flow_in != prev_data.flow_in) {
+        sprintf(str, "%.2f", ui_data.flow_in);
+        lv_label_set_text(ui_FlowInchLbl, str);
+        prev_data.flow_in = ui_data.flow_in;
+    }
+
+    // battery_mv
+    if (ui_data.battery_mv != prev_data.battery_mv) {
+        sprintf(str, "%dv", ui_data.battery_mv);
+        lv_label_set_text(ui_BatteryVolumeLbl, str);
+        prev_data.battery_mv = ui_data.battery_mv;
+    }
+
+    // elong_time_millis
+    if (ui_data.elong_time_millis != prev_data.elong_time_millis) {
+        sprintf(str, "Elong %.2f", ((float)ui_data.elong_time_millis)/1000);
+        lv_label_set_text(ui_LinearLbl, str);
+        prev_data.elong_time_millis = ui_data.elong_time_millis;
+    }
+
+    // MaxPressureFlag
+    static int prev_max_flag = -1;
+    static int prev_max_pressure = -1;
+    if (MaxPressureFlag != prev_max_flag || MaxPressure != prev_max_pressure) {
+        if (MaxPressureFlag) {
+            sprintf(str, "Max %d", MaxPressure);
+        } else {
+            sprintf(str, "Set Level");
+        }
+        lv_label_set_text(ui_PressureThresholdSetLevel, str);
+        prev_max_flag = MaxPressureFlag;
+        prev_max_pressure = MaxPressure;
+    }
+
+    // цвет при срабатывании тревоги
+    static bool tempAlarm = 0;
+    if ((tempAlarm == 0) && (CalibAlarm == 1)){
+        tempAlarm = 1;
+        lv_obj_set_style_text_color(ui_PressureThreshold, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
+    } else if (((tempAlarm == 1) && (CalibAlarm == 0))) {
+        tempAlarm = 0;
+        lv_obj_set_style_text_color(ui_PressureThreshold, lv_color_hex(0xFFFF00), LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+
+    // Обновление времени
+    static int32_t last_time_in_tens = -1;
+    int32_t time_in_tens_of_s = esp_timer_get_time() / 100000;
+    if (time_in_tens_of_s != last_time_in_tens) {
+        sprintf(str, "%.1f", (float)(time_in_tens_of_s)/10);
+        lv_label_set_text(ui_Label1, str);
+        last_time_in_tens = time_in_tens_of_s;
+    }
+
+    if (time_update_flag){
+        lv_label_set_text(ui_Data, unix_time_str);
+        time_update_flag = 0;
+    }
+
+    ChangeButtonsStates(); // Можно обернуть тоже в проверку, если нужно
 
     ui_data_ready = false;  // сброс флага
 }
@@ -199,14 +265,18 @@ void dataProc(void) {
     temp.elong_time_millis = aspep_packet.regs[10].value;
     temp.torque = (float)aspep_packet.regs[11].value / 1000;
     temp.board_temp = aspep_packet.regs[12].value;
-
 	union {
 	    uint32_t u32;
 	    float f32;
 	} u;
-	u.u32 = ((uint32_t)aspep_packet.regs[13].value << 16) | (uint32_t)aspep_packet.regs[14].value;
+	u.u32 = ((uint32_t)aspep_packet.regs[13].value);// << 16) | (uint32_t)aspep_packet.regs[14].value;
 	temp.power = u.f32;
-
+//Time field
+	temp.unix_time = aspep_packet.regs[15].value; // << 16) | (uint32_t)aspep_packet.regs[16].value;
+	//ESP_LOGD(LOG_TAG, "UnixTime-  15 %d 16 %d",aspep_packet.regs[15].value, aspep_packet.regs[16].value);
+	//ESP_LOGD("TIME", "UnixTime-  %d ", temp.unix_time);
+	//temp.unix_time = 1753956090;
+//----------
 	if ((READ_BIT(temp_state, ValveElongActiv) == 0) &&
 		(READ_BIT(temp.button_state, ValveElongActiv) == ValveElongActiv)) {
 			// EVENT Elongation Started 
@@ -229,12 +299,21 @@ void dataProc(void) {
 		RetractStopted();
 		CLEAR_BIT(temp_state, ValveRetractActiv);
 	}
+	static uint8_t UnixTime_count = 0;
+	if (++UnixTime_count > 20) {
+		UnixTime_count = 0;
+		if (format_time_mmddyyyy_hhmm_ampm(ui_data.unix_time, unix_time_str,
+										   sizeof(unix_time_str), true)) {
+			//ESP_LOGD("TIME", "UnixTime  %d to %s", ui_data.unix_time, unix_time_str);
+			time_update_flag = 1;
+		} else {
+			//ESP_LOGD("TIME", "Time Error");
+		}
+	}
 	ui_data = temp;
     ui_data_ready = true;
 
-
-	run_ble_task();
-	//ble_data_ready = 1;
+	run_ble_task();	//ble_data_ready = 1;
     lv_async_call(ui_update_callback, NULL);
 }
 
@@ -302,7 +381,7 @@ void create_data(void) { //ToDataProc
     aspep_packet.regs[len++].id = MC_REG_HEATS_TEMP;
     aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER; // 32 bit
     aspep_packet.regs[len++].id = MC_REG_FAULTS_FLAGS; // 32 bit
-    aspep_packet.regs[len++].id = MC_REG_STATUS; // 8 bit 
+    aspep_packet.regs[len++].id = MC_REG_UNIX_TIME; // 32 bit 
     //    arrangement required //7001 motor power
     aspep_packet.regs_nums = len;
     ESP_LOGD(LOG_TAG, "REGISTERS");
@@ -413,7 +492,7 @@ void ElongStopted(void){
 	TorqueNm = temp.torque;
 	ElongTime = temp.elong_time_millis;
 	http_create_task(); 
-	ESP_LOGD("MAXDATA","%d %d %d %d %.2f %d %d %d %d %d", temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV, MaxLflow, To, Tm, Tb, TorqueNm, ElongTime);
+	ESP_LOGD(LOG_TAG,"%d %d %d %d %.2f %d %d %d %d %d", temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV, MaxLflow, To, Tm, Tb, TorqueNm, ElongTime);
 }
 void RetractStarted(void){
 	MaxPressureFlag = 0; // 
@@ -425,4 +504,37 @@ void RetractStarted(void){
 }
 void RetractStopted(void){
 	
+}
+
+void init_timezone_texas_central(void)
+{
+    // CST=UTC-6, CDT=UTC-5
+    // Переходы: 2-е воскресенье марта 02:00 и 1-е воскресенье ноября 02:00
+    setenv("TZ", "CST6CDT,M3.2.0/2,M11.1.0/2", 1);
+    tzset();
+}
+
+
+// Форматирует время в "MM/DD/YYYY HH:MM AM".
+// Если use_local == true — использует локальную зону (нужен корректный TZ + tzset()).
+// Если use_local == false — выводит в UTC.
+// Возвращает true при успехе.
+bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time,
+                                    char *out, size_t out_size,
+                                    bool use_local)
+{
+    if (!out || out_size == 0) return false;
+
+    time_t t = (time_t)unix_time;
+    struct tm tmv;
+
+    if (use_local) {
+        if (localtime_r(&t, &tmv) == NULL) return false;
+    } else {
+        if (gmtime_r(&t, &tmv) == NULL) return false;
+    }
+
+    // %m 01..12, %d 01..31, %Y 4-значный год, %I 01..12, %M 00..59, %p AM/PM
+    size_t n = strftime(out, out_size, "%m/%d/%Y %I:%M %p", &tmv);
+    return n > 0;
 }
