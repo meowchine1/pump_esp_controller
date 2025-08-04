@@ -871,9 +871,6 @@ void ble_wifi_coex_init() {
 	wifi_init_sta();
 
 	check_wifi();
-
-	 
-	// run_internet_task();
 	ret = nimble_port_init();
 	if (ret != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to init nimble %d ", ret);

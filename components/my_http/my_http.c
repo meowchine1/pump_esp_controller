@@ -105,12 +105,12 @@ void http_sender_task(void *arg) {
     if ((bits & WIFI_CONNECTED_BIT)) {
         ESP_LOGI(TAG, "wifi connected successfully, send");
         http_rest_with_url();
-        wifi_disconnect();
+        //wifi_disconnect();
     } else {
         ESP_LOGI(TAG, "wifi does not connected successfully");
     }
 
-    vTaskSuspend(NULL);
+    vTaskDelete(NULL);
 }
 
 int http_create_task() {
@@ -122,14 +122,7 @@ int http_create_task() {
             ESP_LOGE(TAG, "Failed to create HTTP http_sender_task %d", xReturned);
             return 1;
         }
-    } else {
-        eTaskState state = eTaskGetState(http_sender_task_handle);
-        if (state == eSuspended) {
-            vTaskResume(http_sender_task_handle);
-        } else {
-            ESP_LOGW(TAG, "http_sender_task exists but not suspended, state=%d", state);
-        }
-    }
+    }  
 
     return 0;
 }

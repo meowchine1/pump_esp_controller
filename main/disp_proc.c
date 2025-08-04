@@ -42,7 +42,7 @@ extern bool ble_data_ready;
 extern bool calib_pressure_editing;
 uint16_t PressCalib = 0; 
 uint16_t psi_input = 0;
-extern int run_internet_task(void);
+ 
 extern bool MaxPressureFlag;
 extern bool executed;
 
