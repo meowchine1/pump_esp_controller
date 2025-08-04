@@ -82,31 +82,26 @@ void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }
 void http_sender_task(void *arg) {
 
 	ESP_LOGI(TAG, "http_sender_task start");
+	http_rest_with_url();
 
 	EventBits_t bits =
 		xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
-							pdTRUE, pdMS_TO_TICKS(3000));
-
-	ESP_LOGI(TAG, "WIFI_CONNECTED_BIT=%d bits=%d  bits & WIFI_CONNECTED_BIT=%d",
-			 WIFI_CONNECTED_BIT, bits, bits & WIFI_CONNECTED_BIT);
-
+							pdTRUE, pdMS_TO_TICKS(0));
 	if (!(bits & WIFI_CONNECTED_BIT)) {
-		esp_err_t err = esp_wifi_connect();
-		if (err != ESP_OK) {
-			ESP_LOGE(TAG, "esp_wifi_connect failed: %s", esp_err_to_name(err));
+		esp_wifi_connect();
+		bits = xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT,
+								   pdFALSE, pdTRUE, pdMS_TO_TICKS(4000));
+
+		if ((bits & WIFI_CONNECTED_BIT)) {
+			ESP_LOGI(TAG, "wifi connected successfully, send");
+			http_rest_with_url();
+
+		} else {
+			ESP_LOGI(TAG, "wifi does not connected successfully");
 		}
- 
-	}
-
-	bits = xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
-							   pdTRUE, pdMS_TO_TICKS(10000));
-
-	if ((bits & WIFI_CONNECTED_BIT)) {
-		ESP_LOGI(TAG, "wifi connected successfully, send");
-		http_rest_with_url();
 
 	} else {
-		ESP_LOGI(TAG, "wifi does not connected successfully");
+		http_rest_with_url();
 	}
 
 	vTaskDelete(NULL);
