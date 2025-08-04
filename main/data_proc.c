@@ -229,7 +229,7 @@ static void ui_update_callback(void *user_data) {
     ui_data_ready = false;  // сброс флага
 }
 
-
+extern void run_ble_task(void);
 void dataProc(void) {
  	static uint16_t temp_state = 0;
 	//static uint64_t old_time = 0;
