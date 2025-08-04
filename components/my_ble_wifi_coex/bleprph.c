@@ -574,7 +574,7 @@ void run_ble_task(void) {
 			ble_task_is_suspended = false;
 		}
 	} else {
- 
+
 		eTaskState state = eTaskGetState(ble_task_handle);
 		if ((state == eSuspended) || (ble_task_is_suspended)) {
 			vTaskResume(ble_task_handle);
@@ -800,7 +800,7 @@ esp_err_t connect_to_wifi(const char *ssid, const char *password) {
 	return ESP_OK;
 }
 
-void test_nvs(void *arg) {
+/*void test_nvs(void *arg) {
 	char *ssid = "KATE";
 	char *password = "123";
 	save_wifi_credentials(ssid, password);
@@ -817,9 +817,9 @@ void test_nvs(void *arg) {
 
 		vTaskDelay(pdMS_TO_TICKS(5000)); // ждать перед следующей проверкой
 	}
-}
+}*/
 
-TaskHandle_t check_nvs_task_handle = NULL;
+/*TaskHandle_t check_nvs_task_handle = NULL;
 void test_nvs_write_ONLY_FOR_TEST(void) {
 	ESP_LOGI(TAG, " START test_nvs_write_ONLY_FOR_TEST");
 	if (check_nvs_task_handle == NULL) {
@@ -829,7 +829,7 @@ void test_nvs_write_ONLY_FOR_TEST(void) {
 			ESP_LOGE(TAG, "Failed to create check_nvs_task_handle");
 		}
 	}
-}
+}*/
 
 void ble_wifi_coex_init() {
 	int rc;
@@ -843,13 +843,6 @@ void ble_wifi_coex_init() {
 	}
 	ESP_ERROR_CHECK(ret);
 
-	ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
-	wifi_init_sta();
-
-	//check_wifi();
-	ESP_ERROR_CHECK(esp_wifi_start());
-
-	// run_internet_task();
 	ret = nimble_port_init();
 	if (ret != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to init nimble %d ", ret);
@@ -871,6 +864,12 @@ void ble_wifi_coex_init() {
 	/* XXX Need to have template for store */
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
+
+	ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
+	wifi_init_sta(); // настройка Wi-Fi (esp_wifi_set_mode, конфигурация и т.д.)
+	ESP_ERROR_CHECK(esp_wifi_start()); // запускает Wi-Fi драйвер
+	ESP_ERROR_CHECK(
+		esp_wifi_connect()); // инициирует подключение к точке доступа
 
 	// test_nvs_write_ONLY_FOR_TEST();
 }
