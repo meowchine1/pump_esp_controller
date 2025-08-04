@@ -196,6 +196,8 @@ void wifi_init_sta(void) {
 	   ESP_EVENT_ANY_ID, instance_any_id));
 	   vEventGroupDelete(s_wifi_event_group);*/
 }
+
+
 #ifdef ping_test
 static void cmd_ping_on_ping_success(esp_ping_handle_t hdl, void *args) {
 	uint8_t ttl;

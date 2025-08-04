@@ -76,13 +76,9 @@ static void http_rest_with_url(void) {
 
 	esp_http_client_cleanup(client);
 }
-void wifi_connect( ) {
+ 
 
-	ESP_ERROR_CHECK(esp_wifi_start());
-	// При необходимости esp_wifi_connect(); если не auto-connect
-}
-
-void wifi_disconnect() { ESP_ERROR_CHECK(esp_wifi_stop()); }
+void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }
 
 void http_sender_task(void *arg) {
 
@@ -96,12 +92,13 @@ void http_sender_task(void *arg) {
 			 WIFI_CONNECTED_BIT, bits, bits & WIFI_CONNECTED_BIT);
 
 	if (!(bits & WIFI_CONNECTED_BIT)) {
-		wifi_connect();
+		esp_wifi_connect();
+
 		ESP_LOGI(TAG, "wifi_connect called");
 	}
 
 	bits = xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
-							   pdTRUE, pdMS_TO_TICKS(3000));
+							   pdTRUE, pdMS_TO_TICKS(10000));
 
 	if ((bits & WIFI_CONNECTED_BIT)) {
 		ESP_LOGI(TAG, "wifi connected successfully, send");
