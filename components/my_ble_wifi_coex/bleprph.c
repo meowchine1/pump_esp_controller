@@ -197,7 +197,6 @@ void wifi_init_sta(void) {
 	   vEventGroupDelete(s_wifi_event_group);*/
 }
 
-
 #ifdef ping_test
 static void cmd_ping_on_ping_success(esp_ping_handle_t hdl, void *args) {
 	uint8_t ttl;
@@ -553,39 +552,7 @@ void bleprph_host_task(void *param) {
 
 	nimble_port_freertos_deinit();
 }
-
-TaskHandle_t ble_task_handle = NULL;
-volatile bool ble_task_is_suspended = false;
-
-void send_ble_task(void *arg) {
-	while (1) {
-		telemetry_notify();
-
-		vTaskSuspend(ble_task_handle); // Приостановить текущую задачу
-		ble_task_is_suspended = true;
-	}
-}
-
-void run_ble_task(void) {
-	if (ble_task_handle == NULL) {
-		BaseType_t xReturned = xTaskCreate(send_ble_task, "ble_sender_task",
-										   4096, NULL, 5, &ble_task_handle);
-		if (xReturned != pdPASS) {
-			ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
-		} else {
-			ble_task_is_suspended = false;
-		}
-	} else {
-
-		eTaskState state = eTaskGetState(ble_task_handle);
-		if ((state == eSuspended) || (ble_task_is_suspended)) {
-			vTaskResume(ble_task_handle);
-			ble_task_is_suspended = false;
-		} else {
-			ESP_LOGW(TAG, "BLE task exists but not suspended, state=%d", state);
-		}
-	}
-}
+ 
 
 /*TaskHandle_t check_wifi_task_handle = NULL;
 void check_wifi_task(void *arg) {
@@ -835,6 +802,32 @@ void test_nvs_write_ONLY_FOR_TEST(void) {
 }
 #endif
 
+static TimerHandle_t ble_timer_handle = NULL;
+void ble_timer_callback(TimerHandle_t xTimer) {
+    telemetry_notify();
+}
+
+void ble_timer_start(void) {
+    if (ble_timer_handle == NULL) {
+        ble_timer_handle = xTimerCreate("ble_timer", pdMS_TO_TICKS(250), pdTRUE, NULL, ble_timer_callback);
+        if (ble_timer_handle == NULL) {
+            ESP_LOGE(TAG, "Failed to create BLE timer");
+            return;
+        }
+    }
+    if (xTimerStart(ble_timer_handle, 0) != pdPASS) {
+        ESP_LOGE(TAG, "Failed to start BLE timer");
+    }
+}
+
+void ble_timer_stop(void) {
+    if (ble_timer_handle != NULL) {
+        xTimerStop(ble_timer_handle, 0);
+    }
+}
+
+
+
 void ble_wifi_coex_init() {
 	int rc;
 
@@ -869,9 +862,11 @@ void ble_wifi_coex_init() {
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
 
+	ble_timer_start();
+
 	ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
 	wifi_init_sta(); // настройка Wi-Fi (esp_wifi_set_mode, конфигурация и т.д.)
- 
+
 #ifdef TEST_NVS
 	test_nvs_write_ONLY_FOR_TEST();
 #endif

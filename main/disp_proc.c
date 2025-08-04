@@ -37,7 +37,6 @@ extern UiData_t ui_data;
 extern uint16_t mc_reg_value;
 extern uint16_t temp_pressure;
 uint8_t state_lvgl_screens = 0;
-extern bool http_data_ready;
 extern bool ble_data_ready;
 extern bool calib_pressure_editing;
 uint16_t PressCalib = 0; 

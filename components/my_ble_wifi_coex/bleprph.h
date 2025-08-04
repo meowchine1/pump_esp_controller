@@ -9,7 +9,6 @@
 #define MAIN_BLEPRPH_H_
 
 
-void ble_wifi_coex_init(void);
-void run_ble_task(void);
+void ble_wifi_coex_init(void); 
 
 #endif /* MAIN_BLEPRPH_H_ */
