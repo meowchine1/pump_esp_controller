@@ -107,6 +107,11 @@ void uart_write(const char *data) {
  **********************/
 
 void app_main() {
+	// Memory usage debug
+	ESP_LOGI("MEM", "Heap before GUI init: %d", esp_get_free_heap_size());
+	ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
+	ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+	
 	ESP_LOGI(TAG, "START MAIN");
 	/*meowchine1 allowed log*/
 	esp_log_level_set("*", ESP_LOG_ERROR);      // По умолчанию только ошибки
