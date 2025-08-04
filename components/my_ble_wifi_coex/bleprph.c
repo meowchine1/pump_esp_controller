@@ -35,10 +35,9 @@
 #include "lwip/sockets.h"
 #include "lwip/sys.h"
 
-#include "networkInterface.h"
-
+#include "networkInterface.h" 
 #include "gatt_svr.h"
-
+ 
 /*
 You should define in sdkconfig this parameters:
 
@@ -72,18 +71,9 @@ esp_err_t connect_to_wifi(const char *ssid, const char *password);
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
 esp_err_t get_password_by_ssid(const char *ssid, char *password_out);
 void tets_nvs(void);
-
-/* FreeRTOS event group to signal when we are connected*/
+ 
 EventGroupHandle_t s_wifi_event_group;
-
-/* The event group allows multiple bits for each event, but we only care about
- * two events:
- * - we are connected to the AP with an IP
- * - we failed to connect after the maximum amount of retries */
-#include "networkInterface.h"
-
 static const char *TAG = "wifi_prph_coex";
-
 static int s_retry_num = 0;
 
 static void event_handler(void *arg, esp_event_base_t event_base,
@@ -125,8 +115,6 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 		ESP_LOGI(TAG, "Got IP Address: " IPSTR, IP2STR(&event->ip_info.ip));
 
 		s_retry_num = 0;
-
-		// Очистить бит ошибки, установить бит подключения
 		xEventGroupClearBits(s_wifi_event_group, WIFI_FAIL_BIT);
 		xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
 	}
@@ -832,15 +820,15 @@ void ble_wifi_coex_init() {
 	int rc;
 
 	/* Initialize NVS — it is used to store PHY calibration data */
-	esp_err_t ret = nvs_flash_init();
+	/*esp_err_t ret = nvs_flash_init();
 	if (ret == ESP_ERR_NVS_NO_FREE_PAGES ||
 		ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
 		ESP_ERROR_CHECK(nvs_flash_erase());
 		ret = nvs_flash_init();
 	}
-	ESP_ERROR_CHECK(ret);
+	ESP_ERROR_CHECK(ret);*/
 
-	ret = nimble_port_init();
+	esp_err_t ret = nimble_port_init();
 	if (ret != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to init nimble %d ", ret);
 		return;
