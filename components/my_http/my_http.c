@@ -29,12 +29,6 @@
 #define MAX_HTTP_OUTPUT_BUFFER 2048
 static const char *TAG = "HTTP";
 
-TaskHandle_t http_task_handle = NULL;
-TaskHandle_t http_monitor_task_handle = NULL;
-TaskHandle_t http_sender_task_handle = NULL;
-// static bool http_running = false;
-// static bool send_http = false;
-
 extern EventGroupHandle_t s_wifi_event_group;
 extern bool http_data_ready;
 // External sensor data
@@ -80,43 +74,40 @@ static void http_rest_with_url(void) {
 void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }
 
 void http_sender_task(void *arg) {
-
-	ESP_LOGI(TAG, "http_sender_task start");
 	http_rest_with_url();
+	ESP_LOGI(TAG, "http_sender_task start");
 
-	EventBits_t bits =
-		xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
-							pdTRUE, pdMS_TO_TICKS(0));
-	if (!(bits & WIFI_CONNECTED_BIT)) {
-		esp_wifi_connect();
-		bits = xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT,
-								   pdFALSE, pdTRUE, pdMS_TO_TICKS(4000));
+	/*	EventBits_t bits =
+			xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
+								pdTRUE, pdMS_TO_TICKS(0));
+		if (!(bits & WIFI_CONNECTED_BIT)) {
+			esp_wifi_connect();
+			bits = xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT,
+									   pdFALSE, pdTRUE, pdMS_TO_TICKS(4000));
 
-		if ((bits & WIFI_CONNECTED_BIT)) {
-			ESP_LOGI(TAG, "wifi connected successfully, send");
-			http_rest_with_url();
+			if ((bits & WIFI_CONNECTED_BIT)) {
+				ESP_LOGI(TAG, "wifi connected successfully, send");
+				http_rest_with_url();
+
+			} else {
+				ESP_LOGI(TAG, "wifi does not connected successfully");
+			}
 
 		} else {
-			ESP_LOGI(TAG, "wifi does not connected successfully");
-		}
-
-	} else {
-		http_rest_with_url();
-	}
+			http_rest_with_url();
+		}*/
 
 	vTaskDelete(NULL);
 }
 
 int http_create_task() {
-	if (http_sender_task_handle == NULL) {
-		BaseType_t xReturned =
-			xTaskCreate(http_sender_task, "http_sender_task", 6144, NULL, 5,
-						&http_sender_task_handle);
-		if (xReturned != pdPASS) {
-			ESP_LOGE(TAG, "Failed to create HTTP http_sender_task %d",
-					 xReturned);
-			return 1;
-		}
+
+	BaseType_t xReturned =
+		xTaskCreate(http_sender_task, "http_sender_task", 6144, NULL, 5, NULL);
+	if (xReturned != pdPASS) {
+		ESP_LOGE(TAG, "Failed to create HTTP http_sender_task %d", xReturned);
+		return 1;
 	}
+
 	return 0;
 }
