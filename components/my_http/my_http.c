@@ -124,28 +124,6 @@ int http_create_task() {
 					 xReturned);
 			return 1;
 		}
-	}  
-    if ((bits & WIFI_CONNECTED_BIT)) {
-        ESP_LOGI(TAG, "wifi connected successfully, send");
-        http_rest_with_url();
-        //wifi_disconnect();
-    } else {
-        ESP_LOGI(TAG, "wifi does not connected successfully");
-    }
-
-    vTaskDelete(NULL);
-}
-
-int http_create_task() {
-    if (http_sender_task_handle == NULL) {
-        BaseType_t xReturned =
-            xTaskCreate(http_sender_task, "http_sender_task", 4096, NULL, 5,
-                        &http_sender_task_handle);
-        if (xReturned != pdPASS) {
-            ESP_LOGE(TAG, "Failed to create HTTP http_sender_task %d", xReturned);
-            return 1;
-        }
-    }  
-
+	}
 	return 0;
 }
