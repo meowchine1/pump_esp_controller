@@ -28,16 +28,14 @@
 #include "nvs_flash.h"
 #include "ping/ping_sock.h"
 #include <string.h>
-
 #include "lwip/err.h"
 #include "lwip/inet.h"
 #include "lwip/netdb.h"
 #include "lwip/sockets.h"
 #include "lwip/sys.h"
-
-#include "networkInterface.h" 
+#include "networkInterface.h"
 #include "gatt_svr.h"
- 
+
 /*
 You should define in sdkconfig this parameters:
 
@@ -60,13 +58,12 @@ You should define in sdkconfig this parameters:
 #define EXAMPLE_PING_INTERVAL 1
 
 extern TaskHandle_t internet_task_handle;
-// extern bool send_wifi;
+ 
 extern bool telemetry_notify_enabled;
 static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
 static uint8_t own_addr_type;
 uint8_t mac[6];
-
-// wifi new
+ 
 esp_err_t connect_to_wifi(const char *ssid, const char *password);
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
 esp_err_t get_password_by_ssid(const char *ssid, char *password_out);
@@ -87,11 +84,8 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			ESP_LOGI(TAG, "Wi-Fi started, connecting to AP...");
 			esp_wifi_connect();
 			break;
-
 		case WIFI_EVENT_STA_DISCONNECTED:
 			ESP_LOGW(TAG, "Wi-Fi disconnected");
-
-			// Очистить бит соединения
 			xEventGroupClearBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
 
 			if (s_retry_num < CONFIG_ESP_MAXIMUM_RETRY) {
@@ -111,9 +105,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 		}
 	} else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
 		ip_event_got_ip_t *event = (ip_event_got_ip_t *)event_data;
-
 		ESP_LOGI(TAG, "Got IP Address: " IPSTR, IP2STR(&event->ip_info.ip));
-
 		s_retry_num = 0;
 		xEventGroupClearBits(s_wifi_event_group, WIFI_FAIL_BIT);
 		xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
@@ -122,9 +114,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 
 void wifi_init_sta(void) {
 	s_wifi_event_group = xEventGroupCreate();
-
 	ESP_ERROR_CHECK(esp_netif_init());
-
 	ESP_ERROR_CHECK(esp_event_loop_create_default());
 	esp_netif_create_default_wifi_sta();
 
@@ -143,11 +133,6 @@ void wifi_init_sta(void) {
 			{
 				.ssid = CONFIG_ESP_WIFI_SSID,
 				.password = CONFIG_ESP_WIFI_PASSWORD,
-				/* Setting a password implies station will connect to all
-				 * security modes including WEP/WPA. However these modes are
-				 * deprecated and not advisable to be used. In case your Access
-				 * point doesn't support WPA2, these mode can be enabled by
-				 * commenting below line */
 				.threshold.authmode = WIFI_AUTH_WPA2_PSK,
 			},
 	};
@@ -157,16 +142,10 @@ void wifi_init_sta(void) {
 	ESP_ERROR_CHECK(esp_wifi_start());
 
 	ESP_LOGI(TAG, "wifi_init_sta finished.");
-
-	/* Waiting until either the connection is established (WIFI_CONNECTED_BIT)
-	 * or connection failed for the maximum number of re-tries (WIFI_FAIL_BIT).
-	 * The bits are set by event_handler() (see above) */
 	EventBits_t bits = xEventGroupWaitBits(s_wifi_event_group,
 										   WIFI_CONNECTED_BIT | WIFI_FAIL_BIT,
 										   pdFALSE, pdFALSE, portMAX_DELAY);
 
-	/* xEventGroupWaitBits() returns the bits before the call returned, hence we
-	 * can test which event actually happened. */
 	if (bits & WIFI_CONNECTED_BIT) {
 		ESP_LOGI(TAG, "connected to ap SSID:%s password:%s",
 				 CONFIG_ESP_WIFI_SSID, CONFIG_ESP_WIFI_PASSWORD);
@@ -176,13 +155,6 @@ void wifi_init_sta(void) {
 	} else {
 		ESP_LOGE(TAG, "UNEXPECTED EVENT");
 	}
-
-	/* The event will not be processed after unregister */
-	/*   ESP_ERROR_CHECK(esp_event_handler_instance_unregister(IP_EVENT,
-	   IP_EVENT_STA_GOT_IP, instance_got_ip));
-	   ESP_ERROR_CHECK(esp_event_handler_instance_unregister(WIFI_EVENT,
-	   ESP_EVENT_ANY_ID, instance_any_id));
-	   vEventGroupDelete(s_wifi_event_group);*/
 }
 
 #ifdef ping_test
@@ -512,7 +484,6 @@ static void bleprph_on_reset(int reason) {
 
 static void bleprph_on_sync(void) {
 	int rc;
-
 	rc = ble_hs_util_ensure_addr(0);
 	assert(rc == 0);
 
@@ -522,7 +493,6 @@ static void bleprph_on_sync(void) {
 		ESP_LOGE(TAG, "error determining address type; rc=%d", rc);
 		return;
 	}
-
 	/* Printing ADDR */
 	uint8_t addr_val[6] = {0};
 	rc = ble_hs_id_copy_addr(own_addr_type, addr_val, NULL);
@@ -535,41 +505,23 @@ static void bleprph_on_sync(void) {
 
 void bleprph_host_task(void *param) {
 	ESP_LOGI(TAG, "BLE Host Task Started");
-	/* This function will return only when nimble_port_stop() is executed */
 	nimble_port_run();
-
 	nimble_port_freertos_deinit();
 }
  
-
-/*TaskHandle_t check_wifi_task_handle = NULL;
-void check_wifi_task(void *arg) {
-
-	while (1) {
-		EventBits_t bits =
-			xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
-								pdTRUE, pdMS_TO_TICKS(3000));
-
-		if (!(bits & WIFI_CONNECTED_BIT)) {
-			ESP_LOGD(TAG, "WiFi not connected, try to reconnect...");
-			esp_wifi_connect();
-		}
-
-		vTaskDelay(pdMS_TO_TICKS(3000)); // ждать перед следующей проверкой
-	}
+void send_ble_task(void *arg) {
+	telemetry_notify();
+	vTaskDelete(NULL);
 }
 
-void check_wifi() {
-	if (check_wifi_task_handle == NULL) {
-		BaseType_t xReturned =
-			xTaskCreate(check_wifi_task, "check_wifi_task", 4096, NULL, 5,
-						&check_wifi_task_handle);
-		if (xReturned != pdPASS) {
-			ESP_LOGE(TAG, "Failed to create check_wifi_task");
-		}
+void run_ble_task(void) {
+	BaseType_t xReturned =
+		xTaskCreate(send_ble_task, "ble_sender_task", 4096, NULL, 5, NULL);
+	if (xReturned != pdPASS) {
+		ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
 	}
 }
-*/
+ 
 #define WIFI_NAMESPACE "wifi_nvs"
 #define WIFI_KEY_SSID "ssid"
 #define WIFI_KEY_PASS "pass"
@@ -790,45 +742,19 @@ void test_nvs_write_ONLY_FOR_TEST(void) {
 }
 #endif
 
-static TimerHandle_t ble_timer_handle = NULL;
-void ble_timer_callback(TimerHandle_t xTimer) {
-    telemetry_notify();
-}
-
-void ble_timer_start(void) {
-    if (ble_timer_handle == NULL) {
-        ble_timer_handle = xTimerCreate("ble_timer", pdMS_TO_TICKS(250), pdTRUE, NULL, ble_timer_callback);
-        if (ble_timer_handle == NULL) {
-            ESP_LOGE(TAG, "Failed to create BLE timer");
-            return;
-        }
-    }
-    if (xTimerStart(ble_timer_handle, 0) != pdPASS) {
-        ESP_LOGE(TAG, "Failed to start BLE timer");
-    }
-}
-
-void ble_timer_stop(void) {
-    if (ble_timer_handle != NULL) {
-        xTimerStop(ble_timer_handle, 0);
-    }
-}
-
-
-
 void ble_wifi_coex_init() {
 	int rc;
 
 	/* Initialize NVS — it is used to store PHY calibration data */
-	/*esp_err_t ret = nvs_flash_init();
+	esp_err_t ret = nvs_flash_init();
 	if (ret == ESP_ERR_NVS_NO_FREE_PAGES ||
 		ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
 		ESP_ERROR_CHECK(nvs_flash_erase());
 		ret = nvs_flash_init();
 	}
-	ESP_ERROR_CHECK(ret);*/
+	ESP_ERROR_CHECK(ret);
 
-	esp_err_t ret = nimble_port_init();
+	ret = nimble_port_init();
 	if (ret != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to init nimble %d ", ret);
 		return;
@@ -849,8 +775,6 @@ void ble_wifi_coex_init() {
 	/* XXX Need to have template for store */
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
-
-	ble_timer_start();
 
 	ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
 	wifi_init_sta(); // настройка Wi-Fi (esp_wifi_set_mode, конфигурация и т.д.)
