@@ -18,6 +18,7 @@
 #include "driver/gpio.h"
 #include "driver/uart.h"
 #include "esp_freertos_hooks.h"
+#include "esp_heap_caps.h"
 #include "esp_log_level.h"
 #include "esp_system.h"
 #include "esp_timer.h"
@@ -107,11 +108,6 @@ void uart_write(const char *data) {
  **********************/
 
 void app_main() {
-	// Memory usage debug
-	ESP_LOGI("MEM", "Heap before GUI init: %d", esp_get_free_heap_size());
-	ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
-	ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
-	
 	ESP_LOGI(TAG, "START MAIN");
 	/*meowchine1 allowed log*/
 	esp_log_level_set("*", ESP_LOG_ERROR);      // По умолчанию только ошибки
@@ -124,6 +120,7 @@ void app_main() {
 	
 	//esp_log_level_set("aspep", ESP_LOG_DEBUG);
 	esp_log_level_set("DATA", ESP_LOG_DEBUG);
+	esp_log_level_set("MEM", ESP_LOG_INFO);
 	esp_log_level_set("UnixTime", ESP_LOG_INFO);
 	//esp_log_level_set("MAXDATA", ESP_LOG_DEBUG);
 	//esp_log_level_set("esp_netif_handlers", ESP_LOG_WARN);
@@ -131,16 +128,26 @@ void app_main() {
 	//esp_log_level_set("wifi", ESP_LOG_WARN);
 	//esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
 	//esp_log_level_set("event", ESP_LOG_WARN);
+	// Memory usage debug
+	ESP_LOGI("MEM", "Heap before CALIB init: %d", esp_get_free_heap_size());
+	ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
+	ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
 	
 	init_timezone_texas_central();
 	calib_init();
+	ESP_LOGI("MEM", "Heap before MCP init: %d", esp_get_free_heap_size());
+	ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
+	ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
 	mcp_uart_init();
 	response_sem = xSemaphoreCreateBinary();
 	 
-    xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 4096, NULL, 9, NULL);
+    xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3, NULL);
 
     //xTaskCreate(mcp_rx_task, "mcp_rx_task", 6144, NULL, 10, NULL);
     //xTaskCreate(mcp_request_task, "mcp_request_task", 4096, NULL, 9, NULL);
+	ESP_LOGI("MEM", "Heap before COEXIST init: %d", esp_get_free_heap_size());
+	ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
+	ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
 
 	ble_wifi_coex_init(); 
 
@@ -148,12 +155,16 @@ void app_main() {
 	 * Pinned task Otherwise there can be problem such as memory corruption and
 	 * so on. NOTE: When not using Wi-Fi nor Bluetooth you can pin the guiTask
 	 * to core 0 */
-	xTaskCreatePinnedToCore(guiTask, "gui", 4096 , NULL, 0, NULL, 1);
+	ESP_LOGI("MEM", "Heap before GUI init: %d", esp_get_free_heap_size());
+	ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
+	ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+	xTaskCreatePinnedToCore(guiTask, "gui", 8092 , NULL, 0, NULL, 1);
+	
+	ESP_LOGI("MEM", "Heap after GUI init: %d", esp_get_free_heap_size());
+	ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
+	ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+	
 }
-
-
-   
-
 
 /* Creates a semaphore to handle concurrent call to lvgl stuff
  * If you wish to call *any* lvgl function from other threads/tasks
@@ -170,8 +181,8 @@ static void guiTask(void *pvParameter) {
 	/* Initialize SPI or I2C bus used by the drivers */
 	lvgl_driver_init();
 
-	lv_color_t *buf1 =
-		heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_DMA);
+	lv_color_t *buf1 =	heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_DMA);
+
 	assert(buf1 != NULL);
 
 	/* Use double buffered when not working with monochrome displays */
