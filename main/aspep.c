@@ -106,16 +106,19 @@ void mcp_uart_init(void) {
         .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
         .source_clk = UART_SCLK_DEFAULT,
     };
+
     ESP_ERROR_CHECK(uart_param_config(UART_NUM, &uart_config));
     ESP_ERROR_CHECK(uart_set_pin(UART_NUM, TXD_PIN, RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
-    ESP_ERROR_CHECK(uart_driver_install(UART_NUM, RX_BUF_SIZE * 2, 0, 20, &uart_evt_queue, 0));
-	gpio_set_pull_mode(RXD_PIN, GPIO_PULLUP_ENABLE);
-	gpio_set_pull_mode(TXD_PIN, GPIO_PULLUP_ENABLE);
-    //ESP_ERROR_CHECK(uart_set_pin(UART_NUM, 17, 16, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
+
+    // RX: 2x буфер, TX: 256 байт, очередь событий: 20 элементов
+    ESP_ERROR_CHECK(uart_driver_install(UART_NUM, RX_BUF_SIZE * 2, 256, 20, &uart_evt_queue, 0));
+
+    // Подтяжка только на RX
+    gpio_set_pull_mode(RXD_PIN, GPIO_PULLUP_ENABLE);
+    //gpio_set_pull_mode(TXD_PIN, GPIO_PULLUP_DISABLE);
+
     ESP_LOGI("UART", "UART initialized");
 }
-
-
 
 
 static uint8_t const CRC4_Lookup8[] = {
@@ -327,7 +330,7 @@ uint8_t decode_reg_values(void) {
   dataProc();
   return 1;
 }
-
+/*
 void mcp_rx_task(void *arg) {
     uart_event_t event;
     uint8_t rx_buffer[128];
@@ -374,6 +377,40 @@ void mcp_request_task(void *arg) {
 	esp_task_wdt_delete(NULL);
     vTaskDelete(NULL);
 }
+*/
+void mcp_transaction_task(void *arg) {
+    uart_event_t event;
+    uint8_t rx_buffer[128];
+    TickType_t last_tx_time = 0;
+
+    ESP_LOGI("MCP", "Transaction task started");
+    while (1) {
+        TickType_t now = xTaskGetTickCount();
+        if (now - last_tx_time >= pdMS_TO_TICKS(550)) {
+            mcp_stm_loop();  // Отправка запроса
+            last_tx_time = now;
+        }
+
+        if (xQueueReceive(uart_evt_queue, &event, pdMS_TO_TICKS(50))) {
+            if (event.type == UART_DATA) {
+                int len = uart_read_bytes(UART_NUM, rx_buffer, sizeof(rx_buffer), 20 / portTICK_PERIOD_MS);
+                if (len > 0) {
+                    // Обработка полученных данных
+                    aspep_packet.rx_data_length = len;
+                    memcpy(aspep_packet.rx_data, rx_buffer, len);
+                    aspep_packet.rx_data_type = (uint32_t)(rx_buffer[0] & 0x0F);
+                    ESP_LOGI("MCP", "Response received");
+
+                    // После получения ответа сбрасываем таймер повторной отправки
+                    last_tx_time = xTaskGetTickCount();  // Ожидание следующего запроса 550 мс
+                }
+            }
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(10));  // Минимальный интервал между итерациями
+    }
+}
+
 /*
 void mcp_read_task(void *arg) {
     ESP_LOGI(LOG_TAG, "mcp_read_task started");

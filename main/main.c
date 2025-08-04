@@ -111,11 +111,13 @@ void app_main() {
 	/*meowchine1 allowed log*/
 	esp_log_level_set("*", ESP_LOG_ERROR);      // По умолчанию только ошибки
 	esp_log_level_set("wifi_prph_coex", ESP_LOG_INFO); 
-	//esp_log_level_set("GATT", ESP_LOG_INFO);   
+	esp_log_level_set("GATT", ESP_LOG_INFO);   
 	esp_log_level_set("HTTP", ESP_LOG_INFO); 
 	esp_log_level_set("DISP", ESP_LOG_DEBUG); 
 	/*dimerm logs*/
-	esp_log_level_set("aspep", ESP_LOG_DEBUG);
+	
+	
+	//esp_log_level_set("aspep", ESP_LOG_DEBUG);
 	esp_log_level_set("DATA", ESP_LOG_DEBUG);
 	esp_log_level_set("UnixTime", ESP_LOG_INFO);
 	//esp_log_level_set("MAXDATA", ESP_LOG_DEBUG);
@@ -129,9 +131,11 @@ void app_main() {
 	calib_init();
 	mcp_uart_init();
 	response_sem = xSemaphoreCreateBinary();
+	 
+    xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 4096, NULL, 9, NULL);
 
-    xTaskCreate(mcp_rx_task, "mcp_rx_task", 6144, NULL, 10, NULL);
-    xTaskCreate(mcp_request_task, "mcp_request_task", 4096, NULL, 9, NULL);
+    //xTaskCreate(mcp_rx_task, "mcp_rx_task", 6144, NULL, 10, NULL);
+    //xTaskCreate(mcp_request_task, "mcp_request_task", 4096, NULL, 9, NULL);
 
 	/* If you want to use a task to create the graphic, you NEED to create a
 	 * Pinned task Otherwise there can be problem such as memory corruption and

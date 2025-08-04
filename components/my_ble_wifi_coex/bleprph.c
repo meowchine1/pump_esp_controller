@@ -55,8 +55,8 @@ You should define in sdkconfig this parameters:
 //  #define CONFIG_ESP_WIFI_SSID 		"Verizon-RC400L-EA",
 //  #define CONFIG_ESP_WIFI_PASSWORD   "44424f4f",
 
-//#define CONFIG_ESP_WIFI_SSID		"WiFi-DOM.ru-8698"
-//#define CONFIG_ESP_WIFI_PASSWORD   "cjbavXX72K"
+// #define CONFIG_ESP_WIFI_SSID		"WiFi-DOM.ru-8698"
+// #define CONFIG_ESP_WIFI_PASSWORD   "cjbavXX72K"
 
 #define EXAMPLE_PING_INTERVAL 1
 
@@ -553,28 +553,37 @@ void bleprph_host_task(void *param) {
 }
 
 TaskHandle_t ble_task_handle = NULL;
+volatile bool ble_task_is_suspended = false;
 
 void send_ble_task(void *arg) {
-    telemetry_notify();
-    vTaskSuspend(NULL);  // Приостановить текущую задачу
+	while (1) {
+		telemetry_notify();
+
+		vTaskSuspend(ble_task_handle); // Приостановить текущую задачу
+		ble_task_is_suspended = true;
+	}
 }
 
 void run_ble_task(void) {
-    if (ble_task_handle == NULL) {
-        BaseType_t xReturned = xTaskCreate(send_ble_task, "ble_sender_task",
-                                           512, NULL, 5, &ble_task_handle);
-        if (xReturned != pdPASS) {
-            ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
-        }
-    } else {
-        // Если задача существует и приостановлена — возобновить её
-        eTaskState state = eTaskGetState(ble_task_handle);
-        if (state == eSuspended) {
-            vTaskResume(ble_task_handle);
-        } else {
-            ESP_LOGW(TAG, "BLE task exists but not suspended, state=%d", state);
-        }
-    }
+	if (ble_task_handle == NULL) {
+		BaseType_t xReturned = xTaskCreate(send_ble_task, "ble_sender_task",
+										   4096, NULL, 5, &ble_task_handle);
+		if (xReturned != pdPASS) {
+			ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
+		} else {
+			ble_task_is_suspended = false;
+		}
+	} else {
+		 
+		// Если задача существует и приостановлена — возобновить её
+		eTaskState state = eTaskGetState(ble_task_handle);
+		if ((state == eSuspended) || (ble_task_is_suspended)) {
+			vTaskResume(ble_task_handle);
+			ble_task_is_suspended = false;
+		} else {
+			ESP_LOGW(TAG, "BLE task exists but not suspended, state=%d", state);
+		}
+	}
 }
 
 TaskHandle_t check_wifi_task_handle = NULL;
@@ -629,8 +638,8 @@ void check_wifi_task(void *arg) {
 
 void check_wifi() {
 	if (check_wifi_task_handle == NULL) {
-		BaseType_t xReturned = xTaskCreate( check_wifi_task, "check_wifi_task",
-										   512 , NULL, 5, &ble_task_handle);
+		BaseType_t xReturned = xTaskCreate(check_wifi_task, "check_wifi_task",
+										   4096, NULL, 5, &ble_task_handle);
 		if (xReturned != pdPASS) {
 			ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
 		}
@@ -838,16 +847,16 @@ void test_nvs(void *arg) {
 		} else {
 			ESP_LOGE(TAG, "Failed to get password. err=0x%x\n", err);
 		}
-		
+
 		vTaskDelay(pdMS_TO_TICKS(5000)); // ждать перед следующей проверкой
 	}
 }
 
 TaskHandle_t check_nvs_task_handle = NULL;
 void test_nvs_write_ONLY_FOR_TEST(void) {
-	ESP_LOGI(TAG, " START test_nvs_write_ONLY_FOR_TEST" );
+	ESP_LOGI(TAG, " START test_nvs_write_ONLY_FOR_TEST");
 	if (check_nvs_task_handle == NULL) {
-		BaseType_t xReturned = xTaskCreate( test_nvs, "check_wifi_task", 512 ,
+		BaseType_t xReturned = xTaskCreate(test_nvs, "check_wifi_task", 4096,
 										   NULL, 5, &check_nvs_task_handle);
 		if (xReturned != pdPASS) {
 			ESP_LOGE(TAG, "Failed to create check_nvs_task_handle");
@@ -872,7 +881,6 @@ void ble_wifi_coex_init() {
 
 	check_wifi();
 
-	 
 	// run_internet_task();
 	ret = nimble_port_init();
 	if (ret != ESP_OK) {
@@ -895,6 +903,6 @@ void ble_wifi_coex_init() {
 	/* XXX Need to have template for store */
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
-	
-	//test_nvs_write_ONLY_FOR_TEST();
+
+	// test_nvs_write_ONLY_FOR_TEST();
 }

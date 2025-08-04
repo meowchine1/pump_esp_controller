@@ -313,7 +313,7 @@ void dataProc(void) {
 	ui_data = temp;
     ui_data_ready = true;
 
-	run_ble_task();	//ble_data_ready = 1;
+	//run_ble_task();	//ble_data_ready = 1;
     lv_async_call(ui_update_callback, NULL);
 }
 
