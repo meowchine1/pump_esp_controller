@@ -23,7 +23,7 @@
 
 #include "pump_data.h"
 #include "bleprph.h"
-#include "my_http.h"
+ 
 
 #define DATA_POINTS 120
 extern uint16_t PressCalib;
@@ -65,6 +65,8 @@ uint16_t temp_pressure = 0;
 TimerHandle_t timer;
 static const char *LOG_TAG = "DATA";
 char unix_time_str[32];
+
+extern int run_internet_task(void);
 
 //static const char *LOG_TAG1 = "presstest";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit  
@@ -491,7 +493,9 @@ void ElongStopted(void){
 	Tb = temp.board_temp;
 	TorqueNm = temp.torque;
 	ElongTime = temp.elong_time_millis;
-	http_create_task(); 
+	
+	run_internet_task();
+ 
 	ESP_LOGD(LOG_TAG,"%d %d %d %d %.2f %d %d %d %d %d", temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV, MaxLflow, To, Tm, Tb, TorqueNm, ElongTime);
 }
 void RetractStarted(void){
