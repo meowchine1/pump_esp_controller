@@ -142,13 +142,13 @@ void app_main() {
     //xTaskCreate(mcp_rx_task, "mcp_rx_task", 6144, NULL, 10, NULL);
     //xTaskCreate(mcp_request_task, "mcp_request_task", 4096, NULL, 9, NULL);
 
+	ble_wifi_coex_init(); 
+
 	/* If you want to use a task to create the graphic, you NEED to create a
 	 * Pinned task Otherwise there can be problem such as memory corruption and
 	 * so on. NOTE: When not using Wi-Fi nor Bluetooth you can pin the guiTask
 	 * to core 0 */
-	xTaskCreatePinnedToCore(guiTask, "gui", 6144 , NULL, 0, NULL, 1);
-
-	ble_wifi_coex_init(); 
+	xTaskCreatePinnedToCore(guiTask, "gui", 4096 , NULL, 0, NULL, 1);
 }
 
 
