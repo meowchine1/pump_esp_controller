@@ -574,8 +574,7 @@ void run_ble_task(void) {
 			ble_task_is_suspended = false;
 		}
 	} else {
-
-		// Если задача существует и приостановлена — возобновить её
+ 
 		eTaskState state = eTaskGetState(ble_task_handle);
 		if ((state == eSuspended) || (ble_task_is_suspended)) {
 			vTaskResume(ble_task_handle);
@@ -586,7 +585,7 @@ void run_ble_task(void) {
 	}
 }
 
-TaskHandle_t check_wifi_task_handle = NULL;
+/*TaskHandle_t check_wifi_task_handle = NULL;
 void check_wifi_task(void *arg) {
 
 	while (1) {
@@ -613,7 +612,7 @@ void check_wifi() {
 		}
 	}
 }
-
+*/
 #define WIFI_NAMESPACE "wifi_nvs"
 #define WIFI_KEY_SSID "ssid"
 #define WIFI_KEY_PASS "pass"
@@ -847,7 +846,7 @@ void ble_wifi_coex_init() {
 	ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
 	wifi_init_sta();
 
-	check_wifi();
+	//check_wifi();
 	ESP_ERROR_CHECK(esp_wifi_start());
 
 	// run_internet_task();

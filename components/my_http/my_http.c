@@ -76,7 +76,7 @@ static void http_rest_with_url(void) {
 
 	esp_http_client_cleanup(client);
 }
-void wifi_connect(void) {
+void wifi_connect( ) {
 
 	ESP_ERROR_CHECK(esp_wifi_start());
 	// При необходимости esp_wifi_connect(); если не auto-connect
