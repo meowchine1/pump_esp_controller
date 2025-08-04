@@ -574,7 +574,7 @@ void run_ble_task(void) {
 			ble_task_is_suspended = false;
 		}
 	} else {
-		 
+
 		// Если задача существует и приостановлена — возобновить её
 		eTaskState state = eTaskGetState(ble_task_handle);
 		if ((state == eSuspended) || (ble_task_is_suspended)) {
@@ -587,10 +587,7 @@ void run_ble_task(void) {
 }
 
 TaskHandle_t check_wifi_task_handle = NULL;
-
 void check_wifi_task(void *arg) {
-	wifi_ap_record_t ap_info;
-	uint16_t ap_count = 0;
 
 	while (1) {
 		EventBits_t bits =
@@ -598,50 +595,21 @@ void check_wifi_task(void *arg) {
 								pdTRUE, pdMS_TO_TICKS(3000));
 
 		if (!(bits & WIFI_CONNECTED_BIT)) {
-			ESP_LOGW(TAG, "WiFi disconnected, trying to reconnect...");
-
-			// Настроим точечное сканирование по SSID
-			wifi_scan_config_t scan_config = {
-				.ssid = (const uint8_t *)CONFIG_ESP_WIFI_SSID,
-				.bssid = NULL,
-				.channel = 0,
-				.show_hidden = true,
-				.scan_type = WIFI_SCAN_TYPE_ACTIVE,
-				.scan_time = {.active = {.min = 100, .max = 300}}};
-
-			if (esp_wifi_scan_start(&scan_config, true) == ESP_OK &&
-				esp_wifi_scan_get_ap_num(&ap_count) == ESP_OK && ap_count > 0) {
-
-				ESP_LOGI(TAG, "Target network '%s' found. Reconnecting...",
-						 CONFIG_ESP_WIFI_SSID);
-
-				wifi_config_t wifi_config = {0};
-				strcpy((char *)wifi_config.sta.ssid, CONFIG_ESP_WIFI_SSID);
-				strcpy((char *)wifi_config.sta.password,
-					   CONFIG_ESP_WIFI_PASSWORD);
-
-				esp_wifi_disconnect(); // отключим текущую попытку (если есть)
-				esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
-				esp_wifi_connect();
-
-			} else {
-				ESP_LOGE(TAG, "Target SSID '%s' not found",
-						 CONFIG_ESP_WIFI_SSID);
-			}
-		} else {
-			ESP_LOGD(TAG, "WiFi still connected");
+			ESP_LOGD(TAG, "WiFi not connected, try to reconnect...");
+			esp_wifi_connect();
 		}
 
-		vTaskDelay(pdMS_TO_TICKS(5000)); // ждать перед следующей проверкой
+		vTaskDelay(pdMS_TO_TICKS(3000)); // ждать перед следующей проверкой
 	}
 }
 
 void check_wifi() {
 	if (check_wifi_task_handle == NULL) {
-		BaseType_t xReturned = xTaskCreate(check_wifi_task, "check_wifi_task",
-										   4096, NULL, 5, &ble_task_handle);
+		BaseType_t xReturned =
+			xTaskCreate(check_wifi_task, "check_wifi_task", 4096, NULL, 5,
+						&check_wifi_task_handle);
 		if (xReturned != pdPASS) {
-			ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
+			ESP_LOGE(TAG, "Failed to create check_wifi_task");
 		}
 	}
 }
@@ -880,6 +848,7 @@ void ble_wifi_coex_init() {
 	wifi_init_sta();
 
 	check_wifi();
+	ESP_ERROR_CHECK(esp_wifi_start());
 
 	// run_internet_task();
 	ret = nimble_port_init();

@@ -76,7 +76,7 @@ static void http_rest_with_url(void) {
 
 	esp_http_client_cleanup(client);
 }
-void wifi_connect() {
+void wifi_connect(void) {
 
 	ESP_ERROR_CHECK(esp_wifi_start());
 	// При необходимости esp_wifi_connect(); если не auto-connect
@@ -106,7 +106,7 @@ void http_sender_task(void *arg) {
 	if ((bits & WIFI_CONNECTED_BIT)) {
 		ESP_LOGI(TAG, "wifi connected successfully, send");
 		http_rest_with_url();
-		wifi_disconnect();
+		
 	} else {
 		ESP_LOGI(TAG, "wifi does not connected successfully");
 	}
