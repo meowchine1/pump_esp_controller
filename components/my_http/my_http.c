@@ -124,7 +124,6 @@ int http_create_task() {
 					 xReturned);
 			return 1;
 		}
-	}  
-
+	}
 	return 0;
 }
