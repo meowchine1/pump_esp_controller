@@ -75,7 +75,7 @@ static void create_demo_application(void);
  **********************/
  
 
-extern SemaphoreHandle_t response_sem;
+//extern SemaphoreHandle_t response_sem;
 
 /*#define UART_NUM UART_NUM_1
 #define BUF_SIZE (1024)
@@ -128,42 +128,22 @@ void app_main() {
 	//esp_log_level_set("wifi", ESP_LOG_WARN);
 	//esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
 	//esp_log_level_set("event", ESP_LOG_WARN);
+
 	// Memory usage debug
-	ESP_LOGI("MEM", "Heap before CALIB init: %d", esp_get_free_heap_size());
-	ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
-	ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+	//ESP_LOGI("MEM", "Heap before CALIB init: %d", esp_get_free_heap_size());
+	//ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
+	//ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
 	
 	init_timezone_texas_central();
 	calib_init();
-	ESP_LOGI("MEM", "Heap before MCP init: %d", esp_get_free_heap_size());
-	ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
-	ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
-	mcp_uart_init();
-	response_sem = xSemaphoreCreateBinary();
+	//response_sem = xSemaphoreCreateBinary();
 	 
-    xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3, NULL);
-
-    //xTaskCreate(mcp_rx_task, "mcp_rx_task", 6144, NULL, 10, NULL);
-    //xTaskCreate(mcp_request_task, "mcp_request_task", 4096, NULL, 9, NULL);
-	ESP_LOGI("MEM", "Heap before COEXIST init: %d", esp_get_free_heap_size());
-	ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
-	ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
 
 	ble_wifi_coex_init(); 
-
-	/* If you want to use a task to create the graphic, you NEED to create a
-	 * Pinned task Otherwise there can be problem such as memory corruption and
-	 * so on. NOTE: When not using Wi-Fi nor Bluetooth you can pin the guiTask
-	 * to core 0 */
-	ESP_LOGI("MEM", "Heap before GUI init: %d", esp_get_free_heap_size());
-	ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
-	ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
 	xTaskCreatePinnedToCore(guiTask, "gui", 8092 , NULL, 0, NULL, 1);
-	
-	ESP_LOGI("MEM", "Heap after GUI init: %d", esp_get_free_heap_size());
-	ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
-	ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
-	
+	mcp_uart_init();
+    xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3, NULL);
+
 }
 
 /* Creates a semaphore to handle concurrent call to lvgl stuff
