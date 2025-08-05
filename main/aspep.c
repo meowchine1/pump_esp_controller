@@ -73,7 +73,7 @@ static inline uint32_t __bswap_32(uint32_t x) {
 }
 
 static QueueHandle_t uart_evt_queue;
-SemaphoreHandle_t response_sem;
+//SemaphoreHandle_t response_sem;
 
  
 request_status_t Requested = {

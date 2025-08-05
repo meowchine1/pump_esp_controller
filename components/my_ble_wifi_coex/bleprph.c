@@ -84,6 +84,10 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			ESP_LOGI(TAG, "Wi-Fi started, connecting to AP...");
 			esp_wifi_connect();
 			break;
+		case WIFI_EVENT_STA_CONNECTED:
+			ESP_LOGI(TAG, "Wi-Fi connected to AP");
+			
+			break;	
 		case WIFI_EVENT_STA_DISCONNECTED:
 			ESP_LOGW(TAG, "Wi-Fi disconnected");
 			xEventGroupClearBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
@@ -98,7 +102,15 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 				xEventGroupSetBits(s_wifi_event_group, WIFI_FAIL_BIT);
 			}
 			break;
-
+		case WIFI_EVENT_HOME_CHANNEL_CHANGE:
+		    ESP_LOGW(TAG, "Wi-Fi home channel changed");
+		
+		    // Здесь можно добавить логику для обработки перехода на другой канал.
+		    // Например, переподключение или обновление состояний, если это необходимо:
+		    // esp_wifi_disconnect();
+		    // esp_wifi_connect();
+		
+			break;
 		default:
 			ESP_LOGW(TAG, "Unhandled WIFI_EVENT id: %ld", event_id);
 			break;

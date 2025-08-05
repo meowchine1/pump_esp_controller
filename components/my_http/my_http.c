@@ -33,8 +33,30 @@ extern EventGroupHandle_t s_wifi_event_group;
 extern bool http_data_ready;
 // External sensor data
 
-esp_err_t _http_event_handler(esp_http_client_event_t *evt) { return ESP_OK; }
+//esp_err_t _http_event_handler(esp_http_client_event_t *evt) { return ESP_OK; }
+esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
+    switch (evt->event_id) {
+    case HTTP_EVENT_ON_DATA:
+        if (!esp_http_client_is_chunked_response(evt->client)) {
+            // evt->user_data должен быть заранее выделен (что ты уже сделал)
+            char *buffer = (char *)evt->user_data;
 
+            // Проверка на выход за пределы буфера не реализована — добавим:
+            int copy_len = evt->data_len;
+            int buffer_len = MAX_HTTP_OUTPUT_BUFFER;
+
+            if (copy_len > buffer_len - 1)
+                copy_len = buffer_len - 1;
+
+            memcpy(buffer, evt->data, copy_len);
+            buffer[copy_len] = 0;  // null-terminate
+        }
+        break;
+    default:
+        break;
+    }
+    return ESP_OK;
+}
 static void http_rest_with_url(void) {
 	char response[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};
 
