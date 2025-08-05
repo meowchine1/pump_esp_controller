@@ -74,8 +74,8 @@ static void http_rest_with_url(void) {
 void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }
 
 void http_sender_task(void *arg) {
-	http_rest_with_url();
 	ESP_LOGI(TAG, "http_sender_task start");
+	http_rest_with_url();
 
 	/*	EventBits_t bits =
 			xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
