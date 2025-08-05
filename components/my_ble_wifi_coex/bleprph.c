@@ -19,23 +19,24 @@
 
 /* WIFI */
 #include "esp_event.h"
-#include "esp_log.h"
 #include "esp_system.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/task.h"
-#include "nvs_flash.h"
-#include "ping/ping_sock.h"
-#include <string.h>
+#include "gatt_svr.h"
 #include "lwip/err.h"
 #include "lwip/inet.h"
 #include "lwip/netdb.h"
 #include "lwip/sockets.h"
 #include "lwip/sys.h"
 #include "networkInterface.h"
-#include "gatt_svr.h"
+ 
+#include "ping/ping_sock.h"
+#include <string.h>
+#include "pump_data.h"
 
+#include "nvc.h"
 /*
 You should define in sdkconfig this parameters:
 
@@ -58,17 +59,19 @@ You should define in sdkconfig this parameters:
 #define EXAMPLE_PING_INTERVAL 1
 
 extern TaskHandle_t internet_task_handle;
- 
-extern bool telemetry_notify_enabled;
+
+extern bool pumpData_bleNotify_enabled;
 static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
 static uint8_t own_addr_type;
 uint8_t mac[6];
- 
+
 esp_err_t connect_to_wifi(const char *ssid, const char *password);
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
 esp_err_t get_password_by_ssid(const char *ssid, char *password_out);
 void tets_nvs(void);
- 
+
+void run_ble_task(UiData_t *ui_data);
+
 EventGroupHandle_t s_wifi_event_group;
 static const char *TAG = "wifi_prph_coex";
 static int s_retry_num = 0;
@@ -86,8 +89,8 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			break;
 		case WIFI_EVENT_STA_CONNECTED:
 			ESP_LOGI(TAG, "Wi-Fi connected to AP");
-			
-			break;	
+
+			break;
 		case WIFI_EVENT_STA_DISCONNECTED:
 			ESP_LOGW(TAG, "Wi-Fi disconnected");
 			xEventGroupClearBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
@@ -103,13 +106,12 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			}
 			break;
 		case WIFI_EVENT_HOME_CHANNEL_CHANGE:
-		    ESP_LOGW(TAG, "Wi-Fi home channel changed");
-		
-		    // Здесь можно добавить логику для обработки перехода на другой канал.
-		    // Например, переподключение или обновление состояний, если это необходимо:
-		    // esp_wifi_disconnect();
-		    // esp_wifi_connect();
-		
+			ESP_LOGW(TAG, "Wi-Fi home channel changed");
+
+			// Здесь можно добавить логику для обработки перехода на другой
+			// канал. Например, переподключение или обновление состояний, если
+			// это необходимо: esp_wifi_disconnect(); esp_wifi_connect();
+
 			break;
 		default:
 			ESP_LOGW(TAG, "Unhandled WIFI_EVENT id: %ld", event_id);
@@ -389,7 +391,7 @@ static void bleprph_advertise(void) {
  *                                  particular GAP event being signalled.
  */
 
-extern uint16_t telemetry_conn_handle;
+extern uint16_t pump_data_conn_handle;
 static int bleprph_gap_event(struct ble_gap_event *event, void *arg) {
 	struct ble_gap_conn_desc desc;
 	int rc;
@@ -404,20 +406,20 @@ static int bleprph_gap_event(struct ble_gap_event *event, void *arg) {
 			rc = ble_gap_conn_find(event->connect.conn_handle, &desc);
 			assert(rc == 0);
 			bleprph_print_conn_desc(&desc);
-			telemetry_conn_handle = event->connect.conn_handle;
+			pump_data_conn_handle = event->connect.conn_handle;
 		}
 
 		if (event->connect.status != 0) {
 			/* Connection failed; resume advertising. */
 			bleprph_advertise();
-			telemetry_conn_handle = BLE_HS_CONN_HANDLE_NONE;
+			pump_data_conn_handle = BLE_HS_CONN_HANDLE_NONE;
 		}
 		return 0;
 
 	case BLE_GAP_EVENT_DISCONNECT:
 		ESP_LOGI(TAG, "disconnect; reason=%d ", event->disconnect.reason);
 		bleprph_print_conn_desc(&event->disconnect.conn);
-		telemetry_conn_handle = BLE_HS_CONN_HANDLE_NONE;
+		pump_data_conn_handle = BLE_HS_CONN_HANDLE_NONE;
 
 		/* Connection terminated; resume advertising. */
 		bleprph_advertise();
@@ -457,9 +459,9 @@ static int bleprph_gap_event(struct ble_gap_event *event, void *arg) {
 				 event->subscribe.cur_indicate);
 
 		if (event->subscribe.cur_notify) {
-			telemetry_notify_enabled = true;
+			pumpData_bleNotify_enabled = true;
 		} else {
-			telemetry_notify_enabled = false;
+			pumpData_bleNotify_enabled = false;
 		}
 
 		return 0;
@@ -520,128 +522,27 @@ void bleprph_host_task(void *param) {
 	nimble_port_run();
 	nimble_port_freertos_deinit();
 }
- 
+
 void send_ble_task(void *arg) {
-	telemetry_notify();
-	vTaskDelete(NULL);
+    UiData_t *ui_data = (UiData_t *)arg;
+    
+    if (pumpData_bleNotify_enabled){
+		send_pumpData_bleNotify(ui_data);
+	}
+    send_pumpData_bleRead(ui_data);
+    vTaskDelete(NULL);
 }
 
-void run_ble_task(void) {
-	BaseType_t xReturned =
-		xTaskCreate(send_ble_task, "ble_sender_task", 4096, NULL, 5, NULL);
-	if (xReturned != pdPASS) {
-		ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
-	}
+void run_ble_task(UiData_t *ui_data) {
+	 
+    BaseType_t xReturned =
+        xTaskCreate(send_ble_task, "ble_sender_task", 4096, ui_data, 5, NULL);
+    if (xReturned != pdPASS) {
+        ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
+    }
 }
+
  
-#define WIFI_NAMESPACE "wifi_nvs"
-#define WIFI_KEY_SSID "ssid"
-#define WIFI_KEY_PASS "pass"
-#define PASSWORD_MAXLEN 32
-
-esp_err_t save_wifi_credentials(const char *ssid, const char *password) {
-	nvs_handle_t nvs;
-	esp_err_t err = nvs_open(WIFI_NAMESPACE, NVS_READWRITE, &nvs);
-	if (err != ESP_OK) {
-		ESP_LOGE(TAG, "Ошибка открытия NVS: %s", esp_err_to_name(err));
-		return err;
-	}
-
-	err = nvs_set_str(nvs, WIFI_KEY_SSID, ssid);
-	if (err != ESP_OK) {
-		ESP_LOGE(TAG, "Ошибка записи SSID: %s", esp_err_to_name(err));
-		nvs_close(nvs);
-		return err;
-	}
-
-	err = nvs_set_str(nvs, WIFI_KEY_PASS, password);
-	if (err != ESP_OK) {
-		ESP_LOGE(TAG, "Ошибка записи пароля: %s", esp_err_to_name(err));
-		nvs_close(nvs);
-		return err;
-	}
-
-	err = nvs_commit(nvs);
-	if (err != ESP_OK) {
-		ESP_LOGE(TAG, "Ошибка коммита NVS: %s", esp_err_to_name(err));
-	} else {
-		ESP_LOGI(TAG, "Wi-Fi данные успешно сохранены");
-	}
-
-	nvs_close(nvs);
-	return err;
-}
-
-// Загрузка SSID и пароля из NVS
-esp_err_t load_wifi_credentials(char *ssid_out, size_t ssid_size,
-								char *pass_out, size_t pass_size) {
-	nvs_handle_t nvs;
-	esp_err_t err = nvs_open(WIFI_NAMESPACE, NVS_READONLY, &nvs);
-	if (err != ESP_OK) {
-		ESP_LOGE(TAG, "Ошибка открытия NVS: %s", esp_err_to_name(err));
-		return err;
-	}
-
-	err = nvs_get_str(nvs, WIFI_KEY_SSID, ssid_out, &ssid_size);
-	if (err != ESP_OK) {
-		ESP_LOGW(TAG, "SSID не найден или ошибка чтения: %s",
-				 esp_err_to_name(err));
-		nvs_close(nvs);
-		return err;
-	}
-
-	err = nvs_get_str(nvs, WIFI_KEY_PASS, pass_out, &pass_size);
-	if (err != ESP_OK) {
-		ESP_LOGW(TAG, "Пароль не найден или ошибка чтения: %s",
-				 esp_err_to_name(err));
-		nvs_close(nvs);
-		return err;
-	}
-
-	nvs_close(nvs);
-	ESP_LOGI(TAG, "Wi-Fi данные успешно загружены");
-	return ESP_OK;
-}
-
-void reset_all_nvs() {
-	nvs_flash_erase();
-	nvs_flash_init();
-}
-
-esp_err_t get_password_by_ssid(const char *ssid, char *password_out) {
-	nvs_handle_t nvs;
-	esp_err_t err = nvs_open(WIFI_NAMESPACE, NVS_READONLY, &nvs);
-	if (err != ESP_OK) {
-		ESP_LOGE(TAG, "Ошибка открытия NVS: %s", esp_err_to_name(err));
-		return err;
-	}
-
-	char stored_ssid[32] = {0};
-	size_t ssid_size = sizeof(stored_ssid);
-	err = nvs_get_str(nvs, WIFI_KEY_SSID, stored_ssid, &ssid_size);
-	if (err != ESP_OK) {
-		ESP_LOGW(TAG, "SSID не найден: %s", esp_err_to_name(err));
-		nvs_close(nvs);
-		return err;
-	}
-
-	if (strcmp(ssid, stored_ssid) != 0) {
-		ESP_LOGW(TAG, "Запрошенный SSID не совпадает с сохранённым");
-		nvs_close(nvs);
-		return ESP_ERR_NOT_FOUND;
-	}
-
-	size_t pass_size = PASSWORD_MAXLEN;
-	err = nvs_get_str(nvs, WIFI_KEY_PASS, password_out, &pass_size);
-	if (err != ESP_OK) {
-		ESP_LOGW(TAG, "Пароль не найден: %s", esp_err_to_name(err));
-	} else {
-		ESP_LOGI(TAG, "Пароль для SSID %s успешно загружен", ssid);
-	}
-
-	nvs_close(nvs);
-	return err;
-}
 
 #define MAX_WIFI_APs 20
 
@@ -721,38 +622,8 @@ esp_err_t connect_to_wifi(const char *ssid, const char *password) {
 	return ESP_OK;
 }
 
-#ifdef TEST_NVS
-void test_nvs(void *arg) {
-	char *ssid = "KATE";
-	char *password = "123";
-	save_wifi_credentials(ssid, password);
-	char password_out[PASSWORD_MAXLEN];
-
-	while (1) {
-
-		esp_err_t err = get_password_by_ssid(ssid, password_out);
-		if (err == ESP_OK) {
-			ESP_LOGI(TAG, "get_password_by_ssid: %s\n", password_out);
-		} else {
-			ESP_LOGE(TAG, "Failed to get password. err=0x%x\n", err);
-		}
-
-		vTaskDelay(pdMS_TO_TICKS(5000)); // ждать перед следующей проверкой
-	}
-}
-
-TaskHandle_t check_nvs_task_handle = NULL;
-void test_nvs_write_ONLY_FOR_TEST(void) {
-	ESP_LOGI(TAG, " START test_nvs_write_ONLY_FOR_TEST");
-	if (check_nvs_task_handle == NULL) {
-		BaseType_t xReturned = xTaskCreate(test_nvs, "check_wifi_task", 4096,
-										   NULL, 5, &check_nvs_task_handle);
-		if (xReturned != pdPASS) {
-			ESP_LOGE(TAG, "Failed to create check_nvs_task_handle");
-		}
-	}
-}
-#endif
+ 
+ 
 
 void ble_wifi_coex_init() {
 	int rc;

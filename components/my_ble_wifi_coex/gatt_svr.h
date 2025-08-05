@@ -21,6 +21,7 @@
 #include <stdbool.h>
 #include "nimble/ble.h"
 #include "modlog/modlog.h"
+#include "pump_data.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -30,7 +31,8 @@ struct ble_gatt_register_ctxt;
 
 /** GATT server. */
 #define GATT_SVR_SVC_ALERT_UUID               0x1811
-void telemetry_notify(void);
+void send_pumpData_bleNotify(UiData_t *uidata);
+void send_pumpData_bleRead(UiData_t *uidata);
 void gatt_svr_register_cb(struct ble_gatt_register_ctxt *ctxt, void *arg);
 int gatt_svr_init(void);
 #ifdef __cplusplus

@@ -43,7 +43,6 @@ extern void digit_enter(uint16_t to_MC);
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
  
- bool ble_data_ready = 0;
 bool MaxPressureFlag = 0;
 bool calib_pressure_editing;
 static bool CalibInit = 0;
@@ -229,7 +228,7 @@ static void ui_update_callback(void *user_data) {
     ui_data_ready = false;  // сброс флага
 }
 
-extern void run_ble_task(void);
+extern void run_ble_task(UiData_t *ui_data);
 void dataProc(void) {
  	static uint16_t temp_state = 0;
 	//static uint64_t old_time = 0;
@@ -315,7 +314,7 @@ void dataProc(void) {
 	ui_data = temp;
     ui_data_ready = true;
 
-	//run_ble_task();	//ble_data_ready = 1;
+	run_ble_task(&ui_data); 
     lv_async_call(ui_update_callback, NULL);
 }
 

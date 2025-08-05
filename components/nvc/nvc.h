@@ -1,0 +1,18 @@
+/*
+ * nvc.h
+ *
+ *  Created on: 5 авг. 2025 г.
+ *      Author: katev
+ */
+
+#ifndef COMPONENTS_NVC_NVC_H_
+#define COMPONENTS_NVC_NVC_H_
+#include <stddef.h>
+int save_wifi_credentials(const char *ssid, const char *password);
+int load_wifi_credentials(char *ssid_out, size_t ssid_size,
+								char *pass_out, size_t pass_size);
+void reset_all_nvs();
+int get_password_by_ssid(const char *ssid, char *password_out);
+void test_nvs_write_ONLY_FOR_TEST(void);
+
+#endif /* COMPONENTS_NVC_NVC_H_ */
