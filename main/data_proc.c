@@ -301,21 +301,21 @@ void dataProc(void) {
 		RetractStopted();
 		CLEAR_BIT(temp_state, ValveRetractActiv);
 	}
-	static uint8_t UnixTime_count = 0;
+	static uint8_t UnixTime_count = 19;
 	if (++UnixTime_count > 20) {
 		UnixTime_count = 0;
 		if (format_time_mmddyyyy_hhmm_ampm(ui_data.unix_time, unix_time_str,
 										   sizeof(unix_time_str), true)) {
-			//ESP_LOGD("TIME", "UnixTime  %d to %s", ui_data.unix_time, unix_time_str);
+			ESP_LOGI("TIME", "UnixTime  %d to %s", ui_data.unix_time, unix_time_str);
 			time_update_flag = 1;
 		} else {
-			//ESP_LOGD("TIME", "Time Error");
+			ESP_LOGD("TIME", "Time Error");
 		}
 	}
 	ui_data = temp;
     ui_data_ready = true;
 
-	//run_ble_task();	//ble_data_ready = 1;
+	//run_ble_task(UiData_t * ui_data);	//ble_data_ready = 1;
     lv_async_call(ui_update_callback, NULL);
 }
 
@@ -381,10 +381,10 @@ void create_data(void) { //ToDataProc
     aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM3;
     aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM4;
     aspep_packet.regs[len++].id = MC_REG_HEATS_TEMP;
-    aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER; // 32 bit
+    aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER; // 32 bit//7001 motor power
     aspep_packet.regs[len++].id = MC_REG_FAULTS_FLAGS; // 32 bit
     aspep_packet.regs[len++].id = MC_REG_UNIX_TIME; // 32 bit 
-    //    arrangement required //7001 motor power
+    //    arrangement required 
     aspep_packet.regs_nums = len;
     ESP_LOGD(LOG_TAG, "REGISTERS");
     aspep_packet.tx_data[ind++] =
