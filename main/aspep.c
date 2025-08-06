@@ -60,6 +60,10 @@
 
 #define TXD_PIN (GPIO_NUM_17)
 #define RXD_PIN (GPIO_NUM_18)
+bool command_pending = false;
+uint16_t pending_command = 0;
+uint16_t pending_command_reg = 0;
+extern uint16_t mc_reg_value;
 
  static inline uint16_t __bswap_16(uint16_t x) {
     return (x >> 8) | (x << 8);
@@ -75,7 +79,6 @@ static inline uint32_t __bswap_32(uint32_t x) {
 static QueueHandle_t uart_evt_queue;
 //SemaphoreHandle_t response_sem;
 
- 
 request_status_t Requested = {
     .type = REGISTERS, .status = RECIVED, .command = 0};
     
@@ -551,13 +554,19 @@ uint8_t mcp_stm_loop(void) {
         ESP_LOGE(LOG_TAG, "Unknown error %s", hexstring);
         break;
       }
-    } else if (ACK == aspep_packet.rx_data_type) {
-      ESP_LOGD(LOG_TAG, "ACK %s %d %d", hexstring, Requested.type, Requested.status);
-      //if(Requested.type == 1){
-		decode_reg_values();  
-	  //}
-      check_command();
-    } else {
+	 }else if (ACK == aspep_packet.rx_data_type) {
+	    ESP_LOGD(LOG_TAG, "ACK %s %d %d", hexstring, Requested.type, Requested.status);
+		
+		decode_reg_values();
+	    /*if (Requested.type == REGISTERS) {
+	        decode_reg_values();
+	    } else if (Requested.type == COMMAND && Requested.status == WAS_SENT) {
+	        Requested.status = RECIVED;
+	        Requested.type = REGISTERS;
+	    }*/
+	
+	    create_data(); // только после обработки ACK
+	} else {
       ESP_LOGD(LOG_TAG, "UNKNOWN TYPE %d  %s", (int)aspep_packet.rx_data_type,
                hexstring);
     }
@@ -578,3 +587,22 @@ uint8_t mcp_stm_loop(void) {
   return 1;
 }
 
+void send_command(uint16_t reg, uint16_t cmd_id) {
+    if (Requested.type == COMMAND) {
+        command_pending = true;
+        pending_command = cmd_id;
+        pending_command_reg = reg;
+        ESP_LOGD(LOG_TAG, "Command pending: reg=0x%04X cmd=0x%04X", reg, cmd_id);
+    } else if (Requested.status == RECIVED || Requested.type == REGISTERS) {
+        mc_reg_value = reg;
+        Requested.command = cmd_id;
+        Requested.status = COMMAND_REQUESTED;
+        Requested.type = COMMAND;
+        ESP_LOGI(LOG_TAG, "Command scheduled: reg=0x%04X cmd=0x%04X", reg, cmd_id);
+    } else {
+        command_pending = true;
+        pending_command = cmd_id;
+        pending_command_reg = reg;
+        ESP_LOGW(LOG_TAG, "Command deferred: reg=0x%04X cmd=0x%04X", reg, cmd_id);
+    }
+}

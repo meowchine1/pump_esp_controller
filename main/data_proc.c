@@ -64,7 +64,8 @@ uint16_t temp_pressure = 0;
 TimerHandle_t timer;
 static const char *LOG_TAG = "DATA";
 char unix_time_str[32];
-
+extern bool command_pending;
+extern uint16_t pending_command;
 extern int run_internet_task(void);
 
 //static const char *LOG_TAG1 = "presstest";
@@ -318,19 +319,23 @@ void dataProc(void) {
     lv_async_call(ui_update_callback, NULL);
 }
 
+void check_command(void) {
+    if (Requested.type == COMMAND && Requested.status == WAS_SENT) {
+        Requested.status = RECIVED;
+        Requested.type = REGISTERS;
+        ESP_LOGI(LOG_TAG, "Command completed");
 
-void check_command(void) { //ToDataProc
-  if (Requested.status == COMMAND_REQUESTED) {
-    Requested.status = PREPARED;
-    Requested.type = COMMAND;
-  } else {
-    if (Requested.type == COMMAND) {
-      Requested.status = RECIVED;
-      Requested.type = REGISTERS;
-      }
+        // Проверим отложенную команду
+        if (command_pending) {
+            Requested.command = pending_command;
+            Requested.status = COMMAND_REQUESTED;
+            Requested.type = COMMAND;
+            command_pending = false;
+            ESP_LOGI(LOG_TAG, "Pending command activated: 0x%04X", Requested.command);
+        }
     }
-  }
- 
+}
+
 
 void create_data(void) { //ToDataProc
   uint32_t packet = 0;
@@ -414,7 +419,7 @@ void create_data(void) { //ToDataProc
     b16.source = aspep_packet.regs[1].id;
     aspep_packet.tx_data[ind++] = b16.res[0];
     aspep_packet.tx_data[ind++] = b16.res[1];
-
+	Requested.status = WAS_SENT;
     ESP_LOGD(LOG_TAG, "COMMAND");
     break;
   case NONE:

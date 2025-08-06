@@ -119,9 +119,10 @@ void btn_event_handler(TouchButtonType btn_code) {
     }
 		break;
 	default:
-		Requested.command = btn_code << 1;
-		mc_reg_value = MC_REG_CROSS_STATE;
-		Requested.status = COMMAND_REQUESTED;
+		//Requested.command = btn_code << 1;
+		//mc_reg_value = MC_REG_CROSS_STATE;
+		//Requested.status = COMMAND_REQUESTED;
+		send_command(mc_reg_value, btn_code << 1);
 		break;
 	}
 	ESP_LOGD(TAG, "Reg 0x%04X Btn 0x%04X", mc_reg_value, btn_code);
@@ -191,9 +192,11 @@ void digit_enter(uint16_t to_MC){
 	    lv_obj_set_style_text_color(ui_lblPressureCalib, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
 		calib_pressure_editing = 0;
 		Requested.command = to_MC;  //ошибка протокола TODO:
-		PressCalib = Requested.command;
-		mc_reg_value = MC_REG_OIL_PRESSURE;
-		Requested.status = COMMAND_REQUESTED;
+		//PressCalib = Requested.command;
+		//mc_reg_value = MC_REG_OIL_PRESSURE;
+		//Requested.status = COMMAND_REQUESTED;
+		send_command(MC_REG_CROSS_STATE, Requested.command);
+
 }
 
 void SetCalibValue(void *arg) {
