@@ -61,6 +61,7 @@ static bool CalibAlarm = 0;
  int16_t MaxV = 0;
  int16_t MaxPower = 0;
  float MaxLflow = 0;
+ uint32_t TimeStamp = 0;
  int16_t To = 0;
  int16_t Tm = 0; 
  int16_t Tb = 0; 
@@ -512,7 +513,7 @@ void ElongStopted(void){
 	Tb = temp.board_temp;
 	TorqueNm = temp.torque;
 	ElongTime = temp.elong_time_millis;
-	
+	TimeStamp = temp.unix_time;
 	run_internet_task();
  
 	ESP_LOGD(LOG_TAG,"%d %d %d %d %.2f %d %d %d %d %d", temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV, MaxLflow, To, Tm, Tb, TorqueNm, ElongTime);
