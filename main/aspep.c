@@ -334,23 +334,16 @@ uint8_t decode_reg_values(void) {
   return 1;
 }
 
-bool first_start = true;
 
 void mcp_transaction_task(void *arg) {
     uart_event_t event;
     uint8_t rx_buffer[128];
 
     ESP_LOGI("MCP", "Transaction task started");
+    mcp_stm_loop();  
 
     while (1) {
-        // Инициализация — один запуск
-        if (first_start) {
-            mcp_stm_loop();  // запускаем первую фазу (отправка beacon)
-            waiting_for_response = true;
-            first_start = false;
-        }
-
-        if (xQueueReceive(uart_evt_queue, &event, pdMS_TO_TICKS(50))) {
+         if (xQueueReceive(uart_evt_queue, &event, pdMS_TO_TICKS(50))) {
             if (event.type == UART_DATA) {
                 int len = uart_read_bytes(UART_NUM, rx_buffer, sizeof(rx_buffer), 20 / portTICK_PERIOD_MS);
                 if (len > 0) {
@@ -367,7 +360,6 @@ void mcp_transaction_task(void *arg) {
                 }
             }
         }
-
         // Таймаут: если нет ответа слишком долго — повтор
         static TickType_t last_tx_time = 0;
         if (waiting_for_response && (xTaskGetTickCount() - last_tx_time > pdMS_TO_TICKS(2000))) {
@@ -375,11 +367,9 @@ void mcp_transaction_task(void *arg) {
             mcp_stm_loop();
             last_tx_time = xTaskGetTickCount();
         }
-
         vTaskDelay(pdMS_TO_TICKS(10));
     }
 }
-
 
 uint8_t mcp_stm_loop(void) {
   char hexstring[255] = "";
@@ -476,7 +466,6 @@ uint8_t mcp_stm_loop(void) {
         ESP_LOGE(LOG_TAG, "Unknown error %s", hexstring);
         break;
       }
-		create_data();
  
 	 }else if (ACK == aspep_packet.rx_data_type) {
 	    ESP_LOGD(LOG_TAG, "ACK %s %d %d", hexstring, Requested.type, Requested.status);
@@ -484,7 +473,6 @@ uint8_t mcp_stm_loop(void) {
 		decode_reg_values();
         dataProc();
 		//check_command();
-		create_data();
 	} else {
       ESP_LOGD(LOG_TAG, "UNKNOWN TYPE %d  %s", (int)aspep_packet.rx_data_type,
                hexstring);
@@ -501,7 +489,7 @@ uint8_t mcp_stm_loop(void) {
 
   uint8_t s = send_mcp_packet(); //
   ESP_LOGD(LOG_TAG, "Tx sent %d", s);
-   vTaskDelay(10);
+  vTaskDelay(10);
   return 1;
 }
 
