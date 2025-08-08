@@ -31,10 +31,10 @@
 #include "lwip/sockets.h"
 #include "lwip/sys.h"
 #include "networkInterface.h"
- 
+
 #include "ping/ping_sock.h"
-#include <string.h>
 #include "pump_data.h"
+#include <string.h>
 
 #include "nvc.h"
 /*
@@ -524,25 +524,23 @@ void bleprph_host_task(void *param) {
 }
 
 void send_ble_task(void *arg) {
-    UiData_t *ui_data = (UiData_t *)arg;
-    
-    if (pumpData_bleNotify_enabled){
+	UiData_t *ui_data = (UiData_t *)arg;
+
+	if (pumpData_bleNotify_enabled) {
 		send_pumpData_bleNotify(ui_data);
 	}
-    send_pumpData_bleRead(ui_data);
-    vTaskDelete(NULL);
+	send_pumpData_bleRead(ui_data);
+	vTaskDelete(NULL);
 }
 
 void run_ble_task(UiData_t *ui_data) {
-	 
-    BaseType_t xReturned =
-        xTaskCreate(send_ble_task, "ble_sender_task", 4096, ui_data, 5, NULL);
-    if (xReturned != pdPASS) {
-        ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
-    }
-}
 
- 
+	BaseType_t xReturned =
+		xTaskCreate(send_ble_task, "ble_sender_task", 4096, ui_data, 5, NULL);
+	if (xReturned != pdPASS) {
+		ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
+	}
+}
 
 #define MAX_WIFI_APs 20
 
@@ -622,8 +620,10 @@ esp_err_t connect_to_wifi(const char *ssid, const char *password) {
 	return ESP_OK;
 }
 
- 
- 
+static void wifi_init_task(void *pvParameters) {
+	wifi_init_sta();
+	vTaskDelete(NULL); // удалить задачу после выполнения
+}
 
 void ble_wifi_coex_init() {
 	int rc;
@@ -660,7 +660,9 @@ void ble_wifi_coex_init() {
 	nimble_port_freertos_init(bleprph_host_task);
 
 	ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
-	wifi_init_sta(); // настройка Wi-Fi (esp_wifi_set_mode, конфигурация и т.д.)
+
+	// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не блокировать
+	xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
 
 #ifdef TEST_NVS
 	test_nvs_write_ONLY_FOR_TEST();
