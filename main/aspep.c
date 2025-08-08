@@ -63,7 +63,8 @@
 bool command_pending = false;
 uint16_t pending_command = 0;
 uint16_t pending_command_reg = 0;
-extern uint16_t mc_reg_value;
+extern uint16_t mc_reg_name;
+volatile bool waiting_for_response = false;
 
  static inline uint16_t __bswap_16(uint16_t x) {
     return (x >> 8) | (x << 8);
@@ -330,134 +331,55 @@ uint8_t decode_reg_values(void) {
       return 0;
     }
   }
-  dataProc();
   return 1;
 }
-/*
-void mcp_rx_task(void *arg) {
-    uart_event_t event;
-    uint8_t rx_buffer[128];
-    int counter = 0;
 
-    while (1) {
-        if (xQueueReceive(uart_evt_queue, &event, portMAX_DELAY)) {
-            if (event.type == UART_DATA) {
-                int len = uart_read_bytes(UART_NUM, rx_buffer, RX_BUF_SIZE, 20 / portTICK_PERIOD_MS);
-                if (len > 0) {
-                    aspep_packet.rx_data_length = len;
-                    memcpy(aspep_packet.rx_data, rx_buffer, len);
-                    aspep_packet.rx_data_type = (uint32_t)(rx_buffer[0] & 0x0F);
+bool first_start = true;
 
-                    xSemaphoreGive(response_sem);
-                }
-            }
-
-            if (++counter >= 100) {
-                counter = 0;
-                LOG_TASK_RESOURCE_USAGE();  // <-- лог каждые 100 событий
-            }
-        }
-    }
-}
-
-
-void mcp_request_task(void *arg) {
-    ESP_LOGI("REQ", "mcp_request_task started");
-	esp_task_wdt_add(NULL);
-    while (1) {
-		esp_task_wdt_reset();  // 🔄 Сброс watchdog в начале цикла
-        mcp_stm_loop();  // Отправка запроса
-
-        // Ждём ответа или таймаута
-        if (xSemaphoreTake(response_sem, pdMS_TO_TICKS(500)) == pdTRUE) {
-            ESP_LOGI("REQ", "Response received");
-        } else {
-            ESP_LOGW("REQ", "No response within 500ms, retrying...");
-        }
-
-        vTaskDelay(pdMS_TO_TICKS(30)); // Интервал между запросами
-    }
-	esp_task_wdt_delete(NULL);
-    vTaskDelete(NULL);
-}
-*/
 void mcp_transaction_task(void *arg) {
     uart_event_t event;
     uint8_t rx_buffer[128];
-    TickType_t last_tx_time = 0;
 
     ESP_LOGI("MCP", "Transaction task started");
+
     while (1) {
-        TickType_t now = xTaskGetTickCount();
-        if (now - last_tx_time >= pdMS_TO_TICKS(550)) {
-            mcp_stm_loop();  // Отправка запроса
-            last_tx_time = now;
+        // Инициализация — один запуск
+        if (first_start) {
+            mcp_stm_loop();  // запускаем первую фазу (отправка beacon)
+            waiting_for_response = true;
+            first_start = false;
         }
 
         if (xQueueReceive(uart_evt_queue, &event, pdMS_TO_TICKS(50))) {
             if (event.type == UART_DATA) {
                 int len = uart_read_bytes(UART_NUM, rx_buffer, sizeof(rx_buffer), 20 / portTICK_PERIOD_MS);
                 if (len > 0) {
-                    // Обработка полученных данных
                     aspep_packet.rx_data_length = len;
                     memcpy(aspep_packet.rx_data, rx_buffer, len);
                     aspep_packet.rx_data_type = (uint32_t)(rx_buffer[0] & 0x0F);
+
                     ESP_LOGI("MCP", "Response received");
 
-                    // После получения ответа сбрасываем таймер повторной отправки
-                    last_tx_time = xTaskGetTickCount();  // Ожидание следующего запроса 550 мс
+                    // Обработка ответа (BEACON, ACK, и т.д.)
+                    mcp_stm_loop();  // ← запускаем следующую фазу после обработки входящих данных
+
+                    waiting_for_response = true;
                 }
             }
         }
 
-        vTaskDelay(pdMS_TO_TICKS(10));  // Минимальный интервал между итерациями
+        // Таймаут: если нет ответа слишком долго — повтор
+        static TickType_t last_tx_time = 0;
+        if (waiting_for_response && (xTaskGetTickCount() - last_tx_time > pdMS_TO_TICKS(2000))) {
+            ESP_LOGW("MCP", "Timeout: No response, retrying...");
+            mcp_stm_loop();
+            last_tx_time = xTaskGetTickCount();
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(10));
     }
 }
 
-/*
-void mcp_read_task(void *arg) {
-    ESP_LOGI(LOG_TAG, "mcp_read_task started");
-
-    while (1) {
-        // 1. Поддержка соединения и служебный обмен
-        mcp_stm_loop();
-
-        // 2. Чтение данных с UART
-        int len = uart_read_bytes(UART_NUM, aspep_packet.rx_data, RX_BUF_SIZE - 1, pdMS_TO_TICKS(300));
-
-        if (len > 0) {
-            aspep_packet.rx_data_length = len;
-            aspep_packet.rx_data_type = (uint32_t)(aspep_packet.rx_data[0] & 0x0F);
-
-            // 3. Логирование полученных байтов (ограничено по длине)
-            #if LOG_LOCAL_LEVEL >= ESP_LOG_DEBUG
-            char hex_log[RX_BUF_SIZE * 3] = {0};
-            char *p = hex_log;
-            int limit = (len < RX_BUF_SIZE) ? len : RX_BUF_SIZE - 1;
-
-            for (int i = 0; i < limit && (p - hex_log) < sizeof(hex_log) - 4; i++) {
-                p += snprintf(p, 4, "%02X ", aspep_packet.rx_data[i]);
-            }
-            ESP_LOGD(LOG_TAG, "RX [%d]: %s", len, hex_log);
-            #endif
-
-            ESP_LOGI(LOG_TAG, "Received %d bytes, type: 0x%02X", len, aspep_packet.rx_data_type);
-        }
-        else if (len == 0) {
-            ESP_LOGW(LOG_TAG, "UART read timeout.");
-        }
-        else {
-            ESP_LOGE(LOG_TAG, "UART read failed (len = %d)", len);
-        }
-
-        // 4. Задержка между итерациями
-        vTaskDelay(pdMS_TO_TICKS(30));
-    }
-
-    // Не будет достигнуто, но оставлено для полноты
-    vTaskDelete(NULL);
-}
-*/
 
 uint8_t mcp_stm_loop(void) {
   char hexstring[255] = "";
@@ -554,24 +476,20 @@ uint8_t mcp_stm_loop(void) {
         ESP_LOGE(LOG_TAG, "Unknown error %s", hexstring);
         break;
       }
+		create_data();
+ 
 	 }else if (ACK == aspep_packet.rx_data_type) {
 	    ESP_LOGD(LOG_TAG, "ACK %s %d %d", hexstring, Requested.type, Requested.status);
-		
+
 		decode_reg_values();
-	    /*if (Requested.type == REGISTERS) {
-	        decode_reg_values();
-	    } else if (Requested.type == COMMAND && Requested.status == WAS_SENT) {
-	        Requested.status = RECIVED;
-	        Requested.type = REGISTERS;
-	    }*/
-	
-	    create_data(); // только после обработки ACK
+        dataProc();
+		//check_command();
+		create_data();
 	} else {
       ESP_LOGD(LOG_TAG, "UNKNOWN TYPE %d  %s", (int)aspep_packet.rx_data_type,
                hexstring);
     }
     create_data(); // Новый запрос на создание пакета
-                   // ------------------------------------------------------------------------
     break;
   }
   default:
@@ -583,26 +501,42 @@ uint8_t mcp_stm_loop(void) {
 
   uint8_t s = send_mcp_packet(); //
   ESP_LOGD(LOG_TAG, "Tx sent %d", s);
-  // vTaskDelay(20);
+   vTaskDelay(10);
   return 1;
 }
 
-void send_command(uint16_t reg, uint16_t cmd_id) {
-    if (Requested.type == COMMAND) {
-        command_pending = true;
-        pending_command = cmd_id;
-        pending_command_reg = reg;
-        ESP_LOGD(LOG_TAG, "Command pending: reg=0x%04X cmd=0x%04X", reg, cmd_id);
-    } else if (Requested.status == RECIVED || Requested.type == REGISTERS) {
-        mc_reg_value = reg;
-        Requested.command = cmd_id;
+void send_command(uint16_t mc_reg, uint16_t cmd_value) {
+		mc_reg_name = mc_reg;
+		Requested.command = cmd_value;
+        Requested.status = COMMAND_REQUESTED;
+        ESP_LOGI(LOG_TAG, "COMMAND: reg=0x%04X cmd=0x%04X", mc_reg, cmd_value);
+}/*		
+	return;
+    if ((Requested.status == RECIVED || Requested.type == REGISTERS)) {
+        
+        mc_reg_name = mc_reg;
+        Requested.command = cmd_value;
         Requested.status = COMMAND_REQUESTED;
         Requested.type = COMMAND;
-        ESP_LOGI(LOG_TAG, "Command scheduled: reg=0x%04X cmd=0x%04X", reg, cmd_id);
-    } else {
+
+        ESP_LOGI(LOG_TAG, "Command scheduled: reg=0x%04X cmd=0x%04X", mc_reg, cmd_value);
+    } 
+    else if (Requested.type == COMMAND) {
+        if (command_pending) {
+            ESP_LOGW(LOG_TAG, 
+                     "Another command is already pending (reg=0x%04X, cmd=0x%04X), ignoring new command reg=0x%04X cmd=0x%04X",
+                     pending_command_reg, pending_command, mc_reg, cmd_value);
+            return;
+        }
+
         command_pending = true;
-        pending_command = cmd_id;
-        pending_command_reg = reg;
-        ESP_LOGW(LOG_TAG, "Command deferred: reg=0x%04X cmd=0x%04X", reg, cmd_id);
+        pending_command = cmd_value;
+        pending_command_reg = mc_reg;
+
+        ESP_LOGD(LOG_TAG, "Command queued for later: reg=0x%04X cmd=0x%04X", mc_reg, cmd_value);
+    } 
+    else {
+        ESP_LOGW(LOG_TAG, "Command rejected due to unexpected state: status=%d, type=%d",
+                 Requested.status, Requested.type);
     }
-}
+}*/

@@ -120,9 +120,10 @@ void app_main() {
 	
 	esp_log_level_set("aspep", ESP_LOG_DEBUG);
 	esp_log_level_set("DATA", ESP_LOG_DEBUG);
-	esp_log_level_set("MEM", ESP_LOG_INFO);
-	esp_log_level_set("UnixTime", ESP_LOG_INFO);
-	esp_log_level_set("TIME", ESP_LOG_INFO);
+//	esp_log_level_set("MEM", ESP_LOG_INFO);
+//	esp_log_level_set("UnixTime", ESP_LOG_INFO);
+//	esp_log_level_set("TIME", ESP_LOG_INFO);
+	esp_log_level_set("CALIB", ESP_LOG_INFO);
 	//esp_log_level_set("MAXDATA", ESP_LOG_DEBUG);
 	//esp_log_level_set("esp_netif_handlers", ESP_LOG_WARN);
 	//esp_log_level_set("WIFI", ESP_LOG_WARN);

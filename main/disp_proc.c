@@ -5,19 +5,18 @@
 #include "esp_log.h"
 #include "screens/ui_screenCalib.h"
 #include "screens/ui_screenPump.h"
-#include "ui.h"
+//#include "ui.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include "nvs_flash.h"
-#include "esp_event.h"
-#include "esp_netif.h"
+//#include "esp_event.h"
+//#include "esp_netif.h"
 #include "esp_wifi.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include "core/lv_obj.h"
+//#include "freertos/FreeRTOS.h"
+//#include "freertos/task.h"
 
-#include "my_http.h"
+//#include "my_http.h"
  #include "pump_data.h"
 
 #define NVS_STORAGE_NAMESPACE "storage"
@@ -34,8 +33,8 @@ extern uint16_t CrossState;
 extern uint16_t DispState;
 extern uint16_t ButtonState;
 extern UiData_t ui_data;
-extern uint16_t mc_reg_value;
-extern uint16_t temp_pressure;
+extern uint16_t mc_reg_name;
+//extern uint16_t temp_pressure;
 uint8_t state_lvgl_screens = 0;
 extern bool calib_pressure_editing;
 uint16_t PressCalib = 0; 
@@ -58,47 +57,7 @@ typedef struct {
     uint16_t bit_mask;
 } ButtonMap;
 
-/*#define BUTTON_COUNT 3
-static ButtonMap button_map[BUTTON_COUNT];
 
-void init_button_map(void) {
-    button_map[0] = (ButtonMap){ ui_StartMotorBtn, ui_StartMotorLbl, "STOP\nMOTOR", "START\nMOTOR", ButtonMotorDisp };
-    button_map[1] = (ButtonMap){ ui_Valve1Btn, NULL, NULL, NULL, ButtonElongDisp };
-    button_map[2] = (ButtonMap){ ui_Valve2Btn, NULL, NULL, NULL, ButtonRetractDisp };
-}
-
-void UpdateButtonUIStates(void) {
-    for (size_t i = 0; i < BUTTON_COUNT; ++i) {
-        if (lv_obj_has_state(button_map[i].btn, LV_STATE_CHECKED)) {
-            SET_BIT(CrossState, button_map[i].bit_mask);
-        } else {
-            CLEAR_BIT(CrossState, button_map[i].bit_mask);
-        }
-    }
-}
-
-void UpdateButtonFromController(uint16_t new_state) {
-    if (DispState == new_state)
-        return;
-
-    for (size_t i = 0; i < BUTTON_COUNT; ++i) {
-        bool is_set = READ_BIT(new_state, button_map[i].bit_mask);
-        if (is_set) {
-            SET_BIT(DispState, button_map[i].bit_mask);
-            lv_obj_set_style_border_color(button_map[i].btn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
-            if (button_map[i].label && button_map[i].text_on)
-                lv_label_set_text(button_map[i].label, button_map[i].text_on);
-        } else {
-            CLEAR_BIT(DispState, button_map[i].bit_mask);
-            lv_obj_set_style_border_color(button_map[i].btn, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
-            if (button_map[i].label && button_map[i].text_off)
-                lv_label_set_text(button_map[i].label, button_map[i].text_off);
-        }
-    }
-
-    ESP_LOGD(TAG, "DispState %04X new_state %04X", DispState, new_state);
-}
-*/
 void btn_event_handler(TouchButtonType btn_code) {
 	/*  if (btn_code >= 1 && btn_code <= BUTTON_COUNT) {
 		  uint16_t bit_mask = button_map[btn_code - 1].bit_mask;
@@ -111,29 +70,24 @@ void btn_event_handler(TouchButtonType btn_code) {
 	case Touch_Calib_Save:
     esp_err_t save_ret = SavePressCalib(PressCalib);
     if (save_ret == ESP_OK) {
-        printf("PressCalib сохранен: %d\n", PressCalib);
+        ESP_LOGD("CALIB","PressCalib сохранен: %d\n", PressCalib);
         lv_obj_set_style_text_color(ui_lblPressureCalib, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
     } else {
-        printf("Ошибка при сохранении PressCalib: %s\n", esp_err_to_name(save_ret));
+        ESP_LOGD("CALIB","Ошибка при сохранении PressCalib: %s\n", esp_err_to_name(save_ret));
         lv_obj_set_style_text_color(ui_lblPressureCalib, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
     }
 		break;
 	default:
 		//Requested.command = btn_code << 1;
-		//mc_reg_value = MC_REG_CROSS_STATE;
+		//mc_reg_name = MC_REG_CROSS_STATE;
 		//Requested.status = COMMAND_REQUESTED;
-		send_command(mc_reg_value, btn_code << 1);
+		send_command(MC_REG_CROSS_STATE, btn_code << 1);
 		break;
 	}
-	ESP_LOGD(TAG, "Reg 0x%04X Btn 0x%04X", mc_reg_value, btn_code);
+	ESP_LOGD(TAG, "Reg 0x%04X Btn 0x%04X", mc_reg_name, btn_code);
 	//  }
 }
-/*void btnZeroLinear(void) {
-  ZeroL = AvLinear;
-  SET_BIT(ButtonState, ZeroLinear_cmd);
-  Requested.command = ButtonState;
-  Requested.status = COMMAND_REQUESTED;
-}*/
+
 
 void ChangeButtonsStates(void) {
     static uint16_t prev_button_state = 0xFFFF; // любое невозможное значение для гарантированного первого обновления
@@ -191,22 +145,23 @@ void btn_calib_pressure(void) {
 void digit_enter(uint16_t to_MC){
 	    lv_obj_set_style_text_color(ui_lblPressureCalib, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
 		calib_pressure_editing = 0;
-		Requested.command = to_MC;  //ошибка протокола TODO:
+		PressCalib = to_MC;
+		//Requested.command = to_MC;  //ошибка протокола TODO:
 		//PressCalib = Requested.command;
-		//mc_reg_value = MC_REG_OIL_PRESSURE;
+		//mc_reg_name = MC_REG_OIL_PRESSURE;
 		//Requested.status = COMMAND_REQUESTED;
-		send_command(MC_REG_CROSS_STATE, Requested.command);
+		send_command(MC_REG_OIL_PRESSURE, to_MC);
 
 }
 
 void SetCalibValue(void *arg) {
-	uint16_t psi_input = *(uint16_t *)arg; // Приводим void * к uint16_t *
+	uint16_t psi = *(uint16_t *)arg; // Приводим void * к uint16_t *
 	char str[64] = {};
-	if (psi_input > 20000) {
+	if (psi > 20000) {
 		sprintf(str, "*****");
-		psi_input = 0;
+		psi = 0;
 	} else {
-		sprintf(str, "%d", psi_input);
+		sprintf(str, "%d", psi);
 	}
 	lv_label_set_text(uic_lblPressureCalib, str);
 }
@@ -221,7 +176,7 @@ void btn_digit_pressure(uint8_t digit) {
 		lv_obj_add_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN);     /// Flags
 	}
 	lv_async_call(SetCalibValue, &psi_input);
-	temp_pressure = psi_input;
+	//temp_pressure = psi_input;
 }
 
 // Функция для сохранения значения PressCalib в NVS

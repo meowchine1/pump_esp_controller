@@ -1,3 +1,9 @@
+/*
+DATA workflow
+REGISTERS → COMMAND_REQUESTED → COMMAND_PREPARED → WAS_SENT → RECIVED → REGISTERS
+*/
+
+
 #include "aspep.h"
 #include "core/lv_disp.h"
 #include "core/lv_obj.h"
@@ -47,7 +53,7 @@ bool MaxPressureFlag = 0;
 bool calib_pressure_editing;
 static bool CalibInit = 0;
 bool time_update_flag = 0;
-
+extern uint16_t pending_command_reg;
 static bool CalibAlarm = 0;
  uint32_t ElongTime = 0;
  int16_t MaxPressure = 0; 
@@ -59,8 +65,8 @@ static bool CalibAlarm = 0;
  int16_t Tm = 0; 
  int16_t Tb = 0; 
  //int32_t PWR = 0; 
- uint16_t mc_reg_value;
-uint16_t temp_pressure = 0;
+ uint16_t mc_reg_name;
+//uint16_t temp_pressure = 0;
 TimerHandle_t timer;
 static const char *LOG_TAG = "DATA";
 char unix_time_str[32];
@@ -232,110 +238,133 @@ static void ui_update_callback(void *user_data) {
 extern void run_ble_task(UiData_t *ui_data);
 void dataProc(void) {
  	static uint16_t temp_state = 0;
-	//static uint64_t old_time = 0;
-    //temp.linear_cm = (ZeroL - aspep_packet.regs[0].value) * 22.5F / ZeroL;
-    //temp.linear_in = (ZeroL - aspep_packet.regs[0].value) * 8.86F / ZeroL;
-    temp.pressure_threshold = aspep_packet.regs[0].value ;
-    if (((temp.pressure_threshold < PressCalib + 2) && (temp.pressure_threshold > PressCalib - 2))){
-		//digit_enter(PressCalib);
-		//btn_event_handler(Touch_Calib_Save);
-		CalibAlarm = 0;
-	}else{
-		CalibAlarm = 1;
-/*
-		
-*/
-	}
-	if((CalibInit == 0) && (CalibAlarm == 1)){
-		CalibInit = 1;
-		Requested.command = PressCalib;  
-		PressCalib = Requested.command;
-		mc_reg_value = MC_REG_OIL_PRESSURE;
-		Requested.status = COMMAND_REQUESTED;
-	}
-    temp.pressure_psi = aspep_packet.regs[1].value ;
-    temp.oil_temp_c = aspep_packet.regs[2].value / 425 - 40;
-    temp.oil_temp_f = temp.oil_temp_c * 9 / 5 + 32;
-    temp.battery_mv = aspep_packet.regs[3].value;
-    temp.speed_rpm = aspep_packet.regs[4].value / 8;
-    temp.motor_temp_c = NTC_calc(aspep_packet.regs[5].value);
-    temp.motor_temp_f = temp.motor_temp_c * 9 / 5 + 32;
-    temp.flow_cm = aspep_packet.regs[6].value * 0.01995533347F;
-    temp.flow_in = aspep_packet.regs[6].value * 0.0078564305F; // More than 514 inches  to 65536 vslue
-    temp.button_state = aspep_packet.regs[7].value;// & 0x03FE;
-    temp.max_pressure = aspep_packet.regs[8].value;
-    temp.elong_time_millis = aspep_packet.regs[10].value;
-    temp.torque = (float)aspep_packet.regs[11].value / 1000;
-    temp.board_temp = aspep_packet.regs[12].value;
-	union {
-	    uint32_t u32;
-	    float f32;
-	} u;
-	u.u32 = ((uint32_t)aspep_packet.regs[13].value);// << 16) | (uint32_t)aspep_packet.regs[14].value;
-	temp.power = u.f32;
-//Time field
-	temp.unix_time = aspep_packet.regs[15].value; // << 16) | (uint32_t)aspep_packet.regs[16].value;
-	//ESP_LOGD(LOG_TAG, "UnixTime-  15 %d 16 %d",aspep_packet.regs[15].value, aspep_packet.regs[16].value);
-	//ESP_LOGD("TIME", "UnixTime-  %d ", temp.unix_time);
-	//temp.unix_time = 1753956090;
-//----------
-	if ((READ_BIT(temp_state, ValveElongActiv) == 0) &&
-		(READ_BIT(temp.button_state, ValveElongActiv) == ValveElongActiv)) {
-			// EVENT Elongation Started 
-		ElongStarted();
-		SET_BIT(temp_state, ValveElongActiv);
-	} else if ((READ_BIT(temp_state, ValveElongActiv) == ValveElongActiv) &&
-			   (READ_BIT(temp.button_state, ValveElongActiv) == 0)) {
-			// EVENT Elongation Stoped
-		ElongStopted();
-		CLEAR_BIT(temp_state, ValveElongActiv);
-	}
-	if ((READ_BIT(temp_state, ValveRetractActiv) == 0) &&
-		(READ_BIT(temp.button_state, ValveRetractActiv) == ValveRetractActiv)) {
-			// EVENT Retract Started 
-		RetractStarted();
-		SET_BIT(temp_state, ValveRetractActiv);
-	} else if ((READ_BIT(temp_state, ValveRetractActiv) == ValveRetractActiv) &&
-			   (READ_BIT(temp.button_state, ValveRetractActiv) == 0)) {
-			// EVENT Retract Stoped
-		RetractStopted();
-		CLEAR_BIT(temp_state, ValveRetractActiv);
-	}
-	static uint8_t UnixTime_count = 19;
-	if (++UnixTime_count > 20) {
-		UnixTime_count = 0;
-		if (format_time_mmddyyyy_hhmm_ampm(ui_data.unix_time, unix_time_str,
-										   sizeof(unix_time_str), true)) {
-			ESP_LOGI("TIME", "UnixTime  %d to %s", ui_data.unix_time, unix_time_str);
-			time_update_flag = 1;
+ 	switch (Requested.type) {
+	case REGISTERS:
+		temp.pressure_threshold = aspep_packet.regs[0].value;
+		if (temp.pressure_threshold ==
+			PressCalib) { //< PressCalib + 2) && (temp.pressure_threshold >
+						  //PressCalib - 2))){
+			CalibAlarm = 0;
 		} else {
-			ESP_LOGD("TIME", "Time Error");
+			CalibAlarm = 1;
 		}
-	}
-	ui_data = temp;
-    ui_data_ready = true;
+		if ((CalibInit == 0) && (CalibAlarm == 1)) {
+			CalibInit = 1;
+			// Requested.command = PressCalib;
+			// mc_reg_name = MC_REG_OIL_PRESSURE;
+			// Requested.status = COMMAND_REQUESTED;
+			send_command(MC_REG_OIL_PRESSURE, PressCalib);
+		}
+		temp.pressure_psi = aspep_packet.regs[1].value;
+		temp.oil_temp_c = aspep_packet.regs[2].value / 425 - 40;
+		temp.oil_temp_f = temp.oil_temp_c * 9 / 5 + 32;
+		temp.battery_mv = aspep_packet.regs[3].value;
+		temp.speed_rpm = aspep_packet.regs[4].value / 8;
+		temp.motor_temp_c = NTC_calc(aspep_packet.regs[5].value);
+		temp.motor_temp_f = temp.motor_temp_c * 9 / 5 + 32;
+		temp.flow_cm = aspep_packet.regs[6].value * 0.01995533347F;
+		temp.flow_in = aspep_packet.regs[6].value *
+					   0.0078564305F; // More than 514 inches  to 65536 vslue
+		temp.button_state = aspep_packet.regs[7].value; // & 0x03FE;
+		temp.max_pressure = aspep_packet.regs[8].value;
+		temp.elong_time_millis = aspep_packet.regs[10].value;
+		temp.torque = (float)aspep_packet.regs[11].value / 1000;
+		temp.board_temp = aspep_packet.regs[12].value;
+		union {
+			uint32_t u32;
+			float f32;
+		} u;
+		u.u32 = ((uint32_t)aspep_packet.regs[13]
+					 .value); // << 16) | (uint32_t)aspep_packet.regs[14].value;
+		temp.power = u.f32;
+		// Time field
+		temp.unix_time =
+			aspep_packet.regs[15]
+				.value; // << 16) | (uint32_t)aspep_packet.regs[16].value;
+						//----------
+		if ((READ_BIT(temp_state, ValveElongActiv) == 0) &&
+			(READ_BIT(temp.button_state, ValveElongActiv) == ValveElongActiv)) {
+			// EVENT Elongation Started
+			ElongStarted();
+			SET_BIT(temp_state, ValveElongActiv);
+		} else if ((READ_BIT(temp_state, ValveElongActiv) == ValveElongActiv) &&
+				   (READ_BIT(temp.button_state, ValveElongActiv) == 0)) {
+			// EVENT Elongation Stoped
+			ElongStopted();
+			CLEAR_BIT(temp_state, ValveElongActiv);
+		}
+		if ((READ_BIT(temp_state, ValveRetractActiv) == 0) &&
+			(READ_BIT(temp.button_state, ValveRetractActiv) ==
+			 ValveRetractActiv)) {
+			// EVENT Retract Started
+			RetractStarted();
+			SET_BIT(temp_state, ValveRetractActiv);
+		} else if ((READ_BIT(temp_state, ValveRetractActiv) ==
+					ValveRetractActiv) &&
+				   (READ_BIT(temp.button_state, ValveRetractActiv) == 0)) {
+			// EVENT Retract Stoped
+			RetractStopted();
+			CLEAR_BIT(temp_state, ValveRetractActiv);
+		}
+		static uint8_t UnixTime_count = 19;
+		if (++UnixTime_count > 20) {
+			UnixTime_count = 0;
+			if (format_time_mmddyyyy_hhmm_ampm(ui_data.unix_time, unix_time_str,
+											   sizeof(unix_time_str), true)) {
+				ESP_LOGI("TIME", "UnixTime  %d to %s", ui_data.unix_time,
+						 unix_time_str);
+				time_update_flag = 1;
+			} else {
+				ESP_LOGD("TIME", "Time Error");
+			}
+		}
+		ui_data = temp;
+		ui_data_ready = true;
 
-	run_ble_task(&ui_data); 
-    lv_async_call(ui_update_callback, NULL);
+		run_ble_task(&ui_data);
+		lv_async_call(ui_update_callback, NULL);
+        if(Requested.status == COMMAND_REQUESTED){
+			Requested.type = COMMAND;
+			Requested.status = RECIVED;
+			}
+		break; 
+		 
+		case COMMAND:
+			//if (Requested.status == RECIVED) {
+				Requested.type = REGISTERS;
+				ESP_LOGI(LOG_TAG, "Switch to REGISTERS");
+			//}
+		break;
+		case FW_NAME:
+		case NONE:
+		default:
+		break; 
+
 }
+ }
 
-void check_command(void) {
-    if (Requested.type == COMMAND && Requested.status == WAS_SENT) {
+/*void check_command(void) {
+    if (Requested.status == COMMAND_REQUESTED) {
+        Requested.status = PREPARED;
+        Requested.type = COMMAND;
+        ESP_LOGI(LOG_TAG, "COMMAND -> PREPARED");
+    } else if (Requested.type == COMMAND && Requested.status == WAS_SENT) {
+        // команда ушла и пришёл ACK → сброс
         Requested.status = RECIVED;
         Requested.type = REGISTERS;
-        ESP_LOGI(LOG_TAG, "Command completed");
-
-        // Проверим отложенную команду
+        ESP_LOGI(LOG_TAG, "COMMAND completed -> switch to REGISTERS");
+       
         if (command_pending) {
+            mc_reg_name = pending_command_reg;
             Requested.command = pending_command;
             Requested.status = COMMAND_REQUESTED;
             Requested.type = COMMAND;
             command_pending = false;
-            ESP_LOGI(LOG_TAG, "Pending command activated: 0x%04X", Requested.command);
+            ESP_LOGI(LOG_TAG, "Pending command activated: reg=0x%04X cmd=0x%04X",
+                     mc_reg_name, Requested.command);
         }
     }
-}
-
+}*/
 
 void create_data(void) { //ToDataProc
   uint32_t packet = 0;
@@ -351,20 +380,6 @@ void create_data(void) { //ToDataProc
     uint8_t res[4];
   } b32;
 
-  /*  sensors[SENSOR_TEMP].value = aspep_packet.regs[0].value;
-      sensors[SENSOR_VBUS_MAX].value = aspep_packet.regs[1].value;
-      sensors[SENSOR_VBUS_MIN].value value = aspep_packet.regs[3].value;
-      sensors[SENSOR_BCK_ENERGY].value = aspep_packet.regs[4].value;
-      sensors[SENSOR_FWD_TIME].value = aspep_packet.regs[5].value;
-      sensors[SENSOR_BCK_TIME].value = aspep_packet.regs[6].value;
-   // список получаемых регситров в произвольном порядке
-        aspep_packet.regs[len++].id = MC_REG_HEATS_TEMP;
-          aspep_packet.regs[len++].id = MC_REG_VBUS_MAX;
-          aspep_packet.regs[len++].id = MC_REG_VBUS_MIN;
-          aspep_packet.regs[len++].id = MC_REG_NRGFRWD;
-          aspep_packet.regs[len++].id = MC_REG_NRGBACK;
-          aspep_packet.regs[len++].id = MC_REG_CUTTING_TIME;
-          aspep_packet.regs[len++].id = MC_REG_REVERSE_TIME;*/
   switch (Requested.type) {
   case FW_NAME:
     aspep_packet.regs[len++].id = MC_REG_FW_NAME;
@@ -404,9 +419,8 @@ void create_data(void) { //ToDataProc
         
     break;
   case COMMAND:
-    aspep_packet.regs[len++].id = mc_reg_value;
+    aspep_packet.regs[len++].id = mc_reg_name;
     aspep_packet.regs[len++].id = Requested.command; 
-    Requested.command = 0;
     aspep_packet.regs_nums = len;
     aspep_packet.tx_data[ind++] =
         (uint8_t)get_command(SET_DATA_ELEMENT, MOTOR_ID) & 0x00ff;
@@ -420,7 +434,8 @@ void create_data(void) { //ToDataProc
     aspep_packet.tx_data[ind++] = b16.res[0];
     aspep_packet.tx_data[ind++] = b16.res[1];
 	Requested.status = WAS_SENT;
-    ESP_LOGD(LOG_TAG, "COMMAND");
+    Requested.command = 0;
+	ESP_LOGD(LOG_TAG, "COMMAND");
     break;
   case NONE:
   default:

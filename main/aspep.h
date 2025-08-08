@@ -397,7 +397,7 @@ void mcp_uart_init(void);
  //	void mcp_rx_task(void *arg);
  //	void mcp_request_task(void *arg);
 void mcp_transaction_task(void *arg);
-void send_command(uint16_t reg, uint16_t cmd_id);
+void send_command(uint16_t mc_reg, uint16_t cmd_value);
 uint8_t mcp_stm_loop(void);
 
 #ifdef __cplusplus
