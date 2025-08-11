@@ -33,10 +33,11 @@
 #include "networkInterface.h"
 
 #include "ping/ping_sock.h"
-#include "pump_data.h"
 #include <string.h>
-
+#include "pump_data.h"
 #include "nvc.h"
+
+#include "gatt_svr.h"
 /*
 You should define in sdkconfig this parameters:
 

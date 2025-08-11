@@ -5,19 +5,13 @@
 #include "esp_log.h"
 #include "screens/ui_screenCalib.h"
 #include "screens/ui_screenPump.h"
-//#include "ui.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include "nvs_flash.h"
-//#include "esp_event.h"
-//#include "esp_netif.h"
 #include "esp_wifi.h"
-//#include "freertos/FreeRTOS.h"
-//#include "freertos/task.h"
 
-//#include "my_http.h"
- #include "pump_data.h"
+#include "pump_data.h"
 
 #define NVS_STORAGE_NAMESPACE "storage"
 #define TAG "DISP"

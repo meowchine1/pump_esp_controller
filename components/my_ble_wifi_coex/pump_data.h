@@ -1,19 +1,13 @@
 /*
  * pump_data.h
  *
- *  Created on: 27 июн. 2025 г.
+ *  Created on: 11 авг. 2025 г.
  *      Author: katev
  */
 
-#ifndef COMPONENTS_DATA_FORMAT_PUMP_DATA_H_
-#define COMPONENTS_DATA_FORMAT_PUMP_DATA_H_
-
-#pragma once
-
- 
+#ifndef COMPONENTS_MY_BLE_WIFI_COEX_PUMP_DATA_H_
+#define COMPONENTS_MY_BLE_WIFI_COEX_PUMP_DATA_H_
 #include <stdint.h>
-#include <stdio.h>
- 
 
 typedef struct {
     float torque;
@@ -38,16 +32,4 @@ typedef struct {
     
 } UiData_t;
 
- 
- 
-void get_http_pump_data(char *payload, size_t payload_size);
-
-void get_ble_pump_data(uint8_t *payload, size_t payload_size);
-
- 
-
-
- 
-
-
-#endif /* COMPONENTS_DATA_FORMAT_PUMP_DATA_H_ */
+#endif /* COMPONENTS_MY_BLE_WIFI_COEX_PUMP_DATA_H_ */
