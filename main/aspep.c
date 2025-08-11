@@ -15,6 +15,7 @@
 #include "hal/uart_types.h"
 #include "misc/lv_anim.h"
 #include "widgets/lv_slider.h"
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 // #include
@@ -64,7 +65,6 @@ bool command_pending = false;
 uint16_t pending_command = 0;
 uint16_t pending_command_reg = 0;
 extern uint16_t mc_reg_name;
-volatile bool waiting_for_response = false;
 
  static inline uint16_t __bswap_16(uint16_t x) {
     return (x >> 8) | (x << 8);
@@ -338,35 +338,41 @@ uint8_t decode_reg_values(void) {
 void mcp_transaction_task(void *arg) {
     uart_event_t event;
     uint8_t rx_buffer[128];
+    bool wait_response = true;
+    static TickType_t last_tx_time = 0;
 
-    ESP_LOGI("MCP", "Transaction task started");
-    mcp_stm_loop();  
+    ESP_LOGI(LOG_TAG, "Transaction task started");
 
     while (1) {
-         if (xQueueReceive(uart_evt_queue, &event, pdMS_TO_TICKS(50))) {
+        if (wait_response) {
+            mcp_stm_loop();
+            uint8_t s = send_mcp_packet();
+            ESP_LOGD(LOG_TAG, "Tx sent %d", s);
+            wait_response = false;
+            last_tx_time = xTaskGetTickCount();
+        }
+
+        if (xQueueReceive(uart_evt_queue, &event, pdMS_TO_TICKS(50))) {
             if (event.type == UART_DATA) {
-                int len = uart_read_bytes(UART_NUM, rx_buffer, sizeof(rx_buffer), 20 / portTICK_PERIOD_MS);
+                int len = uart_read_bytes(UART_NUM, rx_buffer, sizeof(rx_buffer), pdMS_TO_TICKS(20));
                 if (len > 0) {
                     aspep_packet.rx_data_length = len;
                     memcpy(aspep_packet.rx_data, rx_buffer, len);
                     aspep_packet.rx_data_type = (uint32_t)(rx_buffer[0] & 0x0F);
-
-                    ESP_LOGI("MCP", "Response received");
-
-                    // Обработка ответа (BEACON, ACK, и т.д.)
-                    mcp_stm_loop();  // ← запускаем следующую фазу после обработки входящих данных
-
-                    waiting_for_response = true;
+                    wait_response = true;
+                    ESP_LOGI(LOG_TAG, "Response received: %d bytes", len);
+                } else {
+                    ESP_LOGW(LOG_TAG, "UART_DATA event but no bytes read");
                 }
             }
         }
-        // Таймаут: если нет ответа слишком долго — повтор
-        static TickType_t last_tx_time = 0;
-        if (waiting_for_response && (xTaskGetTickCount() - last_tx_time > pdMS_TO_TICKS(2000))) {
-            ESP_LOGW("MCP", "Timeout: No response, retrying...");
-            mcp_stm_loop();
-            last_tx_time = xTaskGetTickCount();
+
+        // Таймаут: если слишком долго нет ответа — повтор
+        if (!wait_response && (xTaskGetTickCount() - last_tx_time > pdMS_TO_TICKS(2000))) {
+            ESP_LOGW(LOG_TAG, "Timeout: No response, retrying...");
+            wait_response = true;
         }
+
         vTaskDelay(pdMS_TO_TICKS(10));
     }
 }
@@ -486,10 +492,6 @@ uint8_t mcp_stm_loop(void) {
   }
   ESP_LOGD(LOG_TAG, "State - %d, TXLEN - %d %d %d", aspep_packet.state,
            aspep_packet.tx_data_length, Requested.type, Requested.status);
-
-  uint8_t s = send_mcp_packet(); //
-  ESP_LOGD(LOG_TAG, "Tx sent %d", s);
-  vTaskDelay(10);
   return 1;
 }
 
