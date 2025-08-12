@@ -643,6 +643,9 @@ void ble_wifi_coex_init() {
 		ESP_LOGE(TAG, "Failed to init nimble %d ", ret);
 		return;
 	}
+	
+	 // Устанавливаем предпочитаемое MTU (например 100)
+    ble_att_set_preferred_mtu(100);
 	/* Initialize the NimBLE host configuration. */
 	ble_hs_cfg.reset_cb = bleprph_on_reset;
 	ble_hs_cfg.sync_cb = bleprph_on_sync;
