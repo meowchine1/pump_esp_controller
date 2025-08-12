@@ -26,8 +26,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "pump_data.h"
-// extern void get_ble_pump_data(uint8_t *payload, size_t payload_size);
-// static const char* TAG = "wifi_prph_coex";
+ 
 static const char *TAG = "GATT";
 
 static const ble_uuid128_t uuid_pump_data =
@@ -106,12 +105,50 @@ void send_pumpData_bleRead(UiData_t *uidata) {
 	memcpy(&global_pump_data, uidata, sizeof(UiData_t));
 }
 
+static void log_hex_dump(const char *prefix, const uint8_t *data, size_t len) {
+    char buf[len * 3 + 1];
+    for (size_t i = 0; i < len; i++) {
+        sprintf(&buf[i * 3], "%02X ", data[i]);
+    }
+    buf[len * 3] = '\0';
+    ESP_LOGI(TAG, "%s (%d bytes): %s", prefix, (int)len, buf);
+}
+
 void send_pumpData_bleNotify(UiData_t *uidata) {
-	ESP_LOGI(TAG, "Notify enabled: %d pump_data_conn_handle:%d",
-			 pumpData_bleNotify_enabled, pump_data_conn_handle);
+	/*ESP_LOGI(TAG, "Notify enabled: %d pump_data_conn_handle:%d",
+			 pumpData_bleNotify_enabled, pump_data_conn_handle);*/
 	if (pumpData_bleNotify_enabled &&
 		(pump_data_conn_handle != BLE_HS_CONN_HANDLE_NONE)) {
 		ESP_LOGI(TAG, "Sending BLE pump_data...");
+		
+		// Hex-дамп
+        log_hex_dump("UiData HEX OUT", (const uint8_t *)uidata, sizeof(UiData_t));
+        
+        
+        // Читаемый вывод
+        ESP_LOGI(TAG, "UiData: torque=%.2f, speed_rpm=%d, pressure_psi=%d, pressure_threshold=%d, "
+                      "oil_temp_c=%d, oil_temp_f=%d, motor_temp_c=%d, motor_temp_f=%d, board_temp=%d, "
+                      "power=%.2f, flow_cm=%.2f, flow_in=%.2f, elong_time_millis=%u, battery_mv=%u, "
+                      "max_pressure=%u, button_state=%u, unix_time=%lu",
+                 uidata->torque,
+                 uidata->speed_rpm,
+                 uidata->pressure_psi,
+                 uidata->pressure_threshold,
+                 uidata->oil_temp_c,
+                 uidata->oil_temp_f,
+                 uidata->motor_temp_c,
+                 uidata->motor_temp_f,
+                 uidata->board_temp,
+                 uidata->power,
+                 uidata->flow_cm,
+                 uidata->flow_in,
+                 uidata->elong_time_millis,
+                 uidata->battery_mv,
+                 uidata->max_pressure,
+                 uidata->button_state,
+                 (unsigned long)uidata->unix_time);
+                 
+                 
 
 		struct os_mbuf *om;
 		om = ble_hs_mbuf_from_flat((const void *)uidata, sizeof(UiData_t));

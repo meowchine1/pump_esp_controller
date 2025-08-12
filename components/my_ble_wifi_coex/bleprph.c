@@ -523,7 +523,7 @@ void bleprph_host_task(void *param) {
 	nimble_port_run();
 	nimble_port_freertos_deinit();
 }
-
+ 
 void send_ble_task(void *arg) {
 	UiData_t *ui_data = (UiData_t *)arg;
 
