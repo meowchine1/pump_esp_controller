@@ -19,14 +19,14 @@
 #include "esp_log.h"
 #include "host/ble_hs.h"
 #include "host/ble_uuid.h"
+#include "pump_data.h"
 #include "services/ans/ble_svc_ans.h"
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#include "pump_data.h"
- 
+
 static const char *TAG = "GATT";
 
 static const ble_uuid128_t uuid_pump_data =
@@ -37,9 +37,14 @@ static const ble_uuid128_t uuid_pump_data_ch =
 	BLE_UUID128_INIT(0x02, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 					 0x00, 0x00, 0x00, 0x00, 0x00, 0x01);
 
+
+static const ble_uuid128_t uuid_button_state = BLE_UUID128_INIT(0x04, 0x04, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+					 0x00, 0x00, 0x00, 0x00, 0x00, 0x01);
+
 static UiData_t global_pump_data;
 static uint16_t pump_data_val_handle = 0;
-uint16_t pump_data_conn_handle = BLE_HS_CONN_HANDLE_NONE;
+static uint16_t button_state_val_handle = 0;
+static uint16_t pump_data_conn_handle = BLE_HS_CONN_HANDLE_NONE;
 bool pumpData_bleNotify_enabled = false;
 
 static int gatt_svr_chr_access_pump_data(uint16_t conn_handle,
@@ -54,7 +59,8 @@ static int gatt_svr_chr_access_pump_data(uint16_t conn_handle,
 		ESP_LOGI(TAG, "BLE_GATT_ACCESS_OP_READ_CHR");
 		if ((conn_handle == pump_data_conn_handle) &&
 			(attr_handle == pump_data_val_handle)) {
-			return os_mbuf_append(ctxt->om, &global_pump_data, sizeof(global_pump_data));
+			return os_mbuf_append(ctxt->om, &global_pump_data,
+								  sizeof(global_pump_data));
 		}
 		return 0;
 	}
@@ -62,6 +68,23 @@ static int gatt_svr_chr_access_pump_data(uint16_t conn_handle,
 	default:
 		return BLE_ATT_ERR_UNLIKELY;
 	}
+}
+
+uint16_t button_state = 0;
+
+static int
+gatt_svr_chr_access_button_state(uint16_t conn_handle, uint16_t attr_handle,
+                                 struct ble_gatt_access_ctxt *ctxt, void *arg) {
+    if (ctxt->op == BLE_GATT_ACCESS_OP_READ_CHR) {
+        return os_mbuf_append(ctxt->om, &button_state, sizeof(button_state));
+    } else if (ctxt->op == BLE_GATT_ACCESS_OP_WRITE_CHR) {
+        if (OS_MBUF_PKTLEN(ctxt->om) != sizeof(button_state)) {
+            return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+        }
+        memcpy(&button_state, ctxt->om->om_data, sizeof(button_state));
+        return 0;
+    }
+    return BLE_ATT_ERR_UNLIKELY;
 }
 
 #define BLE_GATT_CCC_NOTIFY 0x0001
@@ -101,17 +124,18 @@ static int gatt_svr_chr_access_cccd(uint16_t conn_handle, uint16_t attr_handle,
 }
 
 
+
 void send_pumpData_bleRead(UiData_t *uidata) {
 	memcpy(&global_pump_data, uidata, sizeof(UiData_t));
 }
 
 static void log_hex_dump(const char *prefix, const uint8_t *data, size_t len) {
-    char buf[len * 3 + 1];
-    for (size_t i = 0; i < len; i++) {
-        sprintf(&buf[i * 3], "%02X ", data[i]);
-    }
-    buf[len * 3] = '\0';
-    ESP_LOGI(TAG, "%s (%d bytes): %s", prefix, (int)len, buf);
+	char buf[len * 3 + 1];
+	for (size_t i = 0; i < len; i++) {
+		sprintf(&buf[i * 3], "%02X ", data[i]);
+	}
+	buf[len * 3] = '\0';
+	ESP_LOGI(TAG, "%s (%d bytes): %s", prefix, (int)len, buf);
 }
 
 void send_pumpData_bleNotify(UiData_t *uidata) {
@@ -120,35 +144,27 @@ void send_pumpData_bleNotify(UiData_t *uidata) {
 	if (pumpData_bleNotify_enabled &&
 		(pump_data_conn_handle != BLE_HS_CONN_HANDLE_NONE)) {
 		ESP_LOGI(TAG, "Sending BLE pump_data...");
-		
+
 		// Hex-дамп
-        log_hex_dump("UiData HEX OUT", (const uint8_t *)uidata, sizeof(UiData_t));
-        
-        
-        // Читаемый вывод
-        ESP_LOGI(TAG, "UiData: torque=%.2f, speed_rpm=%d, pressure_psi=%d, pressure_threshold=%d, "
-                      "oil_temp_c=%d, oil_temp_f=%d, motor_temp_c=%d, motor_temp_f=%d, board_temp=%d, "
-                      "power=%.2f, flow_cm=%.2f, flow_in=%.2f, elong_time_millis=%u, battery_mv=%u, "
-                      "max_pressure=%u, button_state=%u, unix_time=%lu",
-                 uidata->torque,
-                 uidata->speed_rpm,
-                 uidata->pressure_psi,
-                 uidata->pressure_threshold,
-                 uidata->oil_temp_c,
-                 uidata->oil_temp_f,
-                 uidata->motor_temp_c,
-                 uidata->motor_temp_f,
-                 uidata->board_temp,
-                 uidata->power,
-                 uidata->flow_cm,
-                 uidata->flow_in,
-                 uidata->elong_time_millis,
-                 uidata->battery_mv,
-                 uidata->max_pressure,
-                 uidata->button_state,
-                 (unsigned long)uidata->unix_time);
-                 
-                 
+		log_hex_dump("UiData HEX OUT", (const uint8_t *)uidata,
+					 sizeof(UiData_t));
+
+		// Читаемый вывод
+		ESP_LOGI(TAG,
+				 "UiData: torque=%.2f, speed_rpm=%d, pressure_psi=%d, "
+				 "pressure_threshold=%d, "
+				 "oil_temp_c=%d, oil_temp_f=%d, motor_temp_c=%d, "
+				 "motor_temp_f=%d, board_temp=%d, "
+				 "power=%.2f, flow_cm=%.2f, flow_in=%.2f, "
+				 "elong_time_millis=%u, battery_mv=%u, "
+				 "max_pressure=%u, button_state=%u, unix_time=%lu",
+				 uidata->torque, uidata->speed_rpm, uidata->pressure_psi,
+				 uidata->pressure_threshold, uidata->oil_temp_c,
+				 uidata->oil_temp_f, uidata->motor_temp_c, uidata->motor_temp_f,
+				 uidata->board_temp, uidata->power, uidata->flow_cm,
+				 uidata->flow_in, uidata->elong_time_millis, uidata->battery_mv,
+				 uidata->max_pressure, uidata->button_state,
+				 (unsigned long)uidata->unix_time);
 
 		struct os_mbuf *om;
 		om = ble_hs_mbuf_from_flat((const void *)uidata, sizeof(UiData_t));
@@ -227,6 +243,11 @@ static const struct ble_gatt_svc_def gatt_svr_svcs[] = {
 					   .att_flags = BLE_ATT_F_READ | BLE_ATT_F_WRITE,
 					   .access_cb = gatt_svr_chr_access_cccd},
 					  {0}}},
+			 {/*** Characteristic: Button state (uint16, read/write) */
+			  .uuid = &uuid_button_state.u, // заранее объявленный UUID
+			  .access_cb = gatt_svr_chr_access_button_state,
+			  .val_handle = &button_state_val_handle,
+			  .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_WRITE},
 			 {0}}},
 
 	{0}};
