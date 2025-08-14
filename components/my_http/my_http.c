@@ -219,7 +219,7 @@ void http_sender_task(void *arg) {
 int http_create_task() {
 
 	BaseType_t xReturned =
-		xTaskCreate(http_sender_task, "http_sender_task", 6144, NULL, 5, NULL);
+		xTaskCreate(http_sender_task, "http_sender_task", 8192, NULL, 5, NULL);
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create HTTP http_sender_task %d", xReturned);
 		return 1;

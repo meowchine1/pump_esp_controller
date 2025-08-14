@@ -242,8 +242,7 @@ void dataProc(void) {
 	case REGISTERS:
 		temp.pressure_threshold = aspep_packet.regs[0].value;
 		if (temp.pressure_threshold ==
-			PressCalib) { //< PressCalib + 2) && (temp.pressure_threshold >
-						  //PressCalib - 2))){
+			PressCalib) { 
 			CalibAlarm = 0;
 		} else {
 			CalibAlarm = 1;
@@ -342,29 +341,6 @@ void dataProc(void) {
 
 }
  }
-
-/*void check_command(void) {
-    if (Requested.status == COMMAND_REQUESTED) {
-        Requested.status = PREPARED;
-        Requested.type = COMMAND;
-        ESP_LOGI(LOG_TAG, "COMMAND -> PREPARED");
-    } else if (Requested.type == COMMAND && Requested.status == WAS_SENT) {
-        // команда ушла и пришёл ACK → сброс
-        Requested.status = RECIVED;
-        Requested.type = REGISTERS;
-        ESP_LOGI(LOG_TAG, "COMMAND completed -> switch to REGISTERS");
-       
-        if (command_pending) {
-            mc_reg_name = pending_command_reg;
-            Requested.command = pending_command;
-            Requested.status = COMMAND_REQUESTED;
-            Requested.type = COMMAND;
-            command_pending = false;
-            ESP_LOGI(LOG_TAG, "Pending command activated: reg=0x%04X cmd=0x%04X",
-                     mc_reg_name, Requested.command);
-        }
-    }
-}*/
 
 void create_data(void) { //ToDataProc
   uint32_t packet = 0;
