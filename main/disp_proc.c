@@ -33,10 +33,6 @@ uint8_t state_lvgl_screens = 0;
 extern bool calib_pressure_editing;
 uint16_t PressCalib = 0; 
 uint16_t psi_input = 0;
- 
-extern bool MaxPressureFlag;
-extern bool executed;
-
 
 // wifi new
 extern esp_err_t connect_to_wifi(const char *ssid, const char *password);
