@@ -5,13 +5,13 @@ REGISTERS → COMMAND_REQUESTED → COMMAND_PREPARED → WAS_SENT → RECIVED �
 
 
 #include "aspep.h"
-#include "core/lv_disp.h"
+//#include "core/lv_disp.h"
 #include "core/lv_obj.h"
-#include "esp_rtc_time.h"
-#include "extra/widgets/chart/lv_chart.h"
+//#include "esp_rtc_time.h"
+//#include "extra/widgets/chart/lv_chart.h"
 #include "data_proc.h"
 #include "disp_proc.h"
-#include "lvgl.h"
+//#include "lvgl.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "screens/ui_screenCalib.h"
@@ -27,7 +27,7 @@ REGISTERS → COMMAND_REQUESTED → COMMAND_PREPARED → WAS_SENT → RECIVED �
 #include "freertos/FreeRTOS.h"
 #include "freertos/timers.h"
  #include "pump_data.h"
-#include "bleprph.h"
+//#include "bleprph.h"
  
 
 #define DATA_POINTS 120

@@ -15,12 +15,12 @@
 
 //#include "core/lv_event.h"
 #include "core/lv_obj.h"
-#include "driver/gpio.h"
-#include "driver/uart.h"
-#include "esp_freertos_hooks.h"
+//#include "driver/gpio.h"
+//#include "driver/uart.h"
+//#include "esp_freertos_hooks.h"
 #include "esp_heap_caps.h"
 #include "esp_log_level.h"
-#include "esp_system.h"
+//#include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_log.h"
 
@@ -29,6 +29,7 @@
 #include "freertos/task.h"
 #include "ui/ui.h"
 #include "aspep.h"
+#include "my_gpio.h"
 #include "lvgl.h"
 #include "lvgl_helpers.h"
 #include "disp_proc.h"
@@ -112,18 +113,20 @@ void app_main() {
 	/*meowchine1 allowed log*/
 	esp_log_level_set("*", ESP_LOG_ERROR);      // По умолчанию только ошибки
 	//esp_log_level_set("wifi_prph_coex", ESP_LOG_INFO); 
-	esp_log_level_set("GATT", ESP_LOG_INFO);   
+	//esp_log_level_set("GATT", ESP_LOG_INFO);   
 	//esp_log_level_set("HTTP", ESP_LOG_INFO); 
 	esp_log_level_set("DISP", ESP_LOG_DEBUG); 
 	/*dimerm logs*/
 	esp_log_level_set("ble_cent", ESP_LOG_DEBUG); 
 	 
-	esp_log_level_set("aspep", ESP_LOG_DEBUG);
-	esp_log_level_set("DATA", ESP_LOG_DEBUG);
+//	esp_log_level_set("aspep", ESP_LOG_DEBUG);
+//	esp_log_level_set("DATA", ESP_LOG_DEBUG);
+	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
+	esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
 //	esp_log_level_set("MEM", ESP_LOG_INFO);
 //	esp_log_level_set("UnixTime", ESP_LOG_INFO);
 //	esp_log_level_set("TIME", ESP_LOG_INFO);
-	esp_log_level_set("CALIB", ESP_LOG_INFO);
+//	esp_log_level_set("CALIB", ESP_LOG_INFO);
 	//esp_log_level_set("MAXDATA", ESP_LOG_DEBUG);
 	//esp_log_level_set("esp_netif_handlers", ESP_LOG_WARN);
 	//esp_log_level_set("WIFI", ESP_LOG_WARN);
@@ -137,6 +140,7 @@ void app_main() {
 	//ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
 	
 	init_timezone_texas_central();
+	my_gpio_init();
 	calib_init();
 	//response_sem = xSemaphoreCreateBinary();
 	 
@@ -145,7 +149,6 @@ void app_main() {
 	xTaskCreatePinnedToCore(guiTask, "gui", 8092 , NULL, 0, NULL, 1);
 	mcp_uart_init();
     xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3, NULL);
-
 }
 
 /* Creates a semaphore to handle concurrent call to lvgl stuff
@@ -243,7 +246,7 @@ static void guiTask(void *pvParameter) {
 
 		/* Try to take the semaphore, call lvgl related function on success */
 		if (pdTRUE == xSemaphoreTake(xGuiSemaphore, portMAX_DELAY)) {
-			lv_task_handler();
+			lv_timer_handler();
 			xSemaphoreGive(xGuiSemaphore);
 		}
 	}

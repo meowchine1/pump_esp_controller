@@ -29,7 +29,7 @@ idf_build_get_property(target IDF_TARGET)
 #endif()
 
 idf_component_register(
-    SRCS   "main.c" "aspep.c" "disp_proc.c" "data_proc.c" ${SRC_UI}   #  "my_ble.c"
+    SRCS   "main.c" "aspep.c" "my_gpio.c" "disp_proc.c" "data_proc.c" ${SRC_UI}   #  "my_ble.c"
     #	       list the source files of this component      
     INCLUDE_DIRS   "."   "ui"   # optional, add here public include directories    
     PRIV_INCLUDE_DIRS   # optional, add here private include directories

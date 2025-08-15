@@ -499,7 +499,7 @@ void send_command(uint16_t mc_reg, uint16_t cmd_value) {
 		mc_reg_name = mc_reg;
 		Requested.command = cmd_value;
         Requested.status = COMMAND_REQUESTED;
-        ESP_LOGI(LOG_TAG, "COMMAND: reg=0x%04X cmd=0x%04X", mc_reg, cmd_value);
+//        ESP_LOGI("COMMAND", "COMMAND: reg=0x%04X cmd=0x%04X", mc_reg, cmd_value);
 }/*		
 	return;
     if ((Requested.status == RECIVED || Requested.type == REGISTERS)) {

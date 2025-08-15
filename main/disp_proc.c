@@ -39,45 +39,37 @@ extern esp_err_t connect_to_wifi(const char *ssid, const char *password);
 extern void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
 extern esp_err_t get_password_by_ssid(const char *ssid, char *password_out, size_t maxlen);
 
-typedef struct {
+/*typedef struct {
     lv_obj_t *btn;
     lv_obj_t *label;        // Можно NULL, если надпись не меняется
     const char *text_on;
     const char *text_off;
     uint16_t bit_mask;
-} ButtonMap;
-
+} ButtonMap;*/
 
 void btn_event_handler(TouchButtonType btn_code) {
-	/*  if (btn_code >= 1 && btn_code <= BUTTON_COUNT) {
-		  uint16_t bit_mask = button_map[btn_code - 1].bit_mask;
-
-		  // Инвертировать бит: если был установлен — сбросится, если не был —
-	   установится ButtonState ^= bit_mask;
-  */
 	switch (btn_code) {
-
 	case Touch_Calib_Save:
-    esp_err_t save_ret = SavePressCalib(PressCalib);
-    if (save_ret == ESP_OK) {
-        ESP_LOGD("CALIB","PressCalib сохранен: %d\n", PressCalib);
-        lv_obj_set_style_text_color(ui_lblPressureCalib, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
-    } else {
-        ESP_LOGD("CALIB","Ошибка при сохранении PressCalib: %s\n", esp_err_to_name(save_ret));
-        lv_obj_set_style_text_color(ui_lblPressureCalib, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
-    }
+		esp_err_t save_ret = SavePressCalib(PressCalib);
+		if (save_ret == ESP_OK) {
+			ESP_LOGD("CALIB", "PressCalib сохранен: %d\n", PressCalib);
+			lv_obj_set_style_text_color(ui_lblPressureCalib,
+										lv_color_hex(0x00FF00),
+										LV_PART_MAIN | LV_STATE_DEFAULT);
+		} else {
+			ESP_LOGD("CALIB", "Ошибка при сохранении PressCalib: %s\n",
+					 esp_err_to_name(save_ret));
+			lv_obj_set_style_text_color(ui_lblPressureCalib,
+										lv_color_hex(0x000000),
+										LV_PART_MAIN | LV_STATE_DEFAULT);
+		}
 		break;
 	default:
-		//Requested.command = btn_code << 1;
-		//mc_reg_name = MC_REG_CROSS_STATE;
-		//Requested.status = COMMAND_REQUESTED;
 		send_command(MC_REG_CROSS_STATE, btn_code << 1);
 		break;
 	}
 	ESP_LOGD(TAG, "Reg 0x%04X Btn 0x%04X", mc_reg_name, btn_code);
-	//  }
 }
-
 
 void ChangeButtonsStates(void) {
     static uint16_t prev_button_state = 0xFFFF; // любое невозможное значение для гарантированного первого обновления

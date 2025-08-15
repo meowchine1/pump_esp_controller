@@ -1,0 +1,124 @@
+/*
+ * my_gpio.c
+ *
+ *  Created on: 14 авг. 2025 г.
+ *      Author: dimer
+ */
+
+#include "my_gpio.h"
+#include "disp_proc.h"
+#include "aspep.h"
+#include <stdio.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/queue.h"
+#include "driver/gpio.h"
+#include "esp_log.h"
+
+// ====== Настройки GPIO ====== 
+/*
+GPIO_NUM_41 // CH_D
+GPIO_NUM_40 // CH_C
+GPIO_NUM_39 // CH_B
+GPIO_NUM_42 // CH_A
+*/
+
+#define MY_GPIO_1  GPIO_NUM_41 // CH_D
+#define MY_GPIO_2  GPIO_NUM_40 // CH_C
+#define MY_GPIO_3  GPIO_NUM_39 // CH_B
+#define MY_GPIO_4  GPIO_NUM_42 // CH_A
+
+static const char *TAG = "MY_GPIO";
+
+// Очередь для передачи событий из ISR в задачу
+static QueueHandle_t gpio_evt_queue = NULL;
+
+// ====== ISR ======
+static void IRAM_ATTR gpio_isr_handler(void *arg)
+{
+    gpio_num_t pin = (gpio_num_t)arg;
+    // Передаём номер пина в очередь
+    xQueueSendFromISR(gpio_evt_queue, &pin, NULL);
+}
+
+// ====== Задача обработки событий GPIO ======
+static void gpio_task(void *arg) {
+	gpio_num_t pin;
+	while(1) {
+		if (xQueueReceive(gpio_evt_queue, &pin, portMAX_DELAY)) {
+			int level = gpio_get_level(pin);
+			ESP_LOGI(TAG, "GPIO %d changed to level %d", pin, level);
+			// Здесь можно добавить вашу логику обработки
+			if (level) {
+				switch (pin) {
+				case GPIO_NUM_42: // CH_A
+					//btn_event_handler(Touch_Motor);
+					send_command(MC_REG_CROSS_STATE, Touch_Motor << 1);
+					break;
+
+				case GPIO_NUM_41: // CH_D
+					//btn_event_handler(Touch_Retract);
+					send_command(MC_REG_CROSS_STATE, Touch_Retract << 1);
+					break;
+
+				case GPIO_NUM_40: // CH_C
+					//btn_event_handler(Touch_Elong);
+					send_command(MC_REG_CROSS_STATE, Touch_Elong << 1);
+					break;
+
+				case GPIO_NUM_39:
+					// btn_event_handler(Touch_CaliMotor);
+					break;
+				default:
+				break;
+				}
+			}
+		}
+		vTaskDelay(pdMS_TO_TICKS(50));
+	}
+}
+
+// ====== Настройка GPIO и прерываний ======
+static void setup_gpio_interrupts(void)
+{
+    gpio_config_t io_conf = {
+        .intr_type = GPIO_INTR_ANYEDGE,   // Прерывание по фронту и спаду
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE
+    };
+
+    gpio_num_t pins[] = {MY_GPIO_1, MY_GPIO_2, MY_GPIO_3, MY_GPIO_4};
+    const size_t pin_count = sizeof(pins) / sizeof(pins[0]);
+
+    for (size_t i = 0; i < pin_count; i++) {
+        io_conf.pin_bit_mask = (1ULL << pins[i]);
+        esp_err_t ret = gpio_config(&io_conf);
+        if (ret != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to config GPIO %d, err=0x%x", pins[i], ret);
+        }
+    }
+
+    // Инициализация службы ISR
+    gpio_install_isr_service(0);
+    for (size_t i = 0; i < pin_count; i++) {
+        gpio_isr_handler_add(pins[i], gpio_isr_handler, (void *)pins[i]);
+    }
+
+    ESP_LOGI(TAG, "GPIO interrupts initialized");
+}
+
+// ====== Публичная функция ======
+void my_gpio_init(void)
+{
+    gpio_evt_queue = xQueueCreate(10, sizeof(gpio_num_t));
+    if (gpio_evt_queue == NULL) {
+        ESP_LOGE(TAG, "Failed to create GPIO event queue");
+        return;
+    }
+
+    setup_gpio_interrupts();
+
+    // Создаём задачу для обработки событий GPIO
+    xTaskCreate(gpio_task, "gpio_task", 3072, NULL, 10, NULL);
+}
