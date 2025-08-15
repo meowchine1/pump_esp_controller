@@ -32,10 +32,10 @@
 #include "lwip/sys.h"
 #include "networkInterface.h"
 
-#include "ping/ping_sock.h"
-#include <string.h>
-#include "pump_data.h"
 #include "nvc.h"
+#include "ping/ping_sock.h"
+#include "pump_data.h"
+#include <string.h>
 
 #include "gatt_svr.h"
 /*
@@ -58,10 +58,13 @@ You should define in sdkconfig this parameters:
 // #define CONFIG_ESP_WIFI_PASSWORD   "cjbavXX72K"
 
 #define EXAMPLE_PING_INTERVAL 1
+#define MAX_CLIENTS 3
 
 extern TaskHandle_t internet_task_handle;
 
-extern bool pumpData_bleNotify_enabled;
+extern bool pumpData_bleNotify_enabled[MAX_CLIENTS];
+extern uint16_t conn_handles[MAX_CLIENTS];
+
 static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
 static uint8_t own_addr_type;
 uint8_t mac[6];
@@ -354,13 +357,26 @@ static void bleprph_advertise(void) {
 	fields.name_len = strlen(name);
 	fields.name_is_complete = 1;
 
-	fields.uuids16 = (ble_uuid16_t[]){BLE_UUID16_INIT(GATT_SVR_SVC_ALERT_UUID)};
+	/*fields.uuids16 =
+	(ble_uuid16_t[]){BLE_UUID16_INIT(GATT_SVR_SVC_ALERT_UUID)};
 	fields.num_uuids16 = 1;
-	fields.uuids16_is_complete = 1;
+	fields.uuids16_is_complete = 1;*/
+
+	/*
+	ПРИМЕР, ВОТ ТАКИЕ ДАННЫЕ У МЕНЯ ИНИЦИАЛИЗИРОВАНЫ РАНЕЕ const ble_uuid128_t
+	uuid_pump_data_svc = BLE_UUID128_INIT(0x01, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01);
+					 */
+
+	fields.uuids128 =
+		(ble_uuid128_t[]){uuid_pump_data_svc}; //&uuid_pump_data_svc;
+	fields.num_uuids128 = 1;
+	fields.uuids128_is_complete = 1;
 
 	rc = ble_gap_adv_set_fields(&fields);
 	if (rc != 0) {
-		ESP_LOGE(TAG, "error setting advertisement data; rc=%d", rc);
+		ESP_LOGE(TAG, "error setting advertisement data; rc=%d",
+				 rc); // ОШИБКА КОД 4
 		return;
 	}
 
@@ -392,37 +408,62 @@ static void bleprph_advertise(void) {
  *                                  particular GAP event being signalled.
  */
 
-extern uint16_t pump_data_conn_handle;
+static void add_conn_handle(uint16_t conn_handle) {
+	for (int i = 0; i < MAX_CLIENTS; i++) {
+		if (conn_handles[i] == BLE_HS_CONN_HANDLE_NONE) {
+			conn_handles[i] = conn_handle;
+			pumpData_bleNotify_enabled[i] =
+				false; // Notify выключен по умолчанию
+			ESP_LOGI(TAG, "Added conn_handle=%d at index=%d", conn_handle, i);
+			return;
+		}
+	}
+	ESP_LOGW(TAG, "No free slot to add conn_handle=%d", conn_handle);
+}
+
+static void remove_conn_handle(uint16_t conn_handle) {
+	for (int i = 0; i < MAX_CLIENTS; i++) {
+		if (conn_handles[i] == conn_handle) {
+			conn_handles[i] = BLE_HS_CONN_HANDLE_NONE;
+			pumpData_bleNotify_enabled[i] = false;
+			ESP_LOGI(TAG, "Removed conn_handle=%d from index=%d", conn_handle,
+					 i);
+			return;
+		}
+	}
+	ESP_LOGW(TAG, "conn_handle=%d not found", conn_handle);
+}
+
 static int bleprph_gap_event(struct ble_gap_event *event, void *arg) {
 	struct ble_gap_conn_desc desc;
 	int rc;
 
 	switch (event->type) {
 	case BLE_GAP_EVENT_LINK_ESTAB:
-		/* A new connection was established or a connection attempt failed. */
-		ESP_LOGI(TAG, "connection %s; status=%d ",
+		ESP_LOGI(TAG, "connection %s; status=%d",
 				 event->connect.status == 0 ? "established" : "failed",
 				 event->connect.status);
+
 		if (event->connect.status == 0) {
 			rc = ble_gap_conn_find(event->connect.conn_handle, &desc);
 			assert(rc == 0);
 			bleprph_print_conn_desc(&desc);
-			pump_data_conn_handle = event->connect.conn_handle;
+
+			add_conn_handle(
+				event->connect.conn_handle); // сохраняем новый conn_handle
 		}
 
-		if (event->connect.status != 0) {
-			/* Connection failed; resume advertising. */
-			bleprph_advertise();
-			pump_data_conn_handle = BLE_HS_CONN_HANDLE_NONE;
-		}
+		// ВСЕГДА продолжаем рекламу, чтобы новые клиенты могли подключаться
+		bleprph_advertise();
 		return 0;
 
 	case BLE_GAP_EVENT_DISCONNECT:
-		ESP_LOGI(TAG, "disconnect; reason=%d ", event->disconnect.reason);
+		ESP_LOGI(TAG, "disconnect; reason=%d", event->disconnect.reason);
 		bleprph_print_conn_desc(&event->disconnect.conn);
-		pump_data_conn_handle = BLE_HS_CONN_HANDLE_NONE;
 
-		/* Connection terminated; resume advertising. */
+		remove_conn_handle(event->disconnect.conn.conn_handle);
+
+		// Возобновляем рекламу после разрыва соединения
 		bleprph_advertise();
 		return 0;
 
@@ -459,10 +500,16 @@ static int bleprph_gap_event(struct ble_gap_event *event, void *arg) {
 				 event->subscribe.cur_notify, event->subscribe.prev_indicate,
 				 event->subscribe.cur_indicate);
 
-		if (event->subscribe.cur_notify) {
-			pumpData_bleNotify_enabled = true;
-		} else {
-			pumpData_bleNotify_enabled = false;
+		// ищем индекс клиента в массиве conn_handles
+		for (int i = 0; i < MAX_CLIENTS; i++) {
+			if (conn_handles[i] == event->subscribe.conn_handle) {
+				pumpData_bleNotify_enabled[i] =
+					event->subscribe.cur_notify ? true : false;
+				ESP_LOGI(TAG, "Notify %s for conn_handle=%d",
+						 pumpData_bleNotify_enabled[i] ? "enabled" : "disabled",
+						 event->subscribe.conn_handle);
+				break;
+			}
 		}
 
 		return 0;
@@ -523,14 +570,17 @@ void bleprph_host_task(void *param) {
 	nimble_port_run();
 	nimble_port_freertos_deinit();
 }
- 
+
 void send_ble_task(void *arg) {
 	UiData_t *ui_data = (UiData_t *)arg;
 
-	if (pumpData_bleNotify_enabled) {
-		send_pumpData_bleNotify(ui_data);
-	}
+	// Многоклиентский Notify
+	send_pumpData_bleNotify(ui_data);
+
+	// Отправка на чтение (если есть такая функция)
 	send_pumpData_bleRead(ui_data);
+
+	// Удаляем задачу
 	vTaskDelete(NULL);
 }
 
@@ -643,9 +693,9 @@ void ble_wifi_coex_init() {
 		ESP_LOGE(TAG, "Failed to init nimble %d ", ret);
 		return;
 	}
-	
-	 // Устанавливаем предпочитаемое MTU (например 100)
-    ble_att_set_preferred_mtu(100);
+
+	// Устанавливаем предпочитаемое MTU (например 100)
+	ble_att_set_preferred_mtu(100);
 	/* Initialize the NimBLE host configuration. */
 	ble_hs_cfg.reset_cb = bleprph_on_reset;
 	ble_hs_cfg.sync_cb = bleprph_on_sync;
@@ -656,7 +706,7 @@ void ble_wifi_coex_init() {
 	assert(rc == 0);
 
 	/* Set the default device name. */
-	rc = ble_svc_gap_device_name_set("nimble-bleprph");
+	rc = ble_svc_gap_device_name_set("pump");
 	assert(rc == 0);
 
 	/* XXX Need to have template for store */
