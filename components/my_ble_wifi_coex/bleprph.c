@@ -358,13 +358,19 @@ static void bleprph_advertise(void) {
 	fields.num_uuids16 = 1;
 	fields.uuids16_is_complete = 1;*/
 	
-	fields.uuids128 = &uuid_pump_data_svc;
+	/*
+	ПРИМЕР, ВОТ ТАКИЕ ДАННЫЕ У МЕНЯ ИНИЦИАЛИЗИРОВАНЫ РАНЕЕ const ble_uuid128_t uuid_pump_data_svc =
+	BLE_UUID128_INIT(0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+					 0x00, 0x00, 0x00, 0x00, 0x00, 0x01);
+					 */
+	
+	fields.uuids128 = (ble_uuid128_t[]){ uuid_pump_data_svc }; //&uuid_pump_data_svc;
     fields.num_uuids128 = 1;
     fields.uuids128_is_complete = 1;
 
 	rc = ble_gap_adv_set_fields(&fields);
 	if (rc != 0) {
-		ESP_LOGE(TAG, "error setting advertisement data; rc=%d", rc);
+		ESP_LOGE(TAG, "error setting advertisement data; rc=%d", rc); // ОШИБКА КОД 4
 		return;
 	}
 
@@ -660,7 +666,7 @@ void ble_wifi_coex_init() {
 	assert(rc == 0);
 
 	/* Set the default device name. */
-	rc = ble_svc_gap_device_name_set("nimble-bleprph");
+	rc = ble_svc_gap_device_name_set("pump");
 	assert(rc == 0);
 
 	/* XXX Need to have template for store */
