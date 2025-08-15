@@ -19,7 +19,7 @@
 #include "esp_log.h"
 #include "host/ble_hs.h"
 #include "host/ble_uuid.h"
-#include "pump_data.h"
+//#include "pump_data.h"
 #include "services/ans/ble_svc_ans.h"
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
@@ -28,6 +28,17 @@
 #include <string.h>
 
 static const char *TAG = "GATT";
+const ble_uuid128_t uuid_pump_data_svc =
+	BLE_UUID128_INIT(0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+					 0x00, 0x00, 0x00, 0x00, 0x00, 0x01);
+
+const ble_uuid128_t uuid_pump_data_ch =
+	BLE_UUID128_INIT(0x02, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+					 0x00, 0x00, 0x00, 0x00, 0x00, 0x01);
+
+const ble_uuid128_t uuid_button_state_ch =
+	BLE_UUID128_INIT(0x04, 0x04, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+					 0x00, 0x00, 0x00, 0x00, 0x00, 0x01);
 
 /*static const ble_uuid128_t uuid_pump_data =
 	BLE_UUID128_INIT(0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -41,33 +52,33 @@ static const ble_uuid128_t uuid_pump_data_ch =
 static const ble_uuid128_t uuid_button_state = BLE_UUID128_INIT(0x04, 0x04, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 					 0x00, 0x00, 0x00, 0x00, 0x00, 0x01);*/
 
-static UiData_t global_pump_data;
-static uint16_t pump_data_val_handle = 0;
-static uint16_t button_state_val_handle = 0;
-static uint16_t pump_data_conn_handle = BLE_HS_CONN_HANDLE_NONE;
-bool pumpData_bleNotify_enabled = false;
+  UiData_t global_pump_data;
+ uint16_t pump_data_val_handle = 0;
+ uint16_t button_state_val_handle = 0;
+ uint16_t pump_data_conn_handle = BLE_HS_CONN_HANDLE_NONE;
+ bool pumpData_bleNotify_enabled = false;
 
-static int gatt_svr_chr_access_pump_data(uint16_t conn_handle,
-										 uint16_t attr_handle,
-										 struct ble_gatt_access_ctxt *ctxt,
-										 void *arg) {
-	ESP_LOGI("GATT", "gatt_svr_chr_access_pump_data");
+ static int gatt_svr_chr_access_pump_data(uint16_t conn_handle,
+										  uint16_t attr_handle,
+										  struct ble_gatt_access_ctxt *ctxt,
+										  void *arg) {
+	 ESP_LOGI("GATT", "gatt_svr_chr_access_pump_data");
 
-	switch (ctxt->op) {
-	case BLE_GATT_ACCESS_OP_READ_CHR: {
+	 switch (ctxt->op) {
+	 case BLE_GATT_ACCESS_OP_READ_CHR: {
 
-		ESP_LOGI(TAG, "BLE_GATT_ACCESS_OP_READ_CHR");
-		if ((conn_handle == pump_data_conn_handle) &&
-			(attr_handle == pump_data_val_handle)) {
-			return os_mbuf_append(ctxt->om, &global_pump_data,
-								  sizeof(global_pump_data));
-		}
-		return 0;
-	}
+		 ESP_LOGI(TAG, "BLE_GATT_ACCESS_OP_READ_CHR");
+		 if ((conn_handle == pump_data_conn_handle) &&
+			 (attr_handle == pump_data_val_handle)) {
+			 return os_mbuf_append(ctxt->om, &global_pump_data,
+								   sizeof(global_pump_data));
+		 }
+		 return 0;
+	 }
 
-	default:
-		return BLE_ATT_ERR_UNLIKELY;
-	}
+	 default:
+		 return BLE_ATT_ERR_UNLIKELY;
+	 }
 }
 
 uint16_t button_state = 0;
@@ -229,7 +240,7 @@ static const struct ble_gatt_svc_def gatt_svr_svcs[] = {
 
 	{/*** Service: pump_data */
 	 .type = BLE_GATT_SVC_TYPE_PRIMARY,
-	 .uuid = &uuid_pump_data.u, // UUID сервиса pump_data
+	 .uuid = &uuid_pump_data_svc.u, // UUID сервиса pump_data
 	 .characteristics =
 		 (struct ble_gatt_chr_def[]){
 			 {/*** pump_data data characteristic */
@@ -244,7 +255,7 @@ static const struct ble_gatt_svc_def gatt_svr_svcs[] = {
 					   .access_cb = gatt_svr_chr_access_cccd},
 					  {0}}},
 			 {/*** Characteristic: Button state (uint16, read/write) */
-			  .uuid = &uuid_button_state.u, // заранее объявленный UUID
+			  .uuid = &uuid_button_state_ch.u, // заранее объявленный UUID
 			  .access_cb = gatt_svr_chr_access_button_state,
 			  .val_handle = &button_state_val_handle,
 			  .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_WRITE},

@@ -18,30 +18,33 @@
 #ifndef H_BLEPRPH_
 #define H_BLEPRPH_
 
-#include "host/ble_uuid.h"
-#include "modlog/modlog.h"
-#include "nimble/ble.h"
-#include "pump_data.h"
-#include <stdbool.h>
+ 
+ 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
+//#pragma once
+/*#include "esp_nimble_hci.h"
+#include "nimble/nimble_npl.h"
+#include "modlog/modlog.h"*/
+#include "host/ble_uuid.h"
+#include "pump_data.h"
+#include <stdbool.h>
 struct ble_hs_cfg;
 struct ble_gatt_register_ctxt;
 
-const ble_uuid128_t uuid_pump_data_svc =
+extern const ble_uuid128_t uuid_pump_data_svc;/* =
 	BLE_UUID128_INIT(0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-					 0x00, 0x00, 0x00, 0x00, 0x00, 0x01);
+					 0x00, 0x00, 0x00, 0x00, 0x00, 0x01);*/
 
-const ble_uuid128_t uuid_pump_data_ch =
+extern const ble_uuid128_t uuid_pump_data_ch; /*=
 	BLE_UUID128_INIT(0x02, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-					 0x00, 0x00, 0x00, 0x00, 0x00, 0x01);
+					 0x00, 0x00, 0x00, 0x00, 0x00, 0x01);*/
 
-const ble_uuid128_t uuid_button_state_ch =
+extern const ble_uuid128_t uuid_button_state_ch; /*=
 	BLE_UUID128_INIT(0x04, 0x04, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-					 0x00, 0x00, 0x00, 0x00, 0x00, 0x01);
-
+					 0x00, 0x00, 0x00, 0x00, 0x00, 0x01);*/
+extern uint16_t pump_data_conn_handle;
 /** GATT server. */
 #define GATT_SVR_SVC_ALERT_UUID 0x1811
 void send_pumpData_bleNotify(UiData_t *uidata);

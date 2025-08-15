@@ -358,7 +358,7 @@ static void bleprph_advertise(void) {
 	fields.num_uuids16 = 1;
 	fields.uuids16_is_complete = 1;*/
 	
-	fields.uuids128 = &uuid_pump_data;
+	fields.uuids128 = &uuid_pump_data_svc;
     fields.num_uuids128 = 1;
     fields.uuids128_is_complete = 1;
 
