@@ -672,8 +672,17 @@ esp_err_t connect_to_wifi(const char *ssid, const char *password) {
 }
 
 static void wifi_init_task(void *pvParameters) {
+	
 	wifi_init_sta();
-	vTaskDelete(NULL); // удалить задачу после выполнения
+	while(1){
+		EventBits_t bits =
+		xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
+							pdTRUE, pdMS_TO_TICKS(10000));
+							if (!(bits & WIFI_CONNECTED_BIT)) {
+		wifi_init_sta();
+	} 
+		vTaskDelay(5000);
+	}
 }
 
 void ble_wifi_coex_init() {
