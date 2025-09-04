@@ -7,7 +7,10 @@
 
 lv_obj_t * uic_PressureThresholdSetLevel;
 lv_obj_t * uic_PressureTreshhold;
+lv_obj_t * uic_Label1;
 lv_obj_t * uic_TorqueNmValueLbl;
+lv_obj_t * uic_LinearLbl;
+lv_obj_t * uic_Data;
 lv_obj_t * uic_screenPump;
 lv_obj_t * ui_screenPump = NULL;
 lv_obj_t * ui_Container2 = NULL;
@@ -62,6 +65,7 @@ lv_obj_t * ui_btnSettingsCalib = NULL;
 lv_obj_t * ui_btnSettingsWiFi = NULL;
 lv_obj_t * ui_PressureThreshold = NULL;
 lv_obj_t * ui_PressureThresholdSetLevel = NULL;
+lv_obj_t * ui_ImgButton2 = NULL;
 // event funtions
 void ui_event_StartMotorBtn(lv_event_t * e)
 {
@@ -108,6 +112,15 @@ void ui_event_btnSettingsWiFi(lv_event_t * e)
     }
 }
 
+void ui_event_ImgButton2(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+
+    if(event_code == LV_EVENT_CLICKED) {
+        _ui_screen_change(&ui_AccessSetting, LV_SCR_LOAD_ANIM_FADE_ON, 500, 0, &ui_AccessSetting_screen_init);
+    }
+}
+
 // build funtions
 
 void ui_screenPump_screen_init(void)
@@ -138,7 +151,7 @@ void ui_screenPump_screen_init(void)
     lv_obj_set_height(ui_Data, LV_SIZE_CONTENT);    /// 1
     lv_obj_set_x(ui_Data, 469);
     lv_obj_set_y(ui_Data, 18);
-    lv_label_set_text(ui_Data, "   8.09.2024	11:11 AM				");
+    lv_label_set_text(ui_Data, "07/30/2025 09:15 PM");
     lv_obj_set_style_text_color(ui_Data, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(ui_Data, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_align(ui_Data, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -215,7 +228,7 @@ void ui_screenPump_screen_init(void)
     lv_obj_set_x(ui_LinearLbl, 15);
     lv_obj_set_y(ui_LinearLbl, -107);
     lv_obj_set_align(ui_LinearLbl, LV_ALIGN_LEFT_MID);
-    lv_label_set_text(ui_LinearLbl, "Elongation");
+    lv_label_set_text(ui_LinearLbl, "Elong");
     lv_obj_set_style_text_color(ui_LinearLbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(ui_LinearLbl, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_decor(ui_LinearLbl, LV_TEXT_DECOR_UNDERLINE, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -726,13 +739,28 @@ void ui_screenPump_screen_init(void)
     lv_obj_set_style_text_opa(ui_PressureThresholdSetLevel, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_font(ui_PressureThresholdSetLevel, &lv_font_montserrat_30, LV_PART_MAIN | LV_STATE_DEFAULT);
 
+    ui_ImgButton2 = lv_imgbtn_create(ui_screenPump);
+    lv_imgbtn_set_src(ui_ImgButton2, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_thingsboard_32_png, NULL);
+    lv_imgbtn_set_src(ui_ImgButton2, LV_IMGBTN_STATE_PRESSED, NULL, &ui_img_thingsboard_32_png, NULL);
+    lv_obj_set_width(ui_ImgButton2, 32);
+    lv_obj_set_height(ui_ImgButton2, 33);
+    lv_obj_set_x(ui_ImgButton2, -368);
+    lv_obj_set_y(ui_ImgButton2, -61);
+    lv_obj_set_align(ui_ImgButton2, LV_ALIGN_CENTER);
+    lv_obj_set_style_bg_color(ui_ImgButton2, lv_color_hex(0xFF004A), LV_PART_MAIN | LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(ui_ImgButton2, 255, LV_PART_MAIN | LV_STATE_PRESSED);
+
     lv_obj_add_event_cb(ui_StartMotorBtn, ui_event_StartMotorBtn, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_Valve1Btn, ui_event_Valve1Btn, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_Valve2Btn, ui_event_Valve2Btn, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_btnSettingsCalib, ui_event_btnSettingsCalib, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_btnSettingsWiFi, ui_event_btnSettingsWiFi, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(ui_ImgButton2, ui_event_ImgButton2, LV_EVENT_ALL, NULL);
     uic_screenPump = ui_screenPump;
+    uic_Data = ui_Data;
+    uic_LinearLbl = ui_LinearLbl;
     uic_TorqueNmValueLbl = ui_TorqueNmValueLbl;
+    uic_Label1 = ui_Label1;
     uic_PressureTreshhold = ui_PressureThreshold;
     uic_PressureThresholdSetLevel = ui_PressureThresholdSetLevel;
 
@@ -746,12 +774,14 @@ void ui_screenPump_screen_destroy(void)
     uic_screenPump = NULL;
     ui_screenPump = NULL;
     ui_Container2 = NULL;
+    uic_Data = NULL;
     ui_Data = NULL;
     ui_BatteryVolumeLbl = NULL;
     ui_GTI_Logo = NULL;
     ui_JackContainer = NULL;
     ui_Piston = NULL;
     ui_SliderLinear = NULL;
+    uic_LinearLbl = NULL;
     ui_LinearLbl = NULL;
     ui_ElongInchLbl = NULL;
     ui_ElongCmLbl = NULL;
@@ -786,6 +816,7 @@ void ui_screenPump_screen_destroy(void)
     ui_Valve2Container = NULL;
     ui_Valve2Btn = NULL;
     ui_Valve2Lbl = NULL;
+    uic_Label1 = NULL;
     ui_Label1 = NULL;
     ui_Label2 = NULL;
     ui_Label3 = NULL;
@@ -800,5 +831,6 @@ void ui_screenPump_screen_destroy(void)
     ui_PressureThreshold = NULL;
     uic_PressureThresholdSetLevel = NULL;
     ui_PressureThresholdSetLevel = NULL;
+    ui_ImgButton2 = NULL;
 
 }

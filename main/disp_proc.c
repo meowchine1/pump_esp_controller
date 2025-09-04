@@ -209,3 +209,198 @@ esp_err_t ReadPressCalib(uint16_t* value) {
     nvs_close(my_handle); // Закрытие NVS
     return err;
 }
+
+
+void btnStart_event_handler(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnValve1_event_handler(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnValve2_event_handler(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnZeroLinear_event_handler(lv_event_t * e)
+{
+	btn_event_handler(Touch_Zero);
+	// Your code here
+}
+
+void btnMotor_checked(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnMotor_unchecked(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnValve1_checked(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnValve1_unchecked(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnValve2_checked(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnValve2_unchecked(lv_event_t * e)
+{
+	// Your code here
+}
+
+void btnMotor_pressed(lv_event_t * e)
+{
+	// Your code here
+	btn_event_handler(Touch_Motor);
+}
+
+void btnValve1_pressed(lv_event_t * e)
+{
+	// Your code here
+	btn_event_handler(Touch_Elong);
+}
+
+void btnValve2_pressed(lv_event_t * e)
+{
+	// Your code here
+	btn_event_handler(Touch_Retract);
+}
+
+void btnCalibStart_pressed(lv_event_t * e)
+{
+	// Your code here
+	btn_event_handler(Touch_Elong);
+}
+
+void btnCalibStop_pressed(lv_event_t * e)
+{
+	// Your code here
+	btn_event_handler(Touch_Calib_Stop);
+}
+
+void btnCalibElong1sec_pressed(lv_event_t * e)
+{
+	// Your code here
+	btn_event_handler(Touch_Calib_Elong1sec);
+}
+
+void btnCalibElong01sec_pressed(lv_event_t * e)
+{
+	// Your code here
+	btn_event_handler(Touch_Calib_Elong01sec);
+}
+
+void btnCalibRetract1sec_pressed(lv_event_t * e)
+{
+	// Your code here
+	btn_event_handler(Touch_Retract);
+}
+
+void btnCalibRetract01sec_pressed(lv_event_t * e)
+{
+	// Your code here
+	btn_event_handler(Touch_Calib_Retract01sec);
+}
+
+void btnCalibSave_pressed(lv_event_t * e)
+{
+	// Your code here
+	btn_event_handler(Touch_Calib_Save);
+}
+
+void fn_dig_0(lv_event_t * e)
+{
+	// Your code here
+	btn_digit_pressure(0);
+}
+
+void fn_dig_1(lv_event_t * e)
+{
+	// Your code here
+	btn_digit_pressure(1);
+}
+
+void fn_dig_2(lv_event_t * e)
+{
+	// Your code here
+	btn_digit_pressure(2);
+}
+
+void fn_dig_3(lv_event_t * e)
+{
+	// Your code here
+	btn_digit_pressure(3);
+}
+
+void fn_dig_4(lv_event_t * e)
+{
+	// Your code here
+	btn_digit_pressure(4);
+}
+
+void fn_dig_5(lv_event_t * e)
+{
+	// Your code here
+	btn_digit_pressure(5);
+}
+
+void fn_dig_6(lv_event_t * e)
+{
+	// Your code here
+	btn_digit_pressure(6);
+}
+
+void fn_dig_7(lv_event_t * e)
+{
+	// Your code here
+	btn_digit_pressure(7);
+}
+
+void fn_dig_8(lv_event_t * e)
+{
+	// Your code here
+	btn_digit_pressure(8);
+}
+
+void fn_dig_9(lv_event_t * e)
+{
+	// Your code here
+	btn_digit_pressure(9);
+}
+
+void fn_dig_BKSP(lv_event_t * e)
+{
+	// Your code here
+	btn_digit_pressure(10);
+}
+
+void fn_dig_ENTER(lv_event_t * e)
+{
+	// Your code here
+	btn_digit_pressure(11);
+}
+
+void btnCalibPressureField(lv_event_t * e)
+{
+	btn_calib_pressure();
+	// Your code here
+}
+
+
+void ble_button_callback(uint16_t * button_state){
+	
+}

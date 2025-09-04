@@ -71,9 +71,14 @@ extern void ui_event_btnSettingsWiFi(lv_event_t * e);
 extern lv_obj_t * ui_btnSettingsWiFi;
 extern lv_obj_t * ui_PressureThreshold;
 extern lv_obj_t * ui_PressureThresholdSetLevel;
+extern void ui_event_ImgButton2(lv_event_t * e);
+extern lv_obj_t * ui_ImgButton2;
 // CUSTOM VARIABLES
 extern lv_obj_t * uic_screenPump;
+extern lv_obj_t * uic_Data;
+extern lv_obj_t * uic_LinearLbl;
 extern lv_obj_t * uic_TorqueNmValueLbl;
+extern lv_obj_t * uic_Label1;
 extern lv_obj_t * uic_PressureTreshhold;
 extern lv_obj_t * uic_PressureThresholdSetLevel;
 

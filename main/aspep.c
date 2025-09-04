@@ -24,6 +24,7 @@
 #define portTICK_RATE_MS 30*/
 
 #include "data_proc.h"
+#include "freertos/projdefs.h"
 
 #define INVERT_BYTE(a)                                                         \
   ((a & 1) << 7) | ((a & 2) << 5) | ((a & 4) << 3) | ((a & 8) << 1) |          \
@@ -273,7 +274,7 @@ uint8_t send_mcp_packet(void) {
   if (DATA_PACKET == aspep_packet.tx_data_type) {
     uart_write_bytes(UART_NUM, aspep_packet.tx_header,
                      sizeof(aspep_packet.tx_header));
-    vTaskDelay(1);
+    vTaskDelay(pdMS_TO_TICKS(20));
   }
   sent = uart_write_bytes(UART_NUM, aspep_packet.tx_data,
                           aspep_packet.tx_data_length);
@@ -368,12 +369,12 @@ void mcp_transaction_task(void *arg) {
         }
 
         // Таймаут: если слишком долго нет ответа — повтор
-        if (!wait_response && (xTaskGetTickCount() - last_tx_time > pdMS_TO_TICKS(2000))) {
+        if (!wait_response && (xTaskGetTickCount() - last_tx_time > pdMS_TO_TICKS(1000))) {
             ESP_LOGW(LOG_TAG, "Timeout: No response, retrying...");
             wait_response = true;
         }
 
-        vTaskDelay(pdMS_TO_TICKS(10));
+        vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
 
@@ -421,7 +422,7 @@ uint8_t mcp_stm_loop(void) {
       //                nn = aspep_packet.rx_data[0] >> 6;
       if (cc == 0x03) {
         aspep_packet.state = ASPEP_CONNECTED;
-        ESP_LOGD(LOG_TAG, "CONNECTED %s", hexstring);
+        ESP_LOGD(LOG_TAG, "CONFIGUREDED %s", hexstring);
       }
     } else {
       create_ping();
