@@ -26,6 +26,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/cdefs.h>
 
 static const char *TAG = "GATT";
 const ble_uuid128_t uuid_pump_data_svc =
@@ -82,6 +83,7 @@ static int gatt_svr_chr_access_button_state(uint16_t conn_handle,
 			return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
 		}
 		memcpy(&button_state, ctxt->om->om_data, sizeof(button_state));
+		ble_button_callback(&button_state);
 		return 0;
 	}
 	return BLE_ATT_ERR_UNLIKELY;
@@ -342,4 +344,8 @@ int gatt_svr_init(void) {
 	}
 
 	return 0;
+}
+
+__attribute__((weak)) void ble_button_callback(uint16_t * button_state){
+	
 }

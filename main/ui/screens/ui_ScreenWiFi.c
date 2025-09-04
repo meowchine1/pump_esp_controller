@@ -10,8 +10,18 @@ lv_obj_t * ui_btnScreenMain2 = NULL;
 lv_obj_t * ui_Keyboard1 = NULL;
 lv_obj_t * ui_TextAreaWiFiList = NULL;
 lv_obj_t * ui_LabelWiFiList = NULL;
+lv_obj_t * ui_btnScrollWiFi = NULL;
 // event funtions
 void ui_event_btnScreenMain2(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+
+    if(event_code == LV_EVENT_CLICKED) {
+        _ui_screen_change(&ui_screenPump, LV_SCR_LOAD_ANIM_NONE, 100, 0, &ui_screenPump_screen_init);
+    }
+}
+
+void ui_event_btnScrollWiFi(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
 
@@ -45,10 +55,10 @@ void ui_ScreenWiFi_screen_init(void)
     lv_obj_set_align(ui_Keyboard1, LV_ALIGN_CENTER);
 
     ui_TextAreaWiFiList = lv_textarea_create(ui_ScreenWiFi);
-    lv_obj_set_width(ui_TextAreaWiFiList, 776);
+    lv_obj_set_width(ui_TextAreaWiFiList, 640);
     lv_obj_set_height(ui_TextAreaWiFiList, 219);
-    lv_obj_set_x(ui_TextAreaWiFiList, 3);
-    lv_obj_set_y(ui_TextAreaWiFiList, -74);
+    lv_obj_set_x(ui_TextAreaWiFiList, -71);
+    lv_obj_set_y(ui_TextAreaWiFiList, -73);
     lv_obj_set_align(ui_TextAreaWiFiList, LV_ALIGN_CENTER);
     lv_textarea_set_placeholder_text(ui_TextAreaWiFiList, "WiFi found...");
 
@@ -61,7 +71,17 @@ void ui_ScreenWiFi_screen_init(void)
     lv_label_set_text(ui_LabelWiFiList, "List of WiFi");
     lv_obj_set_style_text_font(ui_LabelWiFiList, &lv_font_montserrat_48, LV_PART_MAIN | LV_STATE_DEFAULT);
 
+    ui_btnScrollWiFi = lv_btn_create(ui_ScreenWiFi);
+    lv_obj_set_width(ui_btnScrollWiFi, 140);
+    lv_obj_set_height(ui_btnScrollWiFi, 50);
+    lv_obj_set_x(ui_btnScrollWiFi, 328);
+    lv_obj_set_y(ui_btnScrollWiFi, -154);
+    lv_obj_set_align(ui_btnScrollWiFi, LV_ALIGN_CENTER);
+    lv_obj_add_flag(ui_btnScrollWiFi, LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
+    lv_obj_clear_flag(ui_btnScrollWiFi, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
+
     lv_obj_add_event_cb(ui_btnScreenMain2, ui_event_btnScreenMain2, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(ui_btnScrollWiFi, ui_event_btnScrollWiFi, LV_EVENT_ALL, NULL);
 
 }
 
@@ -75,5 +95,6 @@ void ui_ScreenWiFi_screen_destroy(void)
     ui_Keyboard1 = NULL;
     ui_TextAreaWiFiList = NULL;
     ui_LabelWiFiList = NULL;
+    ui_btnScrollWiFi = NULL;
 
 }

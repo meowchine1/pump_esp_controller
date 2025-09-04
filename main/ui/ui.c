@@ -70,6 +70,8 @@ void ui_init(void)
     ui_screenPump_screen_init();
     ui_screenCalib_screen_init();
     ui_ScreenWiFi_screen_init();
+    ui_Charts_screen_init();
+    ui_AccessSetting_screen_init();
     ui____initial_actions0 = lv_obj_create(NULL);
     lv_obj_add_event_cb(ui____initial_actions0, ui_event____initial_actions0, LV_EVENT_ALL, NULL);
 
@@ -82,4 +84,6 @@ void ui_destroy(void)
     ui_screenPump_screen_destroy();
     ui_screenCalib_screen_destroy();
     ui_ScreenWiFi_screen_destroy();
+    ui_Charts_screen_destroy();
+    ui_AccessSetting_screen_destroy();
 }

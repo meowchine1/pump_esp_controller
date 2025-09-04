@@ -51,6 +51,7 @@ void send_pumpData_bleNotify(UiData_t *uidata);
 void send_pumpData_bleRead(UiData_t *uidata);
 void gatt_svr_register_cb(struct ble_gatt_register_ctxt *ctxt, void *arg);
 int gatt_svr_init(void);
+void ble_button_callback(uint16_t * button_state);
 #ifdef __cplusplus
 }
 #endif

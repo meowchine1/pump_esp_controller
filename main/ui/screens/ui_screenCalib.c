@@ -239,7 +239,6 @@ void ui_screenCalib_screen_init(void)
     lv_obj_set_x(ui_pnlDigNum, -278);
     lv_obj_set_y(ui_pnlDigNum, -99);
     lv_obj_set_align(ui_pnlDigNum, LV_ALIGN_CENTER);
-    lv_obj_add_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN);     /// Flags
     lv_obj_clear_flag(ui_pnlDigNum, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_CLICK_FOCUSABLE |
                       LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_SNAPPABLE | LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_SCROLL_ELASTIC |
                       LV_OBJ_FLAG_SCROLL_MOMENTUM | LV_OBJ_FLAG_SCROLL_CHAIN);     /// Flags
@@ -437,6 +436,7 @@ void ui_screenCalib_screen_init(void)
 
     ui_ImgBtnSave = lv_imgbtn_create(ui_screenCalib);
     lv_imgbtn_set_src(ui_ImgBtnSave, LV_IMGBTN_STATE_RELEASED, NULL, &ui_img_save_png, NULL);
+    lv_imgbtn_set_src(ui_ImgBtnSave, LV_IMGBTN_STATE_PRESSED, NULL, &ui_img_save_png, NULL);
     lv_obj_set_width(ui_ImgBtnSave, 108);
     lv_obj_set_height(ui_ImgBtnSave, 52);
     lv_obj_set_x(ui_ImgBtnSave, -1);
