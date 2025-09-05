@@ -400,7 +400,8 @@ void btnCalibPressureField(lv_event_t * e)
 	// Your code here
 }
 
-void ble_button_callback(uint16_t *button_state) {
+void ble_button_callback(uint16_t button_state) {
+	ESP_LOGD(TAG, "ble_button_callback %d", button_state);
 	btn_event = (btn_event_t)button_state;
 	switch (btn_event) {
 	case btnStart:

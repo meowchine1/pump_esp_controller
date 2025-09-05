@@ -83,7 +83,8 @@ static int gatt_svr_chr_access_button_state(uint16_t conn_handle,
 			return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
 		}
 		memcpy(&button_state, ctxt->om->om_data, sizeof(button_state));
-		ble_button_callback(&button_state);
+		ESP_LOGD(TAG, "ble_button_callback %u ",(unsigned)button_state);
+		ble_button_callback(button_state);
 		return 0;
 	}
 	return BLE_ATT_ERR_UNLIKELY;
@@ -346,6 +347,6 @@ int gatt_svr_init(void) {
 	return 0;
 }
 
-__attribute__((weak)) void ble_button_callback(uint16_t * button_state){
+__attribute__((weak)) void ble_button_callback(uint16_t  button_state){
 	
 }
