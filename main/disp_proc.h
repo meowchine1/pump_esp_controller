@@ -34,6 +34,54 @@ typedef enum {
     Touch_Count // Счетчик для количества кнопок
 } TouchButtonType;
 
+typedef enum {
+    // Основные кнопки
+    btnStart,
+    btnValve1,
+    btnValve2,
+    btnZeroLinear,
+
+    // Состояния переключателей
+    btnMotor_checked_ev,
+    btnMotor_unchecked_ev,
+    btnValve1_checked_ev,
+    btnValve1_unchecked_ev,
+    btnValve2_checked_ev,
+    btnValve2_unchecked_ev,
+
+    // Нажатия кнопок
+    btnMotor_pressed_ev,
+    btnValve1_pressed_ev,
+    btnValve2_pressed_ev,
+    btnCalibStart_pressed_ev,
+    btnCalibStop_pressed_ev,
+    btnCalibElong1sec_pressed_ev,
+    btnCalibElong01sec_pressed_ev,
+    btnCalibRetract1sec_pressed_ev,
+    btnCalibRetract01sec_pressed_ev,
+    btnCalibSave_pressed_ev,
+
+    // Цифровые кнопки
+    fn_dig_0_ev,
+    fn_dig_1_ev,
+    fn_dig_2_ev,
+    fn_dig_3_ev,
+    fn_dig_4_ev,
+    fn_dig_5_ev,
+    fn_dig_6_ev,
+    fn_dig_7_ev,
+    fn_dig_8_ev,
+    fn_dig_9_ev,
+    fn_dig_BKSP_ev,
+    fn_dig_ENTER_ev,
+
+    // Поле давления
+    btnCalibPressureField_ev,
+
+    // Общее количество событий (можно использовать для проверки диапазона)
+    btnEvent_Count
+} btn_event_t;
+extern btn_event_t btn_event;
 
 //void CheckCrossStatesChanges(void);
 void init_button_map(void);
@@ -46,4 +94,6 @@ void btnValve1ON(void);
 void btnValve1OFF(void);
 void btnValve2ON(void);
 void btnValve2OFF(void);*/
-void btnZeroLinear(void);
+//void btnZeroLinear(void);
+
+

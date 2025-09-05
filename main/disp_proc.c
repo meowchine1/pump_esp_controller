@@ -33,7 +33,7 @@ uint8_t state_lvgl_screens = 0;
 extern bool calib_pressure_editing;
 uint16_t PressCalib = 0; 
 uint16_t psi_input = 0;
-
+btn_event_t btn_event;
 // wifi new
 extern esp_err_t connect_to_wifi(const char *ssid, const char *password);
 extern void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
@@ -400,7 +400,102 @@ void btnCalibPressureField(lv_event_t * e)
 	// Your code here
 }
 
-
-void ble_button_callback(uint16_t * button_state){
+void ble_button_callback(uint16_t *button_state) {
+	btn_event = (btn_event_t)button_state;
+	switch (btn_event) {
+	case btnStart:
+		break;
+	case btnValve1:
+		break;
+	case btnValve2:
+		break;
+	case btnZeroLinear:
+		break;
+	case btnMotor_checked_ev:
+		break;
+	case btnMotor_unchecked_ev:
+		break;
+	case btnValve1_checked_ev:
+		break;
+	case btnValve1_unchecked_ev:
+		break;
+	case btnValve2_checked_ev:
+		break;
+	case btnValve2_unchecked_ev:
+		break;
+	case btnMotor_pressed_ev:
+		btn_event_handler(Touch_Motor);
+		break;
+	case btnValve1_pressed_ev:
+		btn_event_handler(Touch_Elong);
+		break;
+	case btnValve2_pressed_ev:
+		btn_event_handler(Touch_Retract);
+		break;
+	case btnCalibStart_pressed_ev:
+		btn_event_handler(Touch_Elong);
+		break;
+	case btnCalibStop_pressed_ev:
+		btn_event_handler(Touch_Calib_Stop);
+		break;
+	case btnCalibElong1sec_pressed_ev:
+		btn_event_handler(Touch_Calib_Elong1sec);
+		break;
+	case btnCalibElong01sec_pressed_ev:
+		btn_event_handler(Touch_Calib_Elong01sec);
+		break;
+	case btnCalibRetract1sec_pressed_ev:
+		btn_event_handler(Touch_Retract);
+		break;
+	case btnCalibRetract01sec_pressed_ev:
+		btn_event_handler(Touch_Calib_Retract01sec);
+		break;
+	case btnCalibSave_pressed_ev:
+		btn_event_handler(Touch_Calib_Save);
+		break;
+	case fn_dig_0_ev:
+	btn_digit_pressure(0);
+		break;
+	case fn_dig_1_ev:
+	btn_digit_pressure(1);
+		break;
+	case fn_dig_2_ev:
+	btn_digit_pressure(2);
+		break;
+	case fn_dig_3_ev:
+	btn_digit_pressure(3);
+		break;
+	case fn_dig_4_ev:
+	btn_digit_pressure(4);
+		break;
+	case fn_dig_5_ev:
+	btn_digit_pressure(5);
+		break;
+	case fn_dig_6_ev:
+	btn_digit_pressure(6);
+		break;
+	case fn_dig_7_ev:
+	btn_digit_pressure(7);
+		break;
+	case fn_dig_8_ev:
+	btn_digit_pressure(8);
+		break;
+	case fn_dig_9_ev:
+	btn_digit_pressure(9);
+		break;
+	case fn_dig_BKSP_ev:
+	btn_digit_pressure(10);
+		break;
+	case fn_dig_ENTER_ev:
+	btn_digit_pressure(11);
+		break;
+	case btnCalibPressureField_ev:
+		btn_calib_pressure();
+		break;
+	case btnEvent_Count:
+		break;
+	default:
+	break;
 	
+	}
 }

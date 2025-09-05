@@ -229,7 +229,13 @@ static void ui_update_callback(void *user_data) {
         lv_label_set_text(ui_Data, unix_time_str);
         time_update_flag = 0;
     }
-
+    static btn_event_t old_btn_event = btnEvent_Count;
+	if (btn_event != old_btn_event){
+		sprintf(str, "%d", btn_event);
+        lv_obj_set_style_text_color(ui_Label3, lv_color_hex(0xFF00FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_label_set_text(ui_Label3, str);
+        
+	}
     ChangeButtonsStates(); // Можно обернуть тоже в проверку, если нужно
 
     ui_data_ready = false;  // сброс флага
