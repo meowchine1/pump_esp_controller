@@ -18,9 +18,9 @@
 int http_create_task (void) ;
 void http_task(void *pvParameters);
 
-void http_get_all_api_data(char *mac_val, char *location, 
-						char *pumpname, char *sernum, char *token, char *utc, 
-						wifi_cred_t *wifi_credentials, int *wifi_count);
+void http_get_all_api_data(char *mac_val, char *location,
+                          char *pumpname, char *sernum, char *token, uint32_t *utc,
+                          wifi_cred_t *wifi_credentials, int *wifi_count);
  
 
 #endif /* COMPONENTS_MY_HTTP_MY_HTTP_H_ */

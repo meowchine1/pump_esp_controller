@@ -75,7 +75,7 @@ int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output, size_t *olen)
 }
 
 void http_get_all_api_data(char *mac_val, char *location,
-                          char *pumpname, char *sernum, char *token, char *utc,
+                          char *pumpname, char *sernum, char *token, uint32_t *utc,
                           wifi_cred_t *wifi_credentials, int *wifi_count) {
     // 1. Получаем MAC
     uint8_t mac[6];
@@ -132,8 +132,11 @@ void http_get_all_api_data(char *mac_val, char *location,
     if (item && cJSON_IsString(item)) strncpy(sernum, item->valuestring, 63);
     item = cJSON_GetObjectItem(root, "token");
     if (item && cJSON_IsString(item)) strncpy(token, item->valuestring, 63);
-    item = cJSON_GetObjectItem(root, "utc");
-    if (item && cJSON_IsString(item)) strncpy(utc, item->valuestring, 63);
+    
+	item = cJSON_GetObjectItem(root, "utc");
+	if (item && cJSON_IsNumber(item)) {
+	    *utc = (uint32_t)item->valuedouble;  // <- разыменовываем указатель
+	}
 
     ESP_LOGI(TAG, "Location: %s", location);
     ESP_LOGI(TAG, "MAC: %s", mac_val);

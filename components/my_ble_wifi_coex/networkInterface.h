@@ -23,7 +23,7 @@ extern char mac_val[32];
 extern char pumpname[64];
 extern char sernum[64];
 extern char token[64];
-extern char utc[64];
+extern uint32_t utc;
 
 int run_internet_task(void);
 
