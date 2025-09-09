@@ -106,6 +106,10 @@ static void ui_update_callback(void *user_data) {
     static typeof(ui_data) prev_data = {0};
     char str[64];
 
+	
+	sprintf(str, "%d", (int)aspep_packet.regs[5].value);
+	lv_label_set_text(ui_Label6, str);
+
     // torque
     if (ui_data.torque != prev_data.torque) {
         sprintf(str, "%.2f", ui_data.torque);
@@ -140,6 +144,11 @@ static void ui_update_callback(void *user_data) {
     // oil temp
     if (ui_data.oil_temp_c != prev_data.oil_temp_c || ui_data.oil_temp_f != prev_data.oil_temp_f) {
         sprintf(str, "%d°\n%d°", ui_data.oil_temp_c, ui_data.oil_temp_f);
+        if(ui_data.oil_temp_c < 80){
+			lv_obj_set_style_text_color(ui_LabelOilTemperature, lv_color_hex(0x00FF00),0);
+		} else{
+			lv_obj_set_style_text_color(ui_LabelOilTemperature, lv_color_hex(0xFF0000),0);
+		}
         lv_label_set_text(ui_LabelOilTemperature, str);
         lv_slider_set_value(ui_SliderOilTemperature, ui_data.oil_temp_c, LV_ANIM_OFF);
         prev_data.oil_temp_c = ui_data.oil_temp_c;
@@ -149,6 +158,11 @@ static void ui_update_callback(void *user_data) {
     // motor temp
     if (ui_data.motor_temp_c != prev_data.motor_temp_c || ui_data.motor_temp_f != prev_data.motor_temp_f) {
         sprintf(str, "%d°\n%d°", ui_data.motor_temp_c, ui_data.motor_temp_f);
+        if(ui_data.motor_temp_c < 128){
+			lv_obj_set_style_text_color(ui_LabelMotorTemperature, lv_color_hex(0x00FF00),0);
+		} else{
+			lv_obj_set_style_text_color(ui_LabelMotorTemperature, lv_color_hex(0xFF0000),0);
+		}
         lv_label_set_text(ui_LabelMotorTemperature, str);
         lv_slider_set_value(ui_SliderMotorTemperature, ui_data.motor_temp_c, LV_ANIM_OFF);
         prev_data.motor_temp_c = ui_data.motor_temp_c;
@@ -158,6 +172,11 @@ static void ui_update_callback(void *user_data) {
     // board temp
     if (ui_data.board_temp != prev_data.board_temp) {
         sprintf(str, "%d°\n%d°", ui_data.board_temp, (ui_data.board_temp * 9 / 5 + 32));
+        if(ui_data.board_temp < 100){
+			lv_obj_set_style_text_color(ui_LabelBoardTemperature, lv_color_hex(0x00FF00),0);
+		} else{
+			lv_obj_set_style_text_color(ui_LabelBoardTemperature, lv_color_hex(0xFF0000),0);
+		}
         lv_label_set_text(ui_LabelBoardTemperature, str);
         lv_slider_set_value(ui_SliderBoardTemperature, ui_data.board_temp, LV_ANIM_OFF);
         prev_data.board_temp = ui_data.board_temp;
@@ -182,6 +201,11 @@ static void ui_update_callback(void *user_data) {
     // battery_mv
     if (ui_data.battery_mv != prev_data.battery_mv) {
         sprintf(str, "%dv", ui_data.battery_mv);
+        if(ui_data.battery_mv < 45){
+			lv_obj_set_style_text_color(ui_BatteryVolumeLbl, lv_color_hex(0x00FF00),0);
+		} else{
+			lv_obj_set_style_text_color(ui_BatteryVolumeLbl, lv_color_hex(0xFF0000),0);
+		}
         lv_label_set_text(ui_BatteryVolumeLbl, str);
         prev_data.battery_mv = ui_data.battery_mv;
     }
