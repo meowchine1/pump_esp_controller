@@ -9,11 +9,28 @@
 #define HTTP
 // #define MQTT
 
+wifi_cred_t wifi_credentials[MAX_WIFI];
+int cred_count = 0;
+char location[64];
+char mac_val[32];
+char pumpname[64];
+char sernum[64];
+char token[64];
+char utc[64];
+
+
 TaskHandle_t internet_task_handle;
 
 int run_http_task(void) { return http_create_task(); }
 
 int run_internet_task(void) { return run_http_task(); }
+
+void update_wifi_credentials(){
+	 
+	http_get_all_api_data(mac_val, location,
+                          pumpname, sernum, token, utc,
+                          wifi_credentials, &cred_count);   
+}
 
 void delTask() {
 	if (internet_task_handle != NULL) {
