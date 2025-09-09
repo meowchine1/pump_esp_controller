@@ -24,9 +24,181 @@
 #define MAX_HTTP_OUTPUT_BUFFER 2048
 static const char *TAG = "HTTP";
 
-extern EventGroupHandle_t s_wifi_event_group;
-extern bool http_data_ready;
+/*extern EventGroupHandle_t s_wifi_event_group;
+extern bool http_data_ready;*/
 // External sensor data
+
+#define GET_CREDENTIALS "http://162.214.96.65:8000/api?mac="
+
+#include "cJSON.h"
+#include "esp_mac.h"
+#include "mbedtls/aes.h"
+#include "mbedtls/base64.h"
+#define AES_KEY_LEN 16 
+const uint8_t AES_KEY[AES_KEY_LEN] = { 'h','Z','4','i','t','2','0','a','b','c','4','8','9','d','1','e' }; // 16 байт
+
+int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output, size_t *olen) {
+    size_t b64_len = strlen(b64_input);
+    uint8_t buf[256]; // буфер для base64 decode
+    size_t decoded_len = 0;
+
+    if (mbedtls_base64_decode(buf, sizeof(buf), &decoded_len,
+                              (const uint8_t*)b64_input, b64_len) != 0)
+        return -1;
+
+    if (decoded_len < 8) // минимум nonce
+        return -1;
+
+    // первые 8 байт — nonce
+    uint8_t nonce_counter[16] = {0};
+    memcpy(nonce_counter, buf, 8); // nonce
+    // вторые 8 байт = счётчик = 0 (начальное значение Counter.new)
+
+    mbedtls_aes_context aes;
+    mbedtls_aes_init(&aes);
+    mbedtls_aes_setkey_enc(&aes, AES_KEY, 128);
+
+    uint8_t stream_block[16] = {0};
+    size_t nc_off = 0;
+
+    // всё после nonce = ciphertext
+    if (mbedtls_aes_crypt_ctr(&aes, decoded_len - 8, &nc_off,
+                              nonce_counter, stream_block,
+                              buf + 8, output) != 0) {
+        mbedtls_aes_free(&aes);
+        return -1;
+    }
+
+    *olen = decoded_len - 8;
+    mbedtls_aes_free(&aes);
+    return 0;
+}
+
+void http_get_all_api_data(char *mac_val, char *location,
+                          char *pumpname, char *sernum, char *token, char *utc,
+                          wifi_cred_t *wifi_credentials, int *wifi_count) {
+    // 1. Получаем MAC
+    uint8_t mac[6];
+    esp_err_t ret = esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to get MAC (%s)", esp_err_to_name(ret));
+        return;
+    }
+
+    // 2. MAC -> строка
+    snprintf(mac_val, 32, "%02X:%02X:%02X:%02X:%02X:%02X",
+             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+
+    // 3. Формируем URL
+    char url[256];
+    snprintf(url, sizeof(url), "%s%s", GET_CREDENTIALS, mac_val);
+    ESP_LOGI(TAG, "Request URL: %s", url);
+
+    // 4. HTTP GET
+    esp_http_client_config_t config = { .url = url, .method = HTTP_METHOD_GET };
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    ret = esp_http_client_perform(client);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "HTTP GET failed: %s", esp_err_to_name(ret));
+        esp_http_client_cleanup(client);
+        return;
+    }
+
+    char response[1024];
+    int len = esp_http_client_read_response(client, response, sizeof(response) - 1);
+    if (len <= 0) {
+        ESP_LOGE(TAG, "Failed to read response");
+        esp_http_client_cleanup(client);
+        return;
+    }
+    response[len] = '\0';
+    ESP_LOGI(TAG, "Response: %s", response);
+
+    // ---- Разбор JSON через cJSON ----
+    cJSON *root = cJSON_Parse(response);
+    if (!root) {
+        ESP_LOGE(TAG, "JSON parse failed");
+        esp_http_client_cleanup(client);
+        return;
+    }
+
+    // Извлекаем поля
+    const cJSON *item;
+    item = cJSON_GetObjectItem(root, "location");
+    if (item && cJSON_IsString(item)) strncpy(location, item->valuestring, 63);
+    item = cJSON_GetObjectItem(root, "pumpname");
+    if (item && cJSON_IsString(item)) strncpy(pumpname, item->valuestring, 63);
+    item = cJSON_GetObjectItem(root, "sernum");
+    if (item && cJSON_IsString(item)) strncpy(sernum, item->valuestring, 63);
+    item = cJSON_GetObjectItem(root, "token");
+    if (item && cJSON_IsString(item)) strncpy(token, item->valuestring, 63);
+    item = cJSON_GetObjectItem(root, "utc");
+    if (item && cJSON_IsString(item)) strncpy(utc, item->valuestring, 63);
+
+    ESP_LOGI(TAG, "Location: %s", location);
+    ESP_LOGI(TAG, "MAC: %s", mac_val);
+    ESP_LOGI(TAG, "Pump: %s", pumpname);
+    ESP_LOGI(TAG, "Serial: %s", sernum);
+    ESP_LOGI(TAG, "Token: %s", token);
+    ESP_LOGI(TAG, "UTC: %s", utc);
+
+    // ---- Разбор wifi_credentials с расшифровкой ----
+    cJSON *wifi_array = cJSON_GetObjectItem(root, "wifi_credentials");
+    *wifi_count = 0;
+    if (wifi_array && cJSON_IsArray(wifi_array)) {
+        int count = cJSON_GetArraySize(wifi_array);
+        if (count > MAX_WIFI) count = MAX_WIFI; // защита
+        for (int i = 0; i < count; i++) {
+            cJSON *wifi_item = cJSON_GetArrayItem(wifi_array, i);
+
+            // SSID
+            item = cJSON_GetObjectItem(wifi_item, "ssid");
+            if (item && cJSON_IsString(item)) {
+                size_t len = strlen(item->valuestring);
+                if (len >= MAX_SSID_LEN) {
+                    ESP_LOGE(TAG, "SSID from server too long, ignoring");
+                    wifi_credentials[i].ssid[0] = '\0';
+                } else {
+                    memcpy(wifi_credentials[i].ssid, item->valuestring, len);
+                    wifi_credentials[i].ssid[len] = '\0';
+                }
+            } else {
+                wifi_credentials[i].ssid[0] = '\0';
+            }
+
+            // Password
+            item = cJSON_GetObjectItem(wifi_item, "password");
+            if (item && cJSON_IsString(item)) {
+                uint8_t decrypted[128];
+                size_t decrypted_len = 0;
+                if (decrypt_aes_ctr_base64(item->valuestring, decrypted, &decrypted_len) == 0) {
+                    if (decrypted_len >= MAX_PASSWORD_LEN) {
+                        ESP_LOGE(TAG, "Password too long, ignoring");
+                        wifi_credentials[i].password[0] = '\0';
+                    } else {
+                        memcpy(wifi_credentials[i].password, decrypted, decrypted_len);
+                        wifi_credentials[i].password[decrypted_len] = '\0';
+                    }
+                } else {
+                    ESP_LOGE(TAG, "Failed to decrypt WiFi password");
+                    wifi_credentials[i].password[0] = '\0';
+                }
+            } else {
+                wifi_credentials[i].password[0] = '\0';
+            }
+
+            ESP_LOGI(TAG, "WiFi[%d] SSID: %s", i, wifi_credentials[i].ssid);
+            ESP_LOGI(TAG, "WiFi[%d] Password: %s", i, wifi_credentials[i].password);
+            (*wifi_count)++;
+        }
+    } else {
+        ESP_LOGI(TAG, "error with wifi_array");
+    }
+
+    cJSON_Delete(root);
+    esp_http_client_cleanup(client);
+}
+
 
 //esp_err_t _http_event_handler(esp_http_client_event_t *evt) { return ESP_OK; }
 esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
@@ -66,7 +238,7 @@ extern uint32_t ElongTime;
 extern float MaxLflow;
 extern uint8_t mac[6];
 
-
+ 
 void get_http_pump_data(char *payload, size_t payload_size) {
 
   // Формируем JSON-строку

@@ -9,14 +9,25 @@
 #define COMPONENTS_MY_BLE_NETWORKINTERFACE_H_
 
 #pragma once
-#include "stdint.h"
-/*#include "stdint.h"*/
-
+#include "stdint.h" 
+#include "wifi_types.h"
 
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT      BIT1
 
+ 
+extern wifi_cred_t wifi_credentials[MAX_WIFI];
+extern int cred_count;
+extern char location[64];
+extern char mac_val[32];
+extern char pumpname[64];
+extern char sernum[64];
+extern char token[64];
+extern char utc[64];
+
 int run_internet_task(void);
+
+void update_wifi_credentials();
  
 
 
