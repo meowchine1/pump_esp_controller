@@ -9,6 +9,8 @@
 #define HTTP
 // #define MQTT
 
+extern void utc_update(uint32_t unix_time);
+
 wifi_cred_t wifi_credentials[MAX_WIFI];
 int cred_count = 0;
 char location[64];
@@ -30,6 +32,8 @@ void update_wifi_credentials(){
 	http_get_all_api_data(mac_val, location,
                           pumpname, sernum, token, &utc,
                           wifi_credentials, &cred_count);   
+                          
+    utc_update(utc);
 }
 
 void delTask() {
