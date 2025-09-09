@@ -73,6 +73,7 @@ char unix_time_str[32];
 extern bool command_pending;
 extern uint16_t pending_command;
 extern int run_internet_task(void);
+void utc_update(uint32_t UnixTime);
 
 //static const char *LOG_TAG1 = "presstest";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit  
@@ -542,4 +543,10 @@ bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time,
     // %m 01..12, %d 01..31, %Y 4-значный год, %I 01..12, %M 00..59, %p AM/PM
     size_t n = strftime(out, out_size, "%m/%d/%Y %I:%M %p", &tmv);
     return n > 0;
+}
+
+void utc_update(uint32_t UnixTime){
+	if (((ui_data.unix_time - UnixTime) > 3 ) || ((UnixTime - ui_data.unix_time) > 3 )){
+		send_command(MC_REG_UNIX_TIME, UnixTime);
+	}
 }
