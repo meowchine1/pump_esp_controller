@@ -202,9 +202,9 @@ static void ui_update_callback(void *user_data) {
     if (ui_data.battery_mv != prev_data.battery_mv) {
         sprintf(str, "%dv", ui_data.battery_mv);
         if(ui_data.battery_mv < 45){
-			lv_obj_set_style_text_color(ui_BatteryVolumeLbl, lv_color_hex(0x00FF00),0);
-		} else{
 			lv_obj_set_style_text_color(ui_BatteryVolumeLbl, lv_color_hex(0xFF0000),0);
+		} else{
+			lv_obj_set_style_text_color(ui_BatteryVolumeLbl, lv_color_hex(0x00FF00),0);
 		}
         lv_label_set_text(ui_BatteryVolumeLbl, str);
         prev_data.battery_mv = ui_data.battery_mv;
@@ -570,6 +570,7 @@ bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time,
 }
 
 void utc_update(uint32_t UnixTime){
+	if (UnixTime < 1700000000) return;
 	if (((ui_data.unix_time - UnixTime) > 3 ) || ((UnixTime - ui_data.unix_time) > 3 )){
 		send_command(MC_REG_UNIX_TIME, UnixTime);
 	}
