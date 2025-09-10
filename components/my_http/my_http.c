@@ -104,8 +104,12 @@ void http_get_all_api_data(char *mac_val, char *location,
         return;
     }
 
-    char response[1024];
-    int len = esp_http_client_read_response(client, response, sizeof(response) - 1);
+    int status = esp_http_client_get_status_code(client);
+    int content_length = esp_http_client_get_content_length(client);
+    ESP_LOGI(TAG, "HTTP status = %d, content_length = %d", status, content_length);
+
+    char response[2048]; // увеличил буфер
+    int len = esp_http_client_read(client, response, sizeof(response) - 1);
     if (len <= 0) {
         ESP_LOGE(TAG, "Failed to read response");
         esp_http_client_cleanup(client);
@@ -132,25 +136,24 @@ void http_get_all_api_data(char *mac_val, char *location,
     if (item && cJSON_IsString(item)) strncpy(sernum, item->valuestring, 63);
     item = cJSON_GetObjectItem(root, "token");
     if (item && cJSON_IsString(item)) strncpy(token, item->valuestring, 63);
-    
-	item = cJSON_GetObjectItem(root, "utc");
-	if (item && cJSON_IsNumber(item)) {
-	    *utc = (uint32_t)item->valuedouble;  // <- разыменовываем указатель
-	}
+    item = cJSON_GetObjectItem(root, "utc");
+    if (item && cJSON_IsNumber(item)) {
+        *utc = (uint32_t)item->valuedouble;
+    }
 
     ESP_LOGI(TAG, "Location: %s", location);
     ESP_LOGI(TAG, "MAC: %s", mac_val);
     ESP_LOGI(TAG, "Pump: %s", pumpname);
     ESP_LOGI(TAG, "Serial: %s", sernum);
     ESP_LOGI(TAG, "Token: %s", token);
-    ESP_LOGI(TAG, "UTC: %s", utc);
+    ESP_LOGI(TAG, "UTC: %u", *utc);
 
-    // ---- Разбор wifi_credentials с расшифровкой ----
+    // ---- Разбор wifi_credentials ----
     cJSON *wifi_array = cJSON_GetObjectItem(root, "wifi_credentials");
     *wifi_count = 0;
     if (wifi_array && cJSON_IsArray(wifi_array)) {
         int count = cJSON_GetArraySize(wifi_array);
-        if (count > MAX_WIFI) count = MAX_WIFI; // защита
+        if (count > MAX_WIFI) count = MAX_WIFI;
         for (int i = 0; i < count; i++) {
             cJSON *wifi_item = cJSON_GetArrayItem(wifi_array, i);
 
