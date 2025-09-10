@@ -764,7 +764,7 @@ void ble_wifi_coex_init() {
 	ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
 	wifi_init_sta();
 	// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не блокировать
-	 xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
+	// xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
 
 #ifdef TEST_NVS
 	test_nvs_write_ONLY_FOR_TEST();
