@@ -130,7 +130,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 	}
 }
 
-void wifi_init_sta(uint8_t ssid[32], uint8_t password[64]) {
+void wifi_init_sta(const char *ssid, const char *password) {
     s_wifi_event_group = xEventGroupCreate();
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
@@ -146,29 +146,21 @@ void wifi_init_sta(uint8_t ssid[32], uint8_t password[64]) {
     ESP_ERROR_CHECK(esp_event_handler_instance_register(
         IP_EVENT, IP_EVENT_STA_GOT_IP, &event_handler, NULL, &instance_got_ip));
 
-    wifi_config_t wifi_config;
-    memset(&wifi_config, 0, sizeof(wifi_config)); // очистка структуры
-    memcpy(wifi_config.sta.ssid, ssid, 32);       // копирование SSID
-    memcpy(wifi_config.sta.password, password, 64); // копирование пароля
+    wifi_config_t wifi_config = {0};
+    // безопасное копирование строк
+    strncpy((char *)wifi_config.sta.ssid, ssid, sizeof(wifi_config.sta.ssid) - 1);
+    strncpy((char *)wifi_config.sta.password, password, sizeof(wifi_config.sta.password) - 1);
+
+    wifi_config.sta.ssid[sizeof(wifi_config.sta.ssid) - 1] = '\0';
+    wifi_config.sta.password[sizeof(wifi_config.sta.password) - 1] = '\0';
+
     wifi_config.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
 
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
-    esp_wifi_get_mac(WIFI_MODE_STA, mac);
     ESP_ERROR_CHECK(esp_wifi_start());
 
     ESP_LOGI(TAG, "wifi_init_sta finished.");
-    EventBits_t bits = xEventGroupWaitBits(s_wifi_event_group,
-                                           WIFI_CONNECTED_BIT | WIFI_FAIL_BIT,
-                                           pdFALSE, pdFALSE, portMAX_DELAY);
-
-    if (bits & WIFI_CONNECTED_BIT) {
-        ESP_LOGI(TAG, "connected to AP");
-    } else if (bits & WIFI_FAIL_BIT) {
-        ESP_LOGI(TAG, "Failed to connect to AP");
-    } else {
-        ESP_LOGE(TAG, "UNEXPECTED EVENT");
-    }
 }
 
 #ifdef ping_test
@@ -685,10 +677,7 @@ uint8_t actual_pswd[64] = {0};
 static void wifi_init_task(void *pvParameters) {
 
     // сразу копируем начальные данные в actual_ssid/actual_pswd
-    strncpy((char *)actual_ssid, "start", sizeof(actual_ssid) - 1);
-    strncpy((char *)actual_pswd, "start", sizeof(actual_pswd) - 1);
-
-    wifi_init_sta(actual_ssid, actual_pswd);
+    wifi_init_sta("GTI - Guest", "Staffordguest");
 
     update_wifi_credentials(); // обновляем wifi_credentials[MAX_WIFI], cred_count и т.д.
 
@@ -699,13 +688,9 @@ static void wifi_init_task(void *pvParameters) {
     wifi_cred_t *matched = find_matching_wifi(wifi_list, ap_count);
     if (matched) {
         ESP_LOGI("wifi_init_task", "Используем SSID: %s, Password: %s",
-                 matched->ssid, matched->password);
+                 matched->ssid, matched->password); 
 
-        // копируем найденные данные в actual_* для повторного подключения
-        strncpy((char *)actual_ssid, matched->ssid, sizeof(actual_ssid) - 1);
-        strncpy((char *)actual_pswd, matched->password, sizeof(actual_pswd) - 1);
-
-        wifi_init_sta(actual_ssid, actual_pswd);
+        wifi_init_sta(matched->ssid, matched->password);
     } else {
         ESP_LOGI("wifi_init_task", "Совпадений не найдено");
     }
@@ -715,7 +700,7 @@ static void wifi_init_task(void *pvParameters) {
             xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
                                 pdTRUE, pdMS_TO_TICKS(10000));
         if (!(bits & WIFI_CONNECTED_BIT)) {
-            wifi_init_sta(actual_ssid, actual_pswd);
+            wifi_init_sta(matched->ssid, matched->password);
         }
         vTaskDelay(5000);
     }
