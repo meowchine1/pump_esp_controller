@@ -73,7 +73,6 @@ int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output, size_t *olen)
     mbedtls_aes_free(&aes);
     return 0;
 }
-
 void http_get_all_api_data(char *mac_val, char *location,
                           char *pumpname, char *sernum, char *token, uint32_t *utc,
                           wifi_cred_t *wifi_credentials, int *wifi_count) {
@@ -97,49 +96,62 @@ void http_get_all_api_data(char *mac_val, char *location,
     // 4. HTTP GET
     esp_http_client_config_t config = { .url = url, .method = HTTP_METHOD_GET };
     esp_http_client_handle_t client = esp_http_client_init(&config);
-    ret = esp_http_client_perform(client);
+    if (!client) {
+        ESP_LOGE(TAG, "Failed to init http client");
+        return;
+    }
+
+    ret = esp_http_client_open(client, 0);
     if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "HTTP GET failed: %s", esp_err_to_name(ret));
+        ESP_LOGE(TAG, "Failed to open HTTP connection: %s", esp_err_to_name(ret));
         esp_http_client_cleanup(client);
         return;
     }
 
-    int status = esp_http_client_get_status_code(client);
-    int content_length = esp_http_client_get_content_length(client);
-    ESP_LOGI(TAG, "HTTP status = %d, content_length = %d", status, content_length);
+    int content_length = esp_http_client_fetch_headers(client);
+    if (content_length <= 0) {
+        ESP_LOGW(TAG, "No content_length, using fallback buffer");
+        content_length = 1024; // запас на случай chunked-ответа
+    }
 
-    char response[2048]; // увеличил буфер
-    int len = esp_http_client_read(client, response, sizeof(response) - 1);
-    if (len <= 0) {
+    char *response = malloc(content_length + 1);
+    if (!response) {
+        ESP_LOGE(TAG, "Malloc failed");
+        esp_http_client_cleanup(client);
+        return;
+    }
+
+    int read_len = esp_http_client_read_response(client, response, content_length);
+    if (read_len <= 0) {
         ESP_LOGE(TAG, "Failed to read response");
+        free(response);
         esp_http_client_cleanup(client);
         return;
     }
-    response[len] = '\0';
+    response[read_len] = '\0';
     ESP_LOGI(TAG, "Response: %s", response);
 
-    // ---- Разбор JSON через cJSON ----
+    // ---- Разбор JSON ----
     cJSON *root = cJSON_Parse(response);
     if (!root) {
         ESP_LOGE(TAG, "JSON parse failed");
+        free(response);
         esp_http_client_cleanup(client);
         return;
     }
 
-    // Извлекаем поля
+    // Поля
     const cJSON *item;
     item = cJSON_GetObjectItem(root, "location");
-    if (item && cJSON_IsString(item)) strncpy(location, item->valuestring, 63);
+    if (item && cJSON_IsString(item)) { strncpy(location, item->valuestring, 63); location[63] = '\0'; }
     item = cJSON_GetObjectItem(root, "pumpname");
-    if (item && cJSON_IsString(item)) strncpy(pumpname, item->valuestring, 63);
+    if (item && cJSON_IsString(item)) { strncpy(pumpname, item->valuestring, 63); pumpname[63] = '\0'; }
     item = cJSON_GetObjectItem(root, "sernum");
-    if (item && cJSON_IsString(item)) strncpy(sernum, item->valuestring, 63);
+    if (item && cJSON_IsString(item)) { strncpy(sernum, item->valuestring, 63); sernum[63] = '\0'; }
     item = cJSON_GetObjectItem(root, "token");
-    if (item && cJSON_IsString(item)) strncpy(token, item->valuestring, 63);
+    if (item && cJSON_IsString(item)) { strncpy(token, item->valuestring, 63); token[63] = '\0'; }
     item = cJSON_GetObjectItem(root, "utc");
-    if (item && cJSON_IsNumber(item)) {
-        *utc = (uint32_t)item->valuedouble;
-    }
+    if (item && cJSON_IsNumber(item)) *utc = (uint32_t)item->valuedouble;
 
     ESP_LOGI(TAG, "Location: %s", location);
     ESP_LOGI(TAG, "MAC: %s", mac_val);
@@ -162,7 +174,7 @@ void http_get_all_api_data(char *mac_val, char *location,
             if (item && cJSON_IsString(item)) {
                 size_t len = strlen(item->valuestring);
                 if (len >= MAX_SSID_LEN) {
-                    ESP_LOGE(TAG, "SSID from server too long, ignoring");
+                    ESP_LOGE(TAG, "SSID too long, ignoring");
                     wifi_credentials[i].ssid[0] = '\0';
                 } else {
                     memcpy(wifi_credentials[i].ssid, item->valuestring, len);
@@ -198,13 +210,13 @@ void http_get_all_api_data(char *mac_val, char *location,
             (*wifi_count)++;
         }
     } else {
-        ESP_LOGI(TAG, "error with wifi_array");
+        ESP_LOGI(TAG, "No wifi_array in JSON");
     }
 
     cJSON_Delete(root);
+    free(response);
     esp_http_client_cleanup(client);
 }
-
 
 //esp_err_t _http_event_handler(esp_http_client_event_t *evt) { return ESP_OK; }
 esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
