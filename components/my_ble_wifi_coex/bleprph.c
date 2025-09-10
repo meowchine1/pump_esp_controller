@@ -61,8 +61,8 @@ You should define in sdkconfig this parameters:
 #define MAX_CLIENTS 3
 #define MAX_WIFI_APs 20
 bool got_credentials = false;
-char actual_ssid[32] = "GTI - Guest";
-char actual_pswd[64] = "Staffordguest";
+char actual_ssid[32] = "Verizon-RC400L-EA" ;//"GTI - Guest";
+char actual_pswd[64] = "44424f4f"; //"Staffordguest";
 extern TaskHandle_t internet_task_handle;
 
 extern bool pumpData_bleNotify_enabled[MAX_CLIENTS];
