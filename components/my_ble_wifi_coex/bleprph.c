@@ -124,10 +124,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			esp_wifi_connect();
 			break;
 		case WIFI_EVENT_STA_CONNECTED:
-			ESP_LOGI(TAG, "Wi-Fi connected to AP");
-			 xTaskCreate(switch_to_availiable_wifi,
-						"switch_to_availiable_wifi_task", 4096, NULL, 5,
-			   NULL); 
+			ESP_LOGI(TAG, "Wi-Fi connected to AP"); 
 			break;
 		case WIFI_EVENT_STA_DISCONNECTED:
 			ESP_LOGW(TAG, "Wi-Fi disconnected");
@@ -161,6 +158,9 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 		s_retry_num = 0;
 		xEventGroupClearBits(s_wifi_event_group, WIFI_FAIL_BIT);
 		xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
+		xTaskCreate(switch_to_availiable_wifi,
+						"switch_to_availiable_wifi_task", 4096, NULL, 5,
+			   NULL); 
 	}
 }
 
