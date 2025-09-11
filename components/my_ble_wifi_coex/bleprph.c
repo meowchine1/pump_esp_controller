@@ -61,8 +61,8 @@ You should define in sdkconfig this parameters:
 #define MAX_CLIENTS 3
 #define MAX_WIFI_APs 20
 bool got_credentials = false;
-char actual_ssid[32] = "Verizon-RC400L-EA" ;//"GTI - Guest";
-char actual_pswd[64] = "44424f4f"; //"Staffordguest";
+char actual_ssid[32] = "Verizon-RC400L-EA"; //"GTI - Guest";
+char actual_pswd[64] = "44424f4f";			//"Staffordguest";
 extern TaskHandle_t internet_task_handle;
 
 extern bool pumpData_bleNotify_enabled[MAX_CLIENTS];
@@ -84,31 +84,15 @@ static const char *TAG = "wifi_prph_coex";
 static int s_retry_num = 0;
 
 void switch_to_availiable_wifi() {
-
-	if (!got_credentials) {
-		update_wifi_credentials(); // обновляем wifi_credentials[MAX_WIFI],
-								   // cred_count и т.д.
+	server_data_t server_data;
+	bool resp = update_wifi_credentials(&server_data);
+	if (resp) {
 		got_credentials = true;
-		/*wifi_ap_record_t wifi_list[MAX_WIFI_APs];
-		uint16_t ap_count = 0;
-		wifi_scan(wifi_list, &ap_count);
+		write_server_data_to_nvc(&server_data);
+	} else {
 
-		wifi_cred_t *matched = find_matching_wifi(wifi_list, ap_count);
-		if (matched) {
-			ESP_LOGI("wifi_init_task", "Используем SSID: %s, Password: %s",
-					 matched->ssid, matched->password);
-			strncpy(actual_ssid, matched->ssid, sizeof(actual_ssid) - 1);
-			actual_ssid[sizeof(actual_ssid) - 1] = '\0';
-
-			strncpy(actual_pswd, matched->password, sizeof(actual_pswd) - 1);
-			actual_pswd[sizeof(actual_pswd) - 1] = '\0';
-
-			wifi_connect();
-		} else {
-			ESP_LOGI("wifi_init_task", "Совпадений не найдено");
-		}*/
+		ESP_LOGE(TAG, "Error in update_wifi_credentials");
 	}
-
 	vTaskDelete(NULL);
 }
 
@@ -124,7 +108,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			esp_wifi_connect();
 			break;
 		case WIFI_EVENT_STA_CONNECTED:
-			ESP_LOGI(TAG, "Wi-Fi connected to AP"); 
+			ESP_LOGI(TAG, "Wi-Fi connected to AP");
 			break;
 		case WIFI_EVENT_STA_DISCONNECTED:
 			ESP_LOGW(TAG, "Wi-Fi disconnected");
@@ -158,9 +142,10 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 		s_retry_num = 0;
 		xEventGroupClearBits(s_wifi_event_group, WIFI_FAIL_BIT);
 		xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
-		xTaskCreate(switch_to_availiable_wifi,
-						"switch_to_availiable_wifi_task", 4096, NULL, 5,
-			   NULL); 
+		if (!got_credentials) {
+			xTaskCreate(switch_to_availiable_wifi,
+						"switch_to_availiable_wifi_task", 4096, NULL, 5, NULL);
+		}
 	}
 }
 
@@ -195,25 +180,27 @@ void wifi_init_sta(void) {
 
 // отдельная функция для повторного подключения
 void wifi_connect(void) {
-    wifi_config_t wifi_config = {0};
+	wifi_config_t wifi_config = {0};
 
-    // безопасное копирование строк в фиксированные массивы
-    strncpy((char *)wifi_config.sta.ssid, actual_ssid, sizeof(wifi_config.sta.ssid) - 1);
-    wifi_config.sta.ssid[sizeof(wifi_config.sta.ssid) - 1] = '\0';
+	// безопасное копирование строк в фиксированные массивы
+	strncpy((char *)wifi_config.sta.ssid, actual_ssid,
+			sizeof(wifi_config.sta.ssid) - 1);
+	wifi_config.sta.ssid[sizeof(wifi_config.sta.ssid) - 1] = '\0';
 
-    strncpy((char *)wifi_config.sta.password, actual_pswd, sizeof(wifi_config.sta.password) - 1);
-    wifi_config.sta.password[sizeof(wifi_config.sta.password) - 1] = '\0';
+	strncpy((char *)wifi_config.sta.password, actual_pswd,
+			sizeof(wifi_config.sta.password) - 1);
+	wifi_config.sta.password[sizeof(wifi_config.sta.password) - 1] = '\0';
 
-    wifi_config.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
+	wifi_config.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
 
-    // не пересоздаём event_group и обработчики
-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
-    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
+	// не пересоздаём event_group и обработчики
+	ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
+	ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
 
-    // подключаемся без полной остановки Wi-Fi
-    ESP_ERROR_CHECK(esp_wifi_connect());
+	// подключаемся без полной остановки Wi-Fi
+	ESP_ERROR_CHECK(esp_wifi_connect());
 
-    ESP_LOGI(TAG, "wifi_connect finished. SSID: %s", actual_ssid);
+	ESP_LOGI(TAG, "wifi_connect finished. SSID: %s", actual_ssid);
 }
 
 #ifdef ping_test
@@ -725,7 +712,7 @@ wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list,
 	return NULL; // совпадений нет
 }
 
-  static void wifi_init_task(void *pvParameters) {
+static void wifi_init_task(void *pvParameters) {
 	while (1) {
 		EventBits_t bits =
 			xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
@@ -735,7 +722,7 @@ wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list,
 		}
 		vTaskDelay(5000);
 	}
-}  
+}
 
 void ble_wifi_coex_init() {
 	int rc;
@@ -777,7 +764,7 @@ void ble_wifi_coex_init() {
 	ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
 	wifi_init_sta();
 	// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не блокировать
-	 xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
+	xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
 
 #ifdef TEST_NVS
 	test_nvs_write_ONLY_FOR_TEST();

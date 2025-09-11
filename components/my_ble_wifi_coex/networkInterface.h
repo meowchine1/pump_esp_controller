@@ -11,6 +11,7 @@
 #pragma once
 #include "stdint.h" 
 #include "wifi_types.h"
+#include <stdbool.h>
 
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT      BIT1
@@ -27,7 +28,7 @@ extern uint32_t utc;
 
 int run_internet_task(void);
 
-void update_wifi_credentials();
+bool update_wifi_credentials(server_data_t *server_data);
  
 
 
