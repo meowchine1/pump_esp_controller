@@ -496,7 +496,7 @@ uint8_t mcp_stm_loop(void) {
   return 1;
 }
 
-void send_command(uint16_t mc_reg, uint16_t cmd_value) {
+void send_command(uint16_t mc_reg, uint32_t cmd_value) {
 		mc_reg_name = mc_reg;
 		Requested.command = cmd_value;
         Requested.status = COMMAND_REQUESTED;

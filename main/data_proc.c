@@ -377,7 +377,7 @@ void create_data(void) { //ToDataProc
   uint32_t packet = 0;
   int len = 0;
   int ind = 0;
-
+  
   union {
     uint16_t source;
     uint8_t res[2];
@@ -412,7 +412,7 @@ void create_data(void) { //ToDataProc
     aspep_packet.regs[len++].id = MC_REG_UNIX_TIME; // 32 bit 
     //    arrangement required 
     aspep_packet.regs_nums = len;
-    ESP_LOGD(LOG_TAG, "REGISTERS");
+    //ESP_LOGD(LOG_TAG, "REGISTERS");
     aspep_packet.tx_data[ind++] =
         (uint8_t)get_command(GET_DATA_ELEMENT, MOTOR_ID) & 0x00ff;
     aspep_packet.tx_data[ind++] =
@@ -427,22 +427,54 @@ void create_data(void) { //ToDataProc
     break;
   case COMMAND:
     aspep_packet.regs[len++].id = mc_reg_name;
-    aspep_packet.regs[len++].id = Requested.command; 
+ 	uint8_t type = (mc_reg_name & TYPE_POS_MASK) >> TYPE_POS;
+	//aspep_packet.regs[len++].id = Requested.command; 
+    switch (type) {
+    case TYPE_DATA_8BIT >> TYPE_POS:
+        aspep_packet.regs[len++].id = (uint8_t)Requested.command;
+        break;
+
+    case TYPE_DATA_16BIT >> TYPE_POS:
+        aspep_packet.regs[len++].id = (uint16_t)Requested.command;
+        break;
+
+    case TYPE_DATA_32BIT >> TYPE_POS:
+        // В 32-битном случае значение займёт два элемента по 16 бит
+        aspep_packet.regs[len++].id = (uint16_t)(Requested.command & 0xFFFFU);
+        aspep_packet.regs[len++].id = (uint16_t)(Requested.command >> 16U);
+        break;
+
+    default:
+        ESP_LOGW(LOG_TAG, "Unsupported type: %u", type);
+        break;
+    }
     aspep_packet.regs_nums = len;
+    ESP_LOGD(LOG_TAG, "COMMAND %d type %d reg %04X %04X %04X %04X len %d", mc_reg_name, type, aspep_packet.regs[0].id, 
+    				aspep_packet.regs[1].id, aspep_packet.regs[2].id, aspep_packet.regs[3].id, len);
+
+    // Заголовок команды
     aspep_packet.tx_data[ind++] =
-        (uint8_t)get_command(SET_DATA_ELEMENT, MOTOR_ID) & 0x00ff;
+        (uint8_t)(get_command(SET_DATA_ELEMENT, MOTOR_ID) & 0x00FF);
     aspep_packet.tx_data[ind++] =
-        (uint8_t)get_command(SET_DATA_ELEMENT, MOTOR_ID) >> 8U;
-        
-    b16.source = aspep_packet.regs[0].id;
-    aspep_packet.tx_data[ind++] = b16.res[0] | MOTOR_ID;;
-    aspep_packet.tx_data[ind++] = b16.res[1];
-    b16.source = aspep_packet.regs[1].id;
-    aspep_packet.tx_data[ind++] = b16.res[0];
-    aspep_packet.tx_data[ind++] = b16.res[1];
-	Requested.status = WAS_SENT;
+        (uint8_t)(get_command(SET_DATA_ELEMENT, MOTOR_ID) >> 8U);
+
+    // Упаковка в tx_data
+    for (uint8_t i = 0; i < aspep_packet.regs_nums; i++) {
+        uint16_t word = aspep_packet.regs[i].id;
+
+        if (i == 0) {  
+            // первый байт — с MOTOR_ID
+            aspep_packet.tx_data[ind++] = (uint8_t)(word & 0xFFU) | MOTOR_ID;
+            aspep_packet.tx_data[ind++] = (uint8_t)(word >> 8U);
+        } else {
+            aspep_packet.tx_data[ind++] = (uint8_t)(word & 0xFFU);
+            aspep_packet.tx_data[ind++] = (uint8_t)(word >> 8U);
+        }
+    }
+
+    Requested.status = WAS_SENT;
     Requested.command = 0;
-	ESP_LOGD(LOG_TAG, "COMMAND");
+    //ESP_LOGD(LOG_TAG, "COMMAND");
     break;
   case NONE:
   default:
@@ -573,5 +605,6 @@ void utc_update(uint32_t UnixTime){
 	if (UnixTime < 1700000000) return;
 	if (((ui_data.unix_time - UnixTime) > 3 ) || ((UnixTime - ui_data.unix_time) > 3 )){
 		send_command(MC_REG_UNIX_TIME, UnixTime);
+		ESP_LOGD(LOG_TAG, "Send UTC %d", UnixTime);
 	}
 }

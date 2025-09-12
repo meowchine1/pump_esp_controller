@@ -361,7 +361,7 @@ typedef enum {
 typedef struct {
 	requested_type_t type;
 	requested_status_t status;
-	uint16_t command;
+	uint32_t command;
 } request_status_t;
 
 enum SENSORS {
@@ -397,7 +397,7 @@ void mcp_uart_init(void);
  //	void mcp_rx_task(void *arg);
  //	void mcp_request_task(void *arg);
 void mcp_transaction_task(void *arg);
-void send_command(uint16_t mc_reg, uint16_t cmd_value);
+void send_command(uint16_t mc_reg, uint32_t cmd_value);
 uint8_t mcp_stm_loop(void);
 
 #ifdef __cplusplus
