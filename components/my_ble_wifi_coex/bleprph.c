@@ -85,17 +85,16 @@ static int s_retry_num = 0;
 
 void switch_to_availiable_wifi() {
 	server_data_t server_data;
-	bool resp = update_wifi_credentials(&server_data);
-	if (resp) {
+	memset(&server_data, 0, sizeof(server_data));
+
+	if (update_wifi_credentials(&server_data)) {
 		got_credentials = true;
 		write_server_data_to_nvc(&server_data);
 	} else {
-
 		ESP_LOGE(TAG, "Error in update_wifi_credentials");
 	}
 	vTaskDelete(NULL);
 }
-
 static void event_handler(void *arg, esp_event_base_t event_base,
 						  int32_t event_id, void *event_data) {
 	ESP_LOGW(TAG, "event_handler called");
