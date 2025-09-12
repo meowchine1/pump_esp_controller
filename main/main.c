@@ -60,7 +60,7 @@
 #define portTICK_RATE_MS        30
 // #define fwef CONFIG_LV_HOR_RES_MAX
 #define TAG_LVGL                     "LVGL:"
-extern request_status_t Requested;
+//extern request_status_t Requested;
 uint32_t  * user_data;
 extern uint16_t ZeroL;
 extern uint16_t AvLinear;
@@ -121,7 +121,7 @@ void app_main() {
 	//esp_log_level_set("ble_cent", ESP_LOG_DEBUG); 
 	 
 //	esp_log_level_set("aspep", ESP_LOG_DEBUG);
-//	esp_log_level_set("DATA", ESP_LOG_DEBUG);
+	esp_log_level_set("DATA", ESP_LOG_DEBUG);
 //	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
 //	esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
 //	esp_log_level_set("MEM", ESP_LOG_INFO);
