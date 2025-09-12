@@ -23,6 +23,7 @@
 
 #define MAX_HTTP_OUTPUT_BUFFER 2048
 static const char *TAG = "HTTP";
+extern void utc_update(uint32_t unix_time);
 
 /*extern EventGroupHandle_t s_wifi_event_group;
 extern bool http_data_ready;*/
@@ -73,24 +74,24 @@ int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output, size_t *olen)
     mbedtls_aes_free(&aes);
     return 0;
 }
-void http_get_all_api_data(char *mac_val, char *location,
-                          char *pumpname, char *sernum, char *token, uint32_t *utc,
-                          wifi_cred_t *wifi_credentials, int *wifi_count) {
+ 
+                        
+bool http_get_all_server_data(server_data_t *server_data) {
     // 1. Получаем MAC
     uint8_t mac[6];
     esp_err_t ret = esp_read_mac(mac, ESP_MAC_WIFI_STA);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Failed to get MAC (%s)", esp_err_to_name(ret));
-        return;
+        return false;
     }
 
     // 2. MAC -> строка
-    snprintf(mac_val, 32, "%02X:%02X:%02X:%02X:%02X:%02X",
+    snprintf(server_data->mac_val, 32, "%02X:%02X:%02X:%02X:%02X:%02X",
              mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
     // 3. Формируем URL
     char url[256];
-    snprintf(url, sizeof(url), "%s%s", GET_CREDENTIALS, mac_val);
+    snprintf(url, sizeof(url), "%s%s", GET_CREDENTIALS, server_data->mac_val);
     ESP_LOGI(TAG, "Request URL: %s", url);
 
     // 4. HTTP GET
@@ -98,14 +99,14 @@ void http_get_all_api_data(char *mac_val, char *location,
     esp_http_client_handle_t client = esp_http_client_init(&config);
     if (!client) {
         ESP_LOGE(TAG, "Failed to init http client");
-        return;
+        return false;
     }
 
     ret = esp_http_client_open(client, 0);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Failed to open HTTP connection: %s", esp_err_to_name(ret));
         esp_http_client_cleanup(client);
-        return;
+        return false;
     }
 
     int content_length = esp_http_client_fetch_headers(client);
@@ -118,7 +119,7 @@ void http_get_all_api_data(char *mac_val, char *location,
     if (!response) {
         ESP_LOGE(TAG, "Malloc failed");
         esp_http_client_cleanup(client);
-        return;
+        return false;
     }
 
     int read_len = esp_http_client_read_response(client, response, content_length);
@@ -126,7 +127,7 @@ void http_get_all_api_data(char *mac_val, char *location,
         ESP_LOGE(TAG, "Failed to read response");
         free(response);
         esp_http_client_cleanup(client);
-        return;
+        return false;
     }
     response[read_len] = '\0';
     ESP_LOGI(TAG, "Response: %s", response);
@@ -137,32 +138,34 @@ void http_get_all_api_data(char *mac_val, char *location,
         ESP_LOGE(TAG, "JSON parse failed");
         free(response);
         esp_http_client_cleanup(client);
-        return;
+        return false;
     }
 
     // Поля
     const cJSON *item;
     item = cJSON_GetObjectItem(root, "location");
-    if (item && cJSON_IsString(item)) { strncpy(location, item->valuestring, 63); location[63] = '\0'; }
+    if (item && cJSON_IsString(item)) { strncpy(server_data->location, item->valuestring, 63); server_data->location[63] = '\0'; }
     item = cJSON_GetObjectItem(root, "pumpname");
-    if (item && cJSON_IsString(item)) { strncpy(pumpname, item->valuestring, 63); pumpname[63] = '\0'; }
+    if (item && cJSON_IsString(item)) { strncpy(server_data->pumpname, item->valuestring, 63); server_data->pumpname[63] = '\0'; }
     item = cJSON_GetObjectItem(root, "sernum");
-    if (item && cJSON_IsString(item)) { strncpy(sernum, item->valuestring, 63); sernum[63] = '\0'; }
+    if (item && cJSON_IsString(item)) { strncpy(server_data->sernum, item->valuestring, 63); server_data->sernum[63] = '\0'; }
     item = cJSON_GetObjectItem(root, "token");
-    if (item && cJSON_IsString(item)) { strncpy(token, item->valuestring, 63); token[63] = '\0'; }
+    if (item && cJSON_IsString(item)) { strncpy(server_data->token, item->valuestring, 63); server_data->token[63] = '\0'; }
     item = cJSON_GetObjectItem(root, "utc");
-    if (item && cJSON_IsNumber(item)) *utc = (uint32_t)item->valuedouble;
+    if (item && cJSON_IsNumber(item)) server_data->utc = (uint32_t)item->valuedouble;
+    
+    utc_update(server_data->utc);
 
-    ESP_LOGI(TAG, "Location: %s", location);
-    ESP_LOGI(TAG, "MAC: %s", mac_val);
-    ESP_LOGI(TAG, "Pump: %s", pumpname);
-    ESP_LOGI(TAG, "Serial: %s", sernum);
-    ESP_LOGI(TAG, "Token: %s", token);
-    ESP_LOGI(TAG, "UTC: %u", *utc);
+    ESP_LOGI(TAG, "Location: %s", server_data->location);
+    ESP_LOGI(TAG, "MAC: %s", server_data->mac_val);
+    ESP_LOGI(TAG, "Pump: %s", server_data->pumpname);
+    ESP_LOGI(TAG, "Serial: %s", server_data->sernum);
+    ESP_LOGI(TAG, "Token: %s", server_data->token);
+    ESP_LOGI(TAG, "UTC: %u", server_data->utc);
 
     // ---- Разбор wifi_credentials ----
     cJSON *wifi_array = cJSON_GetObjectItem(root, "wifi_credentials");
-    *wifi_count = 0;
+    server_data->cred_count = 0;
     if (wifi_array && cJSON_IsArray(wifi_array)) {
         int count = cJSON_GetArraySize(wifi_array);
         if (count > MAX_WIFI) count = MAX_WIFI;
@@ -175,13 +178,13 @@ void http_get_all_api_data(char *mac_val, char *location,
                 size_t len = strlen(item->valuestring);
                 if (len >= MAX_SSID_LEN) {
                     ESP_LOGE(TAG, "SSID too long, ignoring");
-                    wifi_credentials[i].ssid[0] = '\0';
+                    server_data->wifi_credentials[i].ssid[0] = '\0';
                 } else {
-                    memcpy(wifi_credentials[i].ssid, item->valuestring, len);
-                    wifi_credentials[i].ssid[len] = '\0';
+                    strncpy(server_data->wifi_credentials[i].ssid, item->valuestring, sizeof(server_data->wifi_credentials[i].ssid)-1);
+					server_data->wifi_credentials[i].ssid[sizeof(server_data->wifi_credentials[i].ssid)-1] = '\0';
                 }
             } else {
-                wifi_credentials[i].ssid[0] = '\0';
+                server_data->wifi_credentials[i].ssid[0] = '\0';
             }
 
             // Password
@@ -192,22 +195,22 @@ void http_get_all_api_data(char *mac_val, char *location,
                 if (decrypt_aes_ctr_base64(item->valuestring, decrypted, &decrypted_len) == 0) {
                     if (decrypted_len >= MAX_PASSWORD_LEN) {
                         ESP_LOGE(TAG, "Password too long, ignoring");
-                        wifi_credentials[i].password[0] = '\0';
+                        server_data->wifi_credentials[i].password[0] = '\0';
                     } else {
-                        memcpy(wifi_credentials[i].password, decrypted, decrypted_len);
-                        wifi_credentials[i].password[decrypted_len] = '\0';
+                        memcpy(server_data->wifi_credentials[i].password, decrypted, decrypted_len);
+                        server_data->wifi_credentials[i].password[decrypted_len] = '\0';
                     }
                 } else {
                     ESP_LOGE(TAG, "Failed to decrypt WiFi password");
-                    wifi_credentials[i].password[0] = '\0';
+                    server_data->wifi_credentials[i].password[0] = '\0';
                 }
             } else {
-                wifi_credentials[i].password[0] = '\0';
+                server_data->wifi_credentials[i].password[0] = '\0';
             }
 
-            ESP_LOGI(TAG, "WiFi[%d] SSID: %s", i, wifi_credentials[i].ssid);
-            ESP_LOGI(TAG, "WiFi[%d] Password: %s", i, wifi_credentials[i].password);
-            (*wifi_count)++;
+            ESP_LOGI(TAG, "WiFi[%d] SSID: %s", i, server_data->wifi_credentials[i].ssid);
+            ESP_LOGI(TAG, "WiFi[%d] Password: %s", i, server_data->wifi_credentials[i].password);
+            (server_data->cred_count)++;
         }
     } else {
         ESP_LOGI(TAG, "No wifi_array in JSON");
@@ -216,6 +219,7 @@ void http_get_all_api_data(char *mac_val, char *location,
     cJSON_Delete(root);
     free(response);
     esp_http_client_cleanup(client);
+    return true;
 }
 
 //esp_err_t _http_event_handler(esp_http_client_event_t *evt) { return ESP_OK; }
