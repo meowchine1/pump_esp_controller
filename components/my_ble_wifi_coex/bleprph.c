@@ -5,6 +5,8 @@
  *      Author: katev
  */
 
+#include <stdbool.h>
+
 #include "esp_log.h"
 #include "esp_log_timestamp.h"
 #include "nvs_flash.h"
@@ -83,6 +85,8 @@ EventGroupHandle_t s_wifi_event_group;
 static const char *TAG = "wifi_prph_coex";
 static int s_retry_num = 0;
 
+bool wifi_connected = false;
+
 void switch_to_availiable_wifi() {
 	server_data_t server_data;
 	memset(&server_data, 0, sizeof(server_data));
@@ -108,6 +112,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			break;
 		case WIFI_EVENT_STA_CONNECTED:
 			ESP_LOGI(TAG, "Wi-Fi connected to AP");
+			wifi_connected = true;
 			break;
 		case WIFI_EVENT_STA_DISCONNECTED:
 			ESP_LOGW(TAG, "Wi-Fi disconnected");
@@ -121,6 +126,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			} else {
 				ESP_LOGE(TAG, "Max retries reached. Setting FAIL bit.");
 				xEventGroupSetBits(s_wifi_event_group, WIFI_FAIL_BIT);
+				wifi_connected = false;
 			}
 			break;
 		case WIFI_EVENT_HOME_CHANNEL_CHANGE:
