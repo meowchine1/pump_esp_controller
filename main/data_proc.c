@@ -99,7 +99,15 @@ bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time,
 
 static volatile bool ui_data_ready = false;
 //static volatile bool ui_btn_ready = false;
-
+void wifi_disp(bool sign){
+	if (sign){
+		lv_obj_set_style_bg_img_recolor(ui_btnSettingsWiFi, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+		lv_obj_set_style_bg_img_recolor_opa(ui_btnSettingsWiFi, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+	}else{
+		lv_obj_set_style_bg_img_recolor(ui_btnSettingsWiFi, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+		lv_obj_set_style_bg_img_recolor_opa(ui_btnSettingsWiFi, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+	}
+}
 static void ui_update_callback(void *user_data) {
     if (!ui_data_ready) return;
 
