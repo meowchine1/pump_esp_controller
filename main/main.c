@@ -30,11 +30,11 @@
 #include "ui/ui.h"
 #include "aspep.h"
 #include "my_gpio.h"
-#include "lvgl.h"
+//#include "lvgl.h"
 #include "lvgl_helpers.h"
 #include "disp_proc.h"
 #include "data_proc.h"
- 
+#include "lte_http.h"
 #include "bleprph.h"
 
 #ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
@@ -65,6 +65,7 @@ uint32_t  * user_data;
 extern uint16_t ZeroL;
 extern uint16_t AvLinear;
 extern void calib_init(void);
+
 /**********************
  *  STATIC PROTOTYPES
  **********************/
@@ -122,6 +123,7 @@ void app_main() {
 	 
 //	esp_log_level_set("aspep", ESP_LOG_DEBUG);
 	esp_log_level_set("DATA", ESP_LOG_DEBUG);
+	esp_log_level_set("LTE", ESP_LOG_DEBUG);
 //	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
 //	esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
 //	esp_log_level_set("MEM", ESP_LOG_INFO);
@@ -146,10 +148,12 @@ void app_main() {
 	//response_sem = xSemaphoreCreateBinary();
 	 
 
-	ble_wifi_coex_init(); 
+	//ble_wifi_coex_init(); 
 	xTaskCreatePinnedToCore(guiTask, "gui", 8092 , NULL, 0, NULL, 1);
 	mcp_uart_init();
     xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3, NULL);
+    //lte_main();
+    xTaskCreate(&lte_main, "lte_task", 8192, NULL, 5, NULL);
 }
 
 /* Creates a semaphore to handle concurrent call to lvgl stuff

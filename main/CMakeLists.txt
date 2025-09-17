@@ -8,6 +8,7 @@ file(GLOB_RECURSE SRC_UI "ui/*.c")
 set(requires
 	my_ble_wifi_coex
 	my_http
+	lte_http
 	#esp_stubs 
     esp_event 
     esp-tls 
@@ -20,6 +21,7 @@ set(requires
     lvgl__lvgl
     espressif__esp_lvgl_port 
     vitoralho__lvgl_esp32_drivers
+    dptechnics__walter-modem
 )
 
 idf_build_get_property(target IDF_TARGET)
@@ -29,7 +31,7 @@ idf_build_get_property(target IDF_TARGET)
 #endif()
 
 idf_component_register(
-    SRCS   "main.c" "aspep.c" "my_gpio.c" "disp_proc.c" "data_proc.c" ${SRC_UI}   #  "my_ble.c"
+    SRCS   "main.c" "aspep.c" "my_gpio.c" "disp_proc.c" "data_proc.c" ${SRC_UI}   #  
     #	       list the source files of this component      
     INCLUDE_DIRS   "."   "ui"   # optional, add here public include directories    
     PRIV_INCLUDE_DIRS   # optional, add here private include directories

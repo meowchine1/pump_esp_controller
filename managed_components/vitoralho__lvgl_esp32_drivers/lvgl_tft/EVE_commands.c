@@ -511,7 +511,7 @@ void block_transfer(const uint8_t *data, uint32_t len)
 	}
 }
 
-#if defined (FT81X_FULL)
+#if FT81X_FULL
 /* this is meant to be called outside display-list building, it includes executing the command and waiting for completion, does not support cmd-burst */
 void EVE_cmd_inflate(uint32_t ptr, const uint8_t *data, uint16_t len)
 {
@@ -1080,7 +1080,7 @@ void EVE_cmd_dl(uint32_t command)
 	}
 }
 
-#if defined (FT81X_FULL)
+#if FT81X_FULL
 /* write a string to co-processor memory in context of a command: no chip-select, just plain SPI-transfers */
 /* note: assumes cmdOffset is already DWORD aligned */
 void EVE_write_string(const char *text)
@@ -1796,7 +1796,7 @@ void EVE_cmd_setbitmap(uint32_t addr, uint16_t fmt, uint16_t width, uint16_t hei
 }
 #endif
 
-#if defined(FT81X_FULL)
+#if FT81X_FULL
 void EVE_cmd_number(int16_t x0, int16_t y0, int16_t font, uint16_t options, int32_t number)
 {
 	EVE_start_cmd(CMD_NUMBER);

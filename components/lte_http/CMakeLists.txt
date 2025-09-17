@@ -1,0 +1,4 @@
+idf_component_register(
+    SRCS "lte_http.cpp"
+    INCLUDE_DIRS "."
+    REQUIRES driver freertos dptechnics__walter-modem)
