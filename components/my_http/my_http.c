@@ -10,6 +10,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "pump_data.h"
+
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT BIT1
 
@@ -39,14 +41,15 @@ extern bool http_data_ready;*/
 
 #include "cJSON.h"
 #include "esp_mac.h"
-#include "mbedtls/aes.h"
-#include "mbedtls/base64.h"
-#define AES_KEY_LEN 16
+
+/*#include "mbedtls/aes.h"
+#include "mbedtls/base64.h"*/
+/*#define AES_KEY_LEN 16
 const uint8_t AES_KEY[AES_KEY_LEN] = {'h', 'Z', '4', 'i', 't', '2',
 									  '0', 'a', 'b', 'c', '4', '8',
-									  '9', 'd', '1', 'e'}; // 16 байт
+									  '9', 'd', '1', 'e'}; // 16 байт*/
 
-int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output,
+/*int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output,
 						   size_t *olen) {
 	size_t b64_len = strlen(b64_input);
 	uint8_t buf[256]; // буфер для base64 decode
@@ -81,9 +84,9 @@ int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output,
 	*olen = decoded_len - 8;
 	mbedtls_aes_free(&aes);
 	return 0;
-}
+}*/
 
-extern char token[64];
+/*extern char token[64];*/
 bool http_get_all_server_data(server_data_t *server_data) {
 	uint8_t mac[6];
 	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
@@ -234,8 +237,7 @@ esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 	return ESP_OK;
 }
 
-#define GET_URL "http://162.214.96.65:8000"
-
+/*#define GET_URL "http://162.214.96.65:8000"
 #define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 #define HOST_POST "thingsboard.cloud"
 #define PORT_POST 80
@@ -244,8 +246,8 @@ extern uint32_t TimeStamp;
 extern uint32_t ElongTime;
 extern float MaxLflow;
 extern uint8_t mac[6];
-
-void get_http_pump_data(char *payload, size_t payload_size) {
+*/
+/*void get_http_pump_data(char *payload, size_t payload_size) {
 
 	// Формируем JSON-строку
 	snprintf(payload, payload_size,
@@ -257,7 +259,7 @@ void get_http_pump_data(char *payload, size_t payload_size) {
 			 (float)TorqueNm,	// мН·м → Н·м
 			 MaxV, ((float)(ElongTime) / 1000),
 			 (unsigned long)TimeStamp); // мс → сек
-}
+}*/
 
 static void http_rest_with_url(void) {
 	char response[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};

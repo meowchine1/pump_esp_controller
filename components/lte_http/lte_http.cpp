@@ -49,12 +49,12 @@
 
 #include "WalterModem.h"
 #include "hal/uart_types.h"
-
+#include "lte_http.h"
 #include <cstring>
 #include <driver/uart.h>
 #include <esp_log.h>
 #include <esp_mac.h>
-
+#include "pump_data.h"
 /**
  * @brief Cellular APN for SIM card. Leave empty to autodetect APN.
  */
@@ -178,6 +178,110 @@ bool lteConnect()
     return waitForNetwork();
 }
 
+/*#define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
+#define HOST_POST "thingsboard.cloud"
+#define PORT_POST 80
+extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb, TorqueNm;
+extern uint32_t TimeStamp;
+extern uint32_t ElongTime;
+extern float MaxLflow;
+extern uint8_t mac[6];*/
+
+/*void get_http_pump_data(char *payload, size_t payload_size) {
+
+	// Формируем JSON-строку
+	snprintf(payload, payload_size,
+			 "{\"ID\":%02x%02x%02x%02x%02x%02x,\"F\":%.2f,\"P\":%d,\"To\":%d,"
+			 "\"Tm\":%d,\"Tb\":%d,\"Nm\":%.2f,\"U\":%d,\"t\":%.2f,\"UTC\":%lu}",
+			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], MaxLflow,
+			 MaxPressure, To, Tm,
+			 (Tb * 9 / 5) + 32, // в °F
+			 (float)TorqueNm,	// мН·м → Н·м
+			 MaxV, ((float)(ElongTime) / 1000),
+			 (unsigned long)TimeStamp); // мс → сек
+
+}*/
+
+bool lte_http_get_all_server_data(server_data_t *server_data) {
+	
+	return true;
+}
+
+bool lte_http_rest_with_url(void) {
+    WalterModemRsp rsp = {};
+    char ctbuf[32];
+    char respBuf[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};
+
+    // Формируем тело запроса
+    char body[128];
+    get_http_pump_data(body, sizeof(body));
+    ESP_LOGI(TAG, "HTTP body: %s", body);
+
+    // Отправляем POST
+    bool ok = modem.httpSend(
+        MODEM_HTTP_PROFILE,                  // ID профиля
+        token,                               // URI (путь)
+        (uint8_t*)body, strlen(body),        // тело запроса
+        WALTER_MODEM_HTTP_SEND_CMD_POST,     // тип POST
+        WALTER_MODEM_HTTP_POST_PARAM_JSON, 
+        ctbuf, sizeof(ctbuf),                // буфер для content-type
+        &rsp,                                // структура ответа
+        nullptr, nullptr                     // без callback
+    );
+
+    if (!ok) {
+        ESP_LOGE(TAG, "POST %s failed (httpSend)", token);
+        return false;
+    }
+
+    ESP_LOGI(TAG, "POST %s sent, waiting response...", token);
+
+    short attempts = MAX_RECEIVE_COUNT;
+    while (attempts--) {
+        if (modem.httpDidRing(MODEM_HTTP_PROFILE, (uint8_t*)respBuf, sizeof(respBuf), &rsp)) {
+            ESP_LOGI(TAG, "status code: %d", rsp.data.httpResponse.httpStatus);
+            ESP_LOGI(TAG, "content type: %s", ctbuf);
+            ESP_LOGI(TAG, "response: %s", respBuf);
+            return true;
+        }
+        vTaskDelay(pdMS_TO_TICKS(SEND_DELAY_MS));
+    }
+
+    ESP_LOGW(TAG, "POST %s no response", token);
+    return false;
+}
+
+/* Отправка одного GET-запроса */
+bool lte_http_get(const char *path)
+{
+    WalterModemRsp rsp = {};
+    char ctbuf[32];
+    uint8_t respBuf[512];  // <-- поменял тип буфера на uint8_t
+
+    if (!modem.httpQuery(MODEM_HTTP_PROFILE, path, WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, sizeof(ctbuf))) {
+        ESP_LOGE(TAG, "GET %s failed (query)", path);
+        return false;
+    }
+
+    ESP_LOGI(TAG, "GET %s sent, waiting response...", path);
+
+    short attempts = MAX_RECEIVE_COUNT;
+    while (attempts--) {
+        if (modem.httpDidRing(MODEM_HTTP_PROFILE, respBuf, sizeof(respBuf), &rsp)) {
+            ESP_LOGI(TAG, "status code: %d", rsp.data.httpResponse.httpStatus);
+            ESP_LOGI(TAG, "content type: %s", ctbuf);
+
+            // безопасный вывод как строки
+            ESP_LOGI(TAG, "response: %s", (char*)respBuf);
+            return true;
+        }
+        vTaskDelay(pdMS_TO_TICKS(SEND_DELAY_MS));
+    }
+
+    ESP_LOGW(TAG, "GET %s no response", path);
+    return false;
+}
+
 extern "C" void lte_main(void *pvParameter)
 {
     ESP_LOGI(TAG, "WalterModem http example v1.0.0");
@@ -208,15 +312,17 @@ extern "C" void lte_main(void *pvParameter)
 
     if (!modem.httpConfigProfile(MODEM_HTTP_PROFILE, SERVER_NAME, SERVER_PORT)) {
         ESP_LOGE(TAG, "Could not configure the http profile");
+        return;
     }
+    ESP_LOGI(TAG, "LTE modem initialized and HTTP profile configured");
 
-    for (;;) {
+/*    for (;;) {
         dataBuf[6] = counter >> 8;
         dataBuf[7] = counter & 0xFF;
 
         WalterModemRsp rsp = {};
 
-        /* HTTP example */
+         HTTP example 
         static short httpReceiveAttemptsLeft = 0;
         static char ctbuf[32];
 
@@ -244,5 +350,7 @@ extern "C" void lte_main(void *pvParameter)
             }
             vTaskDelay(pdMS_TO_TICKS(SEND_DELAY_MS));
         }
-    }
+    }*/
 }
+
+
