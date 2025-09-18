@@ -71,7 +71,7 @@ void EVE_cmd_memset(uint32_t ptr, uint8_t value, uint32_t num);
 void EVE_cmd_memwrite(uint32_t dest, uint32_t num, const uint8_t *data);
 void EVE_cmd_memcpy(uint32_t dest, uint32_t src, uint32_t num);
 
-#if FT81X_FULL
+#if defined(FT81X_FULL)
 /* commands for loading image data into FT8xx memory: */
 void EVE_cmd_inflate(uint32_t ptr, const uint8_t *data, uint16_t len);
 void EVE_cmd_loadimage(uint32_t ptr, uint32_t options, const uint8_t *data, uint16_t len);
@@ -90,7 +90,7 @@ void EVE_end_cmd_burst(void);
 void EVE_cmd_dl(uint32_t command);
 
 
-#if FT81X_FULL
+#if defined (FT81X_FULL)
 /* EVE3 commands */
 #if defined (BT81X_ENABLE)
 
@@ -148,14 +148,16 @@ void EVE_cmd_number(int16_t x0, int16_t y0, int16_t font, uint16_t options, int3
 #endif // FT81X_FULL
 
 #if defined (FT81X_ENABLE)
-#if FT81X_FULL
+#if defined (FT81X_FULL)
 void EVE_cmd_setbase(uint32_t base);
 #endif
 void EVE_cmd_setbitmap(uint32_t addr, uint16_t fmt, uint16_t width, uint16_t height);
+//void EVE_cmd_setrotate(uint32_t r);
+
 #endif
 
 
-#if FT81X_FULL
+#if defined (FT81X_FULL)
 void EVE_cmd_append(uint32_t ptr, uint32_t num);
 
 
