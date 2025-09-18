@@ -24,7 +24,6 @@
 #define portTICK_RATE_MS 30*/
 
 #include "data_proc.h"
-#include "freertos/projdefs.h"
 
 #define INVERT_BYTE(a)                                                         \
   ((a & 1) << 7) | ((a & 2) << 5) | ((a & 4) << 3) | ((a & 8) << 1) |          \
