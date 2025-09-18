@@ -24,11 +24,7 @@
 #define portTICK_RATE_MS 30*/
 
 #include "data_proc.h"
-#include "freertos/projdefs.h"
 
-#define INVERT_BYTE(a)                                                         \
-  ((a & 1) << 7) | ((a & 2) << 5) | ((a & 4) << 3) | ((a & 8) << 1) |          \
-      ((a & 16) >> 1) | ((a & 32) >> 3) | ((a & 64) >> 5) | ((a & 128) >> 7)
 #include "aspep.h"
 #include "driver/gpio.h"
 #include "driver/uart.h"
@@ -43,6 +39,10 @@
 #include "ui.h"
 
 #include "esp_heap_caps.h"
+
+#define INVERT_BYTE(a)                                                         \
+  ((a & 1) << 7) | ((a & 2) << 5) | ((a & 4) << 3) | ((a & 8) << 1) |          \
+      ((a & 16) >> 1) | ((a & 32) >> 3) | ((a & 64) >> 5) | ((a & 128) >> 7)
 
 #define LOG_TASK_RESOURCE_USAGE() do { \
     TaskHandle_t handle = xTaskGetCurrentTaskHandle(); \
