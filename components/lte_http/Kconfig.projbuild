@@ -1,5 +1,6 @@
 menu "LTE http"
     if WALTER_MODEM_KCONFIG
+
         config CELLULAR_APN
             string "cellular apn"
             default ""
@@ -26,6 +27,20 @@ menu "LTE http"
             default 1
             help
                 the tls profile for the MQTT connection.
+                
+        config THINGSBOARD_PROFILE            
+            int "THINGSBOARD HTTP profile"
+            range 1 6
+            default 2
+            help
+                the tls profile for the THINGSBOARD http connection.
+                
+        config PYTHON_SERVER_PROFILE 
+            int "PYTHON HTTP profile"
+            range 1 6
+            default 3
+            help
+                the tls profile for the PYTHON http connection.
 
         config MAX_RECEIVE_COUNT
             int "max http receive count"

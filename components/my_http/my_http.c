@@ -1,4 +1,4 @@
-#include "my_http.h"
+/*#include "my_http.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_wifi.h"
@@ -11,9 +11,10 @@
 #include <string.h>
 
 #include "pump_data.h"
-
+#include "cJSON.h"
+#include "esp_mac.h"
 #define WIFI_CONNECTED_BIT BIT0
-#define WIFI_FAIL_BIT BIT1
+#define WIFI_FAIL_BIT BIT1*/
 
 // #define PATH "/api/v1/m0G6zzNJzZKh9bSc2jyC/telemetry"
 //  241000SBP168H-2507-110
@@ -29,65 +30,18 @@ http://162.214.96.65:8000/api?mac=AA:BB:CC:DD:EE:FF
 
 */
 
-#define MAX_HTTP_OUTPUT_BUFFER 2048
+/*#define MAX_HTTP_OUTPUT_BUFFER 2048
 static const char *TAG = "HTTP";
-extern void utc_update(uint32_t unix_time);
+extern void utc_update(uint32_t unix_time);*/
 
-/*extern EventGroupHandle_t s_wifi_event_group;
-extern bool http_data_ready;*/
-// External sensor data
-
-#define GET_CREDENTIALS "http://162.214.96.65:8000/api?mac="
-
-#include "cJSON.h"
-#include "esp_mac.h"
-
-/*#include "mbedtls/aes.h"
-#include "mbedtls/base64.h"*/
-/*#define AES_KEY_LEN 16
-const uint8_t AES_KEY[AES_KEY_LEN] = {'h', 'Z', '4', 'i', 't', '2',
-									  '0', 'a', 'b', 'c', '4', '8',
-									  '9', 'd', '1', 'e'}; // 16 байт*/
-
-/*int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output,
-						   size_t *olen) {
-	size_t b64_len = strlen(b64_input);
-	uint8_t buf[256]; // буфер для base64 decode
-	size_t decoded_len = 0;
-
-	if (mbedtls_base64_decode(buf, sizeof(buf), &decoded_len,
-							  (const uint8_t *)b64_input, b64_len) != 0)
-		return -1;
-
-	if (decoded_len < 8) // минимум nonce
-		return -1;
-
-	// первые 8 байт — nonce
-	uint8_t nonce_counter[16] = {0};
-	memcpy(nonce_counter, buf, 8); // nonce
-	// вторые 8 байт = счётчик = 0 (начальное значение Counter.new)
-
-	mbedtls_aes_context aes;
-	mbedtls_aes_init(&aes);
-	mbedtls_aes_setkey_enc(&aes, AES_KEY, 128);
-
-	uint8_t stream_block[16] = {0};
-	size_t nc_off = 0;
-
-	// всё после nonce = ciphertext
-	if (mbedtls_aes_crypt_ctr(&aes, decoded_len - 8, &nc_off, nonce_counter,
-							  stream_block, buf + 8, output) != 0) {
-		mbedtls_aes_free(&aes);
-		return -1;
-	}
-
-	*olen = decoded_len - 8;
-	mbedtls_aes_free(&aes);
-	return 0;
-}*/
+/*extern EventGroupHandle_t s_wifi_event_group;*/
+ 
+//#include "mbedtls/aes.h"
+//#include "mbedtls/base64.h" 
+ 
 
 /*extern char token[64];*/
-bool http_get_all_server_data(server_data_t *server_data) {
+/*bool http_get_all_server_data(server_data_t *server_data) {
 	uint8_t mac[6];
 	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to get MAC");
@@ -99,7 +53,8 @@ bool http_get_all_server_data(server_data_t *server_data) {
 			 mac[4], mac[5]);
 
 	char url[256];
-	snprintf(url, sizeof(url), "%s%s", GET_CREDENTIALS, server_data->mac_val);
+	snprintf(url, sizeof(url), "%s%02X:%02X:%02X:%02X:%02X:%02X", GET_CREDENTIALS, mac[0], mac[1], mac[2], mac[3],
+			 mac[4], mac[5]);
 	ESP_LOGI(TAG, "Request URL: %s", url);
 
 	esp_http_client_config_t config = {.url = url, .method = HTTP_METHOD_GET};
@@ -235,7 +190,7 @@ esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 		break;
 	}
 	return ESP_OK;
-}
+}*/
 
 /*#define GET_URL "http://162.214.96.65:8000"
 #define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
@@ -261,12 +216,12 @@ extern uint8_t mac[6];
 			 (unsigned long)TimeStamp); // мс → сек
 }*/
 
-static void http_rest_with_url(void) {
+/*static void http_rest_with_url(void) {
 	char response[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};
 
 	esp_http_client_config_t config = {
-		.host = HOST_POST,
-		.port = PORT_POST,
+		.host = THINGSBOARD_HOST ,
+		.port = THINGSBOARD_PORT ,
 		.path = token,
 		.method = HTTP_METHOD_POST,
 		.event_handler = _http_event_handler,
@@ -297,36 +252,15 @@ static void http_rest_with_url(void) {
 	esp_http_client_cleanup(client);
 }
 
-void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }
+void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }*/
 
-void http_sender_task(void *arg) {
+/*void http_sender_task(void *arg) {
 	ESP_LOGI(TAG, "http_sender_task start");
-	http_rest_with_url();
-
-	/*	EventBits_t bits =
-			xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
-								pdTRUE, pdMS_TO_TICKS(0));
-		if (!(bits & WIFI_CONNECTED_BIT)) {
-			esp_wifi_connect();
-			bits = xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT,
-									   pdFALSE, pdTRUE, pdMS_TO_TICKS(4000));
-
-			if ((bits & WIFI_CONNECTED_BIT)) {
-				ESP_LOGI(TAG, "wifi connected successfully, send");
-				http_rest_with_url();
-
-			} else {
-				ESP_LOGI(TAG, "wifi does not connected successfully");
-			}
-
-		} else {
-			http_rest_with_url();
-		}*/
-
+	http_rest_with_url(); 
 	vTaskDelete(NULL);
-}
+}*/
 
-int http_create_task() {
+/*int http_create_task() {
 
 	BaseType_t xReturned =
 		xTaskCreate(http_sender_task, "http_sender_task", 8192, NULL, 5, NULL);
@@ -336,4 +270,4 @@ int http_create_task() {
 	}
 
 	return 0;
-}
+}*/
