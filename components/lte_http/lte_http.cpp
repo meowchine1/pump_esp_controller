@@ -75,10 +75,10 @@ CONFIG_UINT16(SERVER_PORT, 80)
 /**
  * @brief HTTP profile
  */
-CONFIG_UINT8(MODEM_HTTP_PROFILE, 1)
+//CONFIG_UINT8(MODEM_HTTP_PROFILE, 1)
 
-CONFIG_UINT8(THINGSBOARD_PROFILE, 2)
-CONFIG_UINT8(PYTHON_SERVER_PROFILE, 3)
+CONFIG_UINT8(THINGSBOARD_PROFILE, 1)
+CONFIG_UINT8(PYTHON_SERVER_PROFILE, 2)
 
 /**
  * @brief Time delay in ms of data sent to the http server.
@@ -359,7 +359,9 @@ bool lte_http_rest_with_url(void) {
     ESP_LOGW(TAG, "POST %s no response", token);
     return false;
 }
+
  
+
 extern "C" void lte_main(void *pvParameter)
 {
     ESP_LOGI(TAG, "WalterModem http example v1.0.0");
@@ -387,11 +389,11 @@ extern "C" void lte_main(void *pvParameter)
     }
 
     if (!modem.httpConfigProfile(PYTHON_SERVER_PROFILE, PYTHON_SERVER_HOST, PYTHON_SERVER_PORT)) {
-        ESP_LOGE(TAG, "Could not configure the http profile");
+        ESP_LOGE(TAG, "Could not configure the PYTHON_SERVER_PROFILE");
     }
     
     if (!modem.httpConfigProfile(THINGSBOARD_PROFILE, THINGSBOARD_HOST, THINGSBOARD_PORT)) {
-        ESP_LOGE(TAG, "Could not configure the http profile");
+        ESP_LOGE(TAG, "Could not configure the THINGSBOARD_PROFILE");
     }
     
     ESP_LOGI(TAG, "LTE modem initialized and HTTP profile configured");
