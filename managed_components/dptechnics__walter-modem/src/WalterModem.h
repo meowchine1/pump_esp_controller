@@ -52,7 +52,13 @@
 #include <cstdlib>
 #include <mutex>
 
-
+typedef enum {
+    HTTP_CONFIG_OK = 0,
+    HTTP_CONFIG_ERR_NO_SUCH_PROFILE,
+    HTTP_CONFIG_ERR_TIMEOUTS,
+    HTTP_CONFIG_ERR_NO_BUFFER,
+    HTTP_CONFIG_ERR_CMD_FAIL
+} httpConfig_status;
 
 #ifdef ARDUINO
     #undef ARDUINO_SERIAL_EVENT_TASK_STACK_SIZE

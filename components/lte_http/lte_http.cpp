@@ -347,7 +347,7 @@ bool lte_http_rest_with_url(void) {
 
     short attempts = MAX_RECEIVE_COUNT;
     while (attempts--) {
-        if (modem.httpDidRing(MODEM_HTTP_PROFILE, (uint8_t*)respBuf, sizeof(respBuf), &rsp)) {
+        if (modem.httpDidRing(THINGSBOARD_PROFILE, (uint8_t*)respBuf, sizeof(respBuf), &rsp)) {
             ESP_LOGI(TAG, "status code: %d", rsp.data.httpResponse.httpStatus);
             ESP_LOGI(TAG, "content type: %s", ctbuf);
             ESP_LOGI(TAG, "response: %s", respBuf);
@@ -397,6 +397,8 @@ extern "C" void lte_main(void *pvParameter)
     }
     
     ESP_LOGI(TAG, "LTE modem initialized and HTTP profile configured");
+    
+    vTaskDelete(NULL);
 }
 
 void lte_http_sender_task(void *arg) {
