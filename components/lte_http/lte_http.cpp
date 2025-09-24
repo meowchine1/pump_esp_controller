@@ -378,24 +378,20 @@ extern "C" void lte_main(void *pvParameter)
     if (WalterModem::begin(UART_NUM_2)) {
         ESP_LOGI(TAG, "Successfully initialized modem");
     } else {
-        ESP_LOGE(TAG, "Could not initialize modem");
-        return;
+        ESP_LOGE(TAG, "Could not initialize modem");  
     }
 
     /* Connect the modem to the lte network */
     if (!lteConnect()) {
         ESP_LOGE(TAG, "Could Not Connect to LTE");
-        return;
     }
 
     if (!modem.httpConfigProfile(PYTHON_SERVER_PROFILE, PYTHON_SERVER_HOST, PYTHON_SERVER_PORT)) {
         ESP_LOGE(TAG, "Could not configure the http profile");
-        return;
     }
     
     if (!modem.httpConfigProfile(THINGSBOARD_PROFILE, THINGSBOARD_HOST, THINGSBOARD_PORT)) {
         ESP_LOGE(TAG, "Could not configure the http profile");
-        return;
     }
     
     ESP_LOGI(TAG, "LTE modem initialized and HTTP profile configured");
