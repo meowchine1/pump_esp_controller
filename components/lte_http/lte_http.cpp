@@ -47,18 +47,18 @@
  * and querry the example page.
  */
 
-#include "WalterModem.h"
-#include "hal/uart_types.h"
-#include "lte_http.h"
 #include <cstring>
 #include <driver/uart.h>
 #include <esp_log.h>
 #include <esp_mac.h>
+
 #include "cJSON.h"
 #include "esp_mac.h"
 #include "pump_data.h"
+#include "lte_http.h"
+#include "WalterModem.h"
+#include "hal/uart_types.h" 
  
-
 extern void utc_update(uint32_t unix_time);
 
 /**
@@ -69,9 +69,15 @@ CONFIG(CELLULAR_APN, const char *, "")
 /**
  * @brief http address
  */
-CONFIG(SERVER_NAME, const char* , "example.com")
+ 
+CONFIG(LTE_THINGSBOARD_SERVER_NAME, const char* , THINGSBOARD_HOST)
+CONFIG_UINT16(LTE_THINGSBOARD_SERVER_PORT, PYTHON_SERVER_PORT)
 
-CONFIG_UINT16(SERVER_PORT, 80)
+CONFIG(LTE_PYTHON_SERVER_NAME, const char* , PYTHON_SERVER_HOST)
+CONFIG_UINT16(LTE_PYTHON_SERVER_PORT, PYTHON_SERVER_PORT)
+/*CONFIG(SERVER_NAME, const char* , "example.com")
+
+CONFIG_UINT16(SERVER_PORT, 80)*/
 /**
  * @brief HTTP profile
  */
@@ -387,12 +393,20 @@ extern "C" void lte_main(void *pvParameter)
     if (!lteConnect()) {
         ESP_LOGE(TAG, "Could Not Connect to LTE");
     }
+    
+    ESP_LOGE(TAG, "LTE_PYTHON_SERVER_NAME=%s\tLTE_PYTHON_SERVER_PORT=%u\tLTE_THINGSBOARD_SERVER_NAME=%s\tLTE_THINGSBOARD_SERVER_PORT=%u",
+         LTE_PYTHON_SERVER_NAME,
+         LTE_PYTHON_SERVER_PORT,
+         LTE_THINGSBOARD_SERVER_NAME,
+         LTE_THINGSBOARD_SERVER_PORT);
+    
+    ESP_LOGE(TAG, "Could Not Connect to LTE");
 
-    if (!modem.httpConfigProfile(PYTHON_SERVER_PROFILE, PYTHON_SERVER_HOST, PYTHON_SERVER_PORT)) {
+    if (!modem.httpConfigProfile(PYTHON_SERVER_PROFILE, LTE_PYTHON_SERVER_NAME, LTE_PYTHON_SERVER_PORT)) {
         ESP_LOGE(TAG, "Could not configure the PYTHON_SERVER_PROFILE");
     }
     
-    if (!modem.httpConfigProfile(THINGSBOARD_PROFILE, THINGSBOARD_HOST, THINGSBOARD_PORT)) {
+    if (!modem.httpConfigProfile(THINGSBOARD_PROFILE, LTE_THINGSBOARD_SERVER_NAME, LTE_THINGSBOARD_SERVER_PORT)) {
         ESP_LOGE(TAG, "Could not configure the THINGSBOARD_PROFILE");
     }
     
@@ -400,6 +414,14 @@ extern "C" void lte_main(void *pvParameter)
     
     vTaskDelete(NULL);
 }
+
+/*
+CONFIG(LTE_THINGSBOARD_SERVER_NAME, const char* , THINGSBOARD_HOST)
+CONFIG_UINT16(LTE_THINGSBOARD_SERVER_PORT, 80)
+
+CONFIG(LTE_PYTHON_SERVER_NAME, const char* , PYTHON_SERVER_HOST)
+CONFIG_UINT16(LTE_PYTHON_SERVER_PORT, PYTHON_SERVER_PORT)
+*/
 
 void lte_http_sender_task(void *arg) {
 	ESP_LOGI(TAG, "http_sender_task start");

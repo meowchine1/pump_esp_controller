@@ -12,6 +12,22 @@
 
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define MAX_HTTP_OUTPUT_BUFFER 2048
+
+#define GET_URL "http://162.214.96.65:8000"
+//THINGSBOARD_PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
+#define THINGSBOARD_HOST "thingsboard.cloud"
+#define THINGSBOARD_PORT 80
+
+//GET_STRING = "http://162.214.96.65:8000/api?mac="
+#define PYTHON_SERVER_HOST "162.214.96.65"
+#define PYTHON_SERVER_PORT 8000
+
+
 #define MAX_SSID_LEN 64
 #define MAX_PASSWORD_LEN 256
 #define MAX_WIFI 5
@@ -31,5 +47,9 @@ typedef struct {
     char token[64];  
     uint32_t utc;  
 } server_data_t;
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* COMPONENTS_COMMON_TYPES_WIFI_TYPES_H_ */
