@@ -80,7 +80,7 @@ bool WalterModem::httpConfigProfile(
 	ESP_LOGE(TAG, "Check esp log in walter file");
     if (profileId >= WALTER_MODEM_MAX_HTTP_PROFILES) {
 		
-		ESP_LOGE(TAG, "profileId >= WALTER_MODEM_MAX_HTTP_PROFILES  WALTER_MODEM_STATE_NO_SUCH_PROFILE");
+		ESP_LOGE(TAG, "WALTER_MODEM_STATE_NO_SUCH_PROFILE profileId=%u WALTER_MODEM_MAX_HTTP_PROFILES=%u", profileId, WALTER_MODEM_MAX_HTTP_PROFILES);
         _returnState(WALTER_MODEM_STATE_NO_SUCH_PROFILE);
     }
 
