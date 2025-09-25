@@ -2,7 +2,7 @@ dependencies:
   dptechnics/walter-modem:
     dependencies: []
     source:
-      path: C:\Kate\espWS\pump_disp_esp\components\dptechnics__walter-modem
+      path: C:\AC6\esp-ws\pump\components\dptechnics__walter-modem
       type: local
     version: 1.4.2
   espressif/esp_lvgl_port:
@@ -50,6 +50,6 @@ direct_dependencies:
 - lvgl/lvgl
 - protocol_examples_common
 - vitoralho/lvgl_esp32_drivers
-manifest_hash: ca8c61f24ef40473e840530cbc3e18010a5a9520ebc033f3bfd4df36819b276b
+manifest_hash: e77f09ec2050aa96b1efa06fbe82a87cfba721cc17df6d9fe07fc86334324a44
 target: esp32s3
 version: 2.0.0
