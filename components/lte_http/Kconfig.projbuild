@@ -1,49 +1,60 @@
-menu "LTE http"
+menu "LTE HTTP"
     if WALTER_MODEM_KCONFIG
 
         config CELLULAR_APN
-            string "cellular apn"
+            string "Cellular APN"
             default ""
             help
-                the apn to connect to
-
-        config SERVER_NAME
-            string "http server name"
-            default "example.com"
+                APN для подключения к оператору связи.
             
-        config SERVER_PORT
-            int "http server port"
+        config LTE_THINGSBOARD_SERVER_NAME
+            string "ThingsBoard server name"
+            default "thingsboard.cloud"
+            help
+                Доменное имя или IP ThingsBoard сервера.
+            
+        config LTE_THINGSBOARD_SERVER_PORT
+            int "ThingsBoard server port"
             default 80
+            help
+                TCP порт ThingsBoard HTTP API.
+        
+        config LTE_PYTHON_SERVER_NAME
+            string "Python server name"
+            default "162.214.96.65"
+            help
+                Доменное имя или IP кастомного Python HTTP сервера.
+            
+        config LTE_PYTHON_SERVER_PORT
+            int "Python server port"
+            default 8000
+            help
+                TCP порт Python HTTP сервера.
             
         config SEND_DELAY_MS
-            int "data transmission delay"
+            int "Data transmission delay (ms)"
             default 10000
             help
-                the data transmission delay to the http demo server
-
-        config MODEM_HTTP_PROFILE
-            int "modem HTTP profile"
+                Задержка между отправками данных на HTTP сервер (мс).
+                
+        config THINGSBOARD_PROFILE            
+            int "ThingsBoard HTTP profile"
             range 1 6
             default 1
             help
-                the tls profile for the MQTT connection.
+                Профиль модема для ThingsBoard HTTP соединений.
                 
-        config THINGSBOARD_PROFILE            
-            int "THINGSBOARD HTTP profile"
+        config PYTHON_SERVER_PROFILE 
+            int "Python HTTP profile"
             range 1 6
             default 2
             help
-                the tls profile for the THINGSBOARD http connection.
-                
-        config PYTHON_SERVER_PROFILE 
-            int "PYTHON HTTP profile"
-            range 1 6
-            default 3
-            help
-                the tls profile for the PYTHON http connection.
+                Профиль модема для Python HTTP соединений.
 
         config MAX_RECEIVE_COUNT
-            int "max http receive count"
+            int "Max HTTP receive count"
             default 3
+            help
+                Максимальное количество попыток получения HTTP-ответа.
     endif
 endmenu

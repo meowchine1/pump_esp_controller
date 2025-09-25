@@ -44,6 +44,8 @@
  */
 
 #include <WalterDefines.h>
+#include <esp_log.h>
+static constexpr const char *TAG = "WALTER";
 #if CONFIG_WALTER_MODEM_ENABLE_HTTP
     #pragma region PRIVATE_METHODS
 void WalterModem::_dispatchEvent(WalterModemHttpEvent event, int profileId)
@@ -75,7 +77,10 @@ bool WalterModem::httpConfigProfile(
     walterModemCb cb,
     void *args)
 {
+	ESP_LOGE(TAG, "Check esp log in walter file");
     if (profileId >= WALTER_MODEM_MAX_HTTP_PROFILES) {
+		
+		ESP_LOGE(TAG, "profileId >= WALTER_MODEM_MAX_HTTP_PROFILES  WALTER_MODEM_STATE_NO_SUCH_PROFILE");
         _returnState(WALTER_MODEM_STATE_NO_SUCH_PROFILE);
     }
 
@@ -104,6 +109,7 @@ bool WalterModem::httpConfigProfile(
      * cnxTimeout needs to be larger then maxTimout, otherwise modem will return error.
      */
     if (cnxTimeout > maxTimeout) {
+		ESP_LOGE(TAG, "cnxTimeout > maxTimeout WALTER_MODEM_STATE_ERROR");
         _returnState(WALTER_MODEM_STATE_ERROR);
     }
 
