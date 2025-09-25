@@ -39,15 +39,15 @@ menu "LTE HTTP"
                 
         config THINGSBOARD_PROFILE            
             int "ThingsBoard HTTP profile"
-            range 1 6
-            default 1
+            range 0 5
+            default 0
             help
                 Профиль модема для ThingsBoard HTTP соединений.
                 
         config PYTHON_SERVER_PROFILE 
             int "Python HTTP profile"
-            range 1 6
-            default 2
+            range 0 5
+            default 1
             help
                 Профиль модема для Python HTTP соединений.
 

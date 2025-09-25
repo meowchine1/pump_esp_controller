@@ -1,10 +1,4 @@
 dependencies:
-  dptechnics/walter-modem:
-    dependencies: []
-    source:
-      path: C:\Kate\espWS\pump_disp_esp\components\dptechnics__walter-modem
-      type: local
-    version: 1.4.2
   espressif/esp_lvgl_port:
     component_hash: 7aa8ec9fd418b90efe2d89164b758893c5dad47628ed1d578c52b3b7e89000b9
     dependencies:

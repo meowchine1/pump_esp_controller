@@ -1,4 +1,0 @@
-dependencies:
-  dptechnics/walter-modem:
-    version: '>=1.4.2'
-  idf: '>=5.0.0'

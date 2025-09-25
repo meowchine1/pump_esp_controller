@@ -402,6 +402,23 @@ extern "C" void lte_main(void *pvParameter)
     
     ESP_LOGE(TAG, "Could Not Connect to LTE");
 
+/*
+httpConfigProfile(
+    uint8_t profileId,
+    const char *serverName,
+    uint16_t port,
+    uint8_t tlsProfileId,
+    bool useBasicAuth,
+    const char *authUser,
+    const char *authPass,
+    uint16_t maxTimeout,
+    uint16_t cnxTimeout,
+    uint8_t inactivityTimeout,
+    WalterModemRsp *rsp,
+    walterModemCb cb,
+    void *args)
+*/
+
     if (!modem.httpConfigProfile(PYTHON_SERVER_PROFILE, LTE_PYTHON_SERVER_NAME, LTE_PYTHON_SERVER_PORT)) {
         ESP_LOGE(TAG, "Could not configure the PYTHON_SERVER_PROFILE");
     }
