@@ -64,6 +64,8 @@
 #endif
 
 #pragma region CONFIG
+static constexpr const char *TAG = "WalterModem";
+
 /**
  * @brief The RX pin on which modem data is received.
  */
@@ -489,7 +491,7 @@ uint16_t WalterModem::_modemFirmwareUpgradeStart(void)
     atCmd[0] = (char *)"AT+SMSWBOOT=3,1";
     atCmd[1] = NULL;
     _transmitCmd(WALTER_MODEM_CMD_TYPE_TX, atCmd);
-    ESP_LOGD("WalterModem", "sent reboot to recovery command, waiting 10 seconds");
+    ESP_LOGD(TAG, "sent reboot to recovery command, waiting 10 seconds");
     vTaskDelay(pdMS_TO_TICKS(10000));
     tickleWatchdog();
 
@@ -500,7 +502,7 @@ uint16_t WalterModem::_modemFirmwareUpgradeStart(void)
 
     len = _uartRead(_blueCherry.otaBuffer, 6);
     _blueCherry.otaBuffer[len] = 0;
-    ESP_LOGD("WalterModem", "sent AT, got %d:%s", len, _blueCherry.otaBuffer);
+    ESP_LOGD(TAG, "sent AT, got %d:%s", len, _blueCherry.otaBuffer);
 
     atCmd[0] = (char *)"AT+SMLOG?";
     atCmd[1] = NULL;
@@ -508,7 +510,7 @@ uint16_t WalterModem::_modemFirmwareUpgradeStart(void)
 
     len = _uartRead(_blueCherry.otaBuffer, 25);
     _blueCherry.otaBuffer[len] = 0;
-    ESP_LOGD("WalterModem", "sent AT+SMLOG?, got %d:%s", len, _blueCherry.otaBuffer);
+    ESP_LOGD(TAG, "sent AT+SMLOG?, got %d:%s", len, _blueCherry.otaBuffer);
 
     atCmd[0] = (char *)"AT+SMOD?";
     atCmd[1] = NULL;
@@ -516,7 +518,7 @@ uint16_t WalterModem::_modemFirmwareUpgradeStart(void)
 
     len = _uartRead(_blueCherry.otaBuffer, 7);
     _blueCherry.otaBuffer[len] = 0;
-    ESP_LOGD("WalterModem", "sent AT+SMOD?, got %d:%s", len, _blueCherry.otaBuffer);
+    ESP_LOGD(TAG, "sent AT+SMOD?, got %d:%s", len, _blueCherry.otaBuffer);
 
     /* prepare modem firmware data transfer - must wait for OK still!! */
     atCmd[0] = (char *)"AT+SMSTPU=\"ON_THE_FLY\"";
@@ -526,7 +528,7 @@ uint16_t WalterModem::_modemFirmwareUpgradeStart(void)
     vTaskDelay(pdMS_TO_TICKS(2000));
     len = _uartRead(_blueCherry.otaBuffer, 64);
     _blueCherry.otaBuffer[len] = 0;
-    ESP_LOGD("WalterModem", "started STP mode, got %d:%s", len, _blueCherry.otaBuffer);
+    ESP_LOGD(TAG, "started STP mode, got %d:%s", len, _blueCherry.otaBuffer);
 
     size_t bytesSent, bytesReceived;
 
@@ -542,7 +544,7 @@ uint16_t WalterModem::_modemFirmwareUpgradeStart(void)
     bytesSent = _uartWrite((uint8_t *)&stpRequest, sizeof(stpRequest));
 
     ESP_LOGD(
-        "WalterModem",
+        TAG,
         "sent STP reset: tx=%d header: 0x%" PRIx32 " 0x%x 0x%x %d %" PRIu32 " 0x%x 0x%x",
         bytesSent,
         _switchEndian32(stpRequest.signature),
@@ -556,7 +558,7 @@ uint16_t WalterModem::_modemFirmwareUpgradeStart(void)
     bytesReceived = _uartRead((uint8_t *)&stpRequest, sizeof(stpRequest), true);
 
     ESP_LOGD(
-        "WalterModem",
+        TAG,
         "received STP reset ack: rx=%d header: 0x%" PRIx32 " 0x%x 0x%x %d %" PRIu32 " 0x%x 0x%x",
         bytesReceived,
         _switchEndian32(stpRequest.signature),
@@ -579,7 +581,7 @@ uint16_t WalterModem::_modemFirmwareUpgradeStart(void)
     bytesSent = _uartWrite((uint8_t *)&stpRequest, sizeof(stpRequest));
 
     ESP_LOGD(
-        "WalterModem",
+        TAG,
         "sent STP open session: tx=%d header: 0x%" PRIx32 " 0x%x 0x%x %d %" PRIu32 " 0x%x 0x%x",
         bytesSent,
         _switchEndian32(stpRequest.signature),
@@ -593,7 +595,7 @@ uint16_t WalterModem::_modemFirmwareUpgradeStart(void)
     bytesReceived = _uartRead((uint8_t *)&stpRequest, sizeof(stpRequest), true);
 
     ESP_LOGD(
-        "WalterModem",
+        TAG,
         "received STP open session ack: rx=%d header: 0x%" PRIx32 " 0x%x 0x%x %d %" PRIu32
         " 0x%x 0x%x",
         bytesReceived,
@@ -609,7 +611,7 @@ uint16_t WalterModem::_modemFirmwareUpgradeStart(void)
         _uartRead((uint8_t *)&stpResponseSessionOpen, sizeof(stpResponseSessionOpen), true);
 
     ESP_LOGD(
-        "WalterModem",
+        TAG,
         "received STP open session ack data: rx=%d payload: %d %d %d",
         bytesReceived,
         stpResponseSessionOpen.success,
@@ -647,7 +649,7 @@ void WalterModem::_modemFirmwareUpgradeFinish(bool success)
     bytesSent = _uartWrite((uint8_t *)&stpRequest, sizeof(stpRequest));
 
     ESP_LOGD(
-        "WalterModem",
+        TAG,
         "sent STP reset: tx=%d header: 0x%" PRIx32 " 0x%x 0x%x %d %" PRIu32 " 0x%x 0x%x",
         bytesSent,
         _switchEndian32(stpRequest.signature),
@@ -661,7 +663,7 @@ void WalterModem::_modemFirmwareUpgradeFinish(bool success)
     bytesReceived = _uartRead((uint8_t *)&stpRequest, sizeof(stpRequest), true);
 
     ESP_LOGD(
-        "WalterModem",
+        TAG,
         "received STP reset ack: rx=%d header: 0x%" PRIx32 " 0x%x 0x%x %d %" PRIu32 " 0x%x 0x%x",
         bytesReceived,
         _switchEndian32(stpRequest.signature),
@@ -683,7 +685,7 @@ void WalterModem::_modemFirmwareUpgradeFinish(bool success)
         /* reuse otaBuffer which is guaranteed to be 4K */
         len = _uartRead(_blueCherry.otaBuffer, 32);
         _blueCherry.otaBuffer[len] = 0;
-        ESP_LOGD("WalterModem", "sent AT, got %d:%s", len, _blueCherry.otaBuffer);
+        ESP_LOGD(TAG, "sent AT, got %d:%s", len, _blueCherry.otaBuffer);
 
         if (!strcmp((char *)_blueCherry.otaBuffer, "\r\nOK\r\n")) {
             break;
@@ -697,18 +699,18 @@ void WalterModem::_modemFirmwareUpgradeFinish(bool success)
 
     len = _uartRead(_blueCherry.otaBuffer, 16);
     _blueCherry.otaBuffer[len] = 0;
-    ESP_LOGD("WalterModem", "switched modem to FFF mode, got %d:%s", len, _blueCherry.otaBuffer);
+    ESP_LOGD(TAG, "switched modem to FFF mode, got %d:%s", len, _blueCherry.otaBuffer);
 
     /* now reboot into new firmware */
     atCmd[0] = (char *)"AT^RESET";
     atCmd[1] = NULL;
     _transmitCmd(WALTER_MODEM_CMD_TYPE_TX, atCmd);
-    ESP_LOGD("WalterModem", "sent reset command, waiting 10 seconds");
+    ESP_LOGD(TAG, "sent reset command, waiting 10 seconds");
     vTaskDelay(pdMS_TO_TICKS(10000));
 
     len = _uartRead(_blueCherry.otaBuffer, 64);
     _blueCherry.otaBuffer[len] = 0;
-    ESP_LOGD("WalterModem", "assuming modem boot complete; got %d:%s", len, _blueCherry.otaBuffer);
+    ESP_LOGD(TAG, "assuming modem boot complete; got %d:%s", len, _blueCherry.otaBuffer);
 
     /* check if we are back in fff mode and check update status */
     atCmd[0] = (char *)"AT+SMLOG?";
@@ -717,7 +719,7 @@ void WalterModem::_modemFirmwareUpgradeFinish(bool success)
 
     len = _uartRead(_blueCherry.otaBuffer, 64);
     _blueCherry.otaBuffer[len] = 0;
-    ESP_LOGD("WalterModem", "AT+SMLOG? got %d:%s", len, _blueCherry.otaBuffer);
+    ESP_LOGD(TAG, "AT+SMLOG? got %d:%s", len, _blueCherry.otaBuffer);
 
     atCmd[0] = (char *)"AT+SMOD?";
     atCmd[1] = NULL;
@@ -725,7 +727,7 @@ void WalterModem::_modemFirmwareUpgradeFinish(bool success)
 
     len = _uartRead(_blueCherry.otaBuffer, 64);
     _blueCherry.otaBuffer[len] = 0;
-    ESP_LOGD("WalterModem", "AT+SMOD? got %d:%s", len, _blueCherry.otaBuffer);
+    ESP_LOGD(TAG, "AT+SMOD? got %d:%s", len, _blueCherry.otaBuffer);
 
     atCmd[0] = (char *)"AT+SMUPGRADE?";
     atCmd[1] = NULL;
@@ -733,7 +735,7 @@ void WalterModem::_modemFirmwareUpgradeFinish(bool success)
 
     len = _uartRead(_blueCherry.otaBuffer, 64);
     _blueCherry.otaBuffer[len] = 0;
-    ESP_LOGD("WalterModem", "AT+SMUPGRADE? got %d:%s", len, _blueCherry.otaBuffer);
+    ESP_LOGD(TAG, "AT+SMUPGRADE? got %d:%s", len, _blueCherry.otaBuffer);
 
     _rxHandlerInterrupted = false;
 }
@@ -757,7 +759,7 @@ void WalterModem::_modemFirmwareUpgradeBlock(size_t blockSize, uint32_t transact
     bytesSent = _uartWrite((uint8_t *)&stpRequest, sizeof(stpRequest));
 
     ESP_LOGD(
-        "WalterModem",
+        TAG,
         "sent STP transfer block command: tx=%d header: 0x%" PRIx32 " 0x%x 0x%x %d %" PRIu32
         " 0x%x 0x%x",
         bytesSent,
@@ -773,7 +775,7 @@ void WalterModem::_modemFirmwareUpgradeBlock(size_t blockSize, uint32_t transact
         _uartWrite((uint8_t *)&stpRequestTransferBlockCmd, sizeof(stpRequestTransferBlockCmd));
 
     ESP_LOGD(
-        "WalterModem",
+        TAG,
         "sent STP transfer block command data: sent=%d payload: %d",
         bytesSent,
         _switchEndian16(stpRequestTransferBlockCmd.blockSize));
@@ -781,7 +783,7 @@ void WalterModem::_modemFirmwareUpgradeBlock(size_t blockSize, uint32_t transact
     bytesReceived = _uartRead((uint8_t *)&stpRequest, sizeof(stpRequest), true);
 
     ESP_LOGD(
-        "WalterModem",
+        TAG,
         "received STP transfer block command ack: rx=%d header: "
         "0x%" PRIx32 " 0x%x 0x%x %d %" PRIu32 " 0x%x 0x%x",
         bytesReceived,
@@ -806,7 +808,7 @@ void WalterModem::_modemFirmwareUpgradeBlock(size_t blockSize, uint32_t transact
     bytesSent = _uartWrite((uint8_t *)&stpRequest, sizeof(stpRequest));
 
     ESP_LOGD(
-        "WalterModem",
+        TAG,
         "sent STP transfer block: tx=%d header: 0x%" PRIx32 " 0x%x 0x%x %d %" PRIu32 " 0x%x 0x%x",
         bytesSent,
         _switchEndian32(stpRequest.signature),
@@ -820,7 +822,7 @@ void WalterModem::_modemFirmwareUpgradeBlock(size_t blockSize, uint32_t transact
     bytesSent = _uartWrite(_blueCherry.otaBuffer, blockSize);
 
     ESP_LOGD(
-        "WalterModem",
+        TAG,
         "sent STP transfer block data: tx=%d payload: %d bytes data from flash dup file",
         bytesSent,
         blockSize);
@@ -828,7 +830,7 @@ void WalterModem::_modemFirmwareUpgradeBlock(size_t blockSize, uint32_t transact
     bytesReceived = _uartRead((uint8_t *)&stpRequest, sizeof(stpRequest), true);
 
     ESP_LOGD(
-        "WalterModem",
+        TAG,
         "received STP transfer block ack: rx=%d header: "
         "0x%" PRIx32 " 0x%x 0x%x %d %" PRIu32 " 0x%x 0x%x",
         bytesReceived,
@@ -844,7 +846,7 @@ void WalterModem::_modemFirmwareUpgradeBlock(size_t blockSize, uint32_t transact
         _uartRead((uint8_t *)&stpResponseTransferBlock, sizeof(stpResponseTransferBlock), true);
 
     ESP_LOGD(
-        "WalterModem",
+        TAG,
         "received STP transfer block ack data: received=%d payload: %d",
         bytesReceived,
         _switchEndian16(stpResponseTransferBlock.residue));
@@ -1487,9 +1489,9 @@ TickType_t WalterModem::_processQueueCmd(WalterModemCmd *cmd, bool queueError)
             bool timedOut = diff >= WALTER_MODEM_CMD_TIMEOUT_TICKS;
             if (timedOut || cmd->state == WALTER_MODEM_CMD_STATE_RETRY_AFTER_ERROR) {
                 if (timedOut) {
-                    ESP_LOGW("WalterModem", "Command time-out (TX) Attempt %u of %u", cmd->attempt, cmd->maxAttempts);
+                    ESP_LOGW(TAG, "Command time-out (TX) Attempt %u of %u", cmd->attempt, cmd->maxAttempts);
                 } else {
-                    ESP_LOGW("WalterModem", "Command ERROR (TX) Attempt %u of %u", cmd->attempt, cmd->maxAttempts);
+                    ESP_LOGW(TAG, "Command ERROR (TX) Attempt %u of %u", cmd->attempt, cmd->maxAttempts);
                 }
                 _resetParseRxFlags();
                 if (cmd->attempt >= cmd->maxAttempts) {
@@ -1516,7 +1518,7 @@ TickType_t WalterModem::_processQueueCmd(WalterModemCmd *cmd, bool queueError)
         } else {
             TickType_t diff = xTaskGetTickCount() - cmd->attemptStart;
             if (diff >= WALTER_MODEM_CMD_TIMEOUT_TICKS) {
-                ESP_LOGW("WalterModem", "Command time-out (WAIT)");
+                ESP_LOGW(TAG, "Command time-out (WAIT)");
                 _resetParseRxFlags();
                 _finishQueueCmd(cmd, WALTER_MODEM_STATE_TIMEOUT);
             } else {
@@ -1531,7 +1533,7 @@ TickType_t WalterModem::_processQueueCmd(WalterModemCmd *cmd, bool queueError)
 
 void WalterModem::_processQueueRsp(WalterModemCmd *cmd, WalterModemBuffer *buff)
 {
-    ESP_LOGD("WalterModem", "RX: %.*s", buff->size, buff->data);
+    ESP_LOGD(TAG, "RX: %.*s", buff->size, buff->data);
     _dispatchEvent((const char *)(buff->data), buff->size);
 
     WalterModemState result = WALTER_MODEM_STATE_OK;
@@ -2298,7 +2300,7 @@ void WalterModem::_processQueueRsp(WalterModemCmd *cmd, WalterModemBuffer *buff)
             memcpy(cmd->data, buff->data + 3, buff->size - 3);
             cmd->data[buff->size - 2] = '\0';
         } else {
-            ESP_LOGW("WalterModem", "Unable to store HTTP payload (buffer to small)");
+            ESP_LOGW(TAG, "Unable to store HTTP payload (buffer to small)");
             result = WALTER_MODEM_STATE_NO_MEMORY;
         }
     } else if (_buffStartsWith(buff, "+SQNHTTPRING: ")) {
@@ -2861,14 +2863,14 @@ void WalterModem::_processQueueRsp(WalterModemCmd *cmd, WalterModemBuffer *buff)
 
                 if (qos != 0 && _mqttRings[ringIdx].messageId == messageId &&
                     strncmp(topic, _mqttRings[ringIdx].topic, strlen(topic)) == 0) {
-                    ESP_LOGW("WalterModem", "mqtt duplicate message!");
+                    ESP_LOGW(TAG, "mqtt duplicate message!");
                     goto after_processing_logic;
                 }
             }
 
             if (ringIdx == WALTER_MODEM_MQTT_MAX_PENDING_RINGS) {
                 _mqttStatus = WALTER_MODEM_MQTT_NOMEM;
-                ESP_LOGW("WalterModem", "mqtt message buffer was full!");
+                ESP_LOGW(TAG, "mqtt message buffer was full!");
                 goto after_processing_logic;
             }
 
@@ -2950,7 +2952,7 @@ bool WalterModem::_processOtaInitializeEvent(uint8_t *data, uint16_t len)
     if (!_blueCherry.otaPartition || _blueCherry.otaSize > _blueCherry.otaPartition->size ||
         _blueCherry.otaSize == 0) {
         ESP_LOGD(
-            "WalterModem",
+            TAG,
             "OTA init: no OTA partition or size 0 or %lu > %lu",
             _blueCherry.otaSize,
             _blueCherry.otaPartition->size);
@@ -2962,7 +2964,7 @@ bool WalterModem::_processOtaInitializeEvent(uint8_t *data, uint16_t len)
     _blueCherry.otaProgress = 0;
 
     ESP_LOGD(
-        "WalterModem",
+        TAG,
         "OTA init: size %lu <= partition size %lu",
         _blueCherry.otaSize,
         _blueCherry.otaPartition->size);
@@ -2980,7 +2982,7 @@ bool WalterModem::_otaBufferToFlash(void)
     if (!_blueCherry.otaProgress) {
         /* meanwhile check for the magic byte */
         if (_blueCherry.otaBuffer[0] != ESP_IMAGE_HEADER_MAGIC) {
-            ESP_LOGD("WalterModem", "OTA chunk: magic header not found");
+            ESP_LOGD(TAG, "OTA chunk: magic header not found");
             return false;
         }
 
@@ -3009,7 +3011,7 @@ bool WalterModem::_otaBufferToFlash(void)
                 _blueCherry.otaPartition,
                 _blueCherry.otaProgress,
                 blockErase ? SPI_FLASH_BLOCK_SIZE : SPI_FLASH_SEC_SIZE) != ESP_OK) {
-            ESP_LOGD("WalterModem", "OTA chunk: could not erase partition");
+            ESP_LOGD(TAG, "OTA chunk: could not erase partition");
             return false;
         }
     }
@@ -3019,7 +3021,7 @@ bool WalterModem::_otaBufferToFlash(void)
             _blueCherry.otaProgress + skip,
             (uint32_t *)_blueCherry.otaBuffer + skip / sizeof(uint32_t),
             _blueCherry.otaBufferPos - skip) != ESP_OK) {
-        ESP_LOGD("WalterModem", "OTA chunk: could not write data to partition");
+        ESP_LOGD(TAG, "OTA chunk: could not write data to partition");
         return false;
     }
 
@@ -3032,7 +3034,7 @@ bool WalterModem::_otaBufferToFlash(void)
 bool WalterModem::_processOtaChunkEvent(uint8_t *data, uint16_t len)
 {
     if (!_blueCherry.otaSize || len == 0 || _blueCherry.otaProgress + len > _blueCherry.otaSize) {
-        ESP_LOGD("WalterModem", "OTA: cancelled because empty chunk or chunk beyond update size");
+        ESP_LOGD(TAG, "OTA: cancelled because empty chunk or chunk beyond update size");
         /**
          * TODO: Replace hard reset with immediate response to bluecherry that OTA was aborted.
          * 
@@ -3053,11 +3055,11 @@ bool WalterModem::_processOtaChunkEvent(uint8_t *data, uint16_t len)
         _blueCherry.otaBufferPos += toBuff;
 
         if (!_otaBufferToFlash()) {
-            ESP_LOGD("WalterModem", "OTA chunk: failed to write to flash (within loop)");
+            ESP_LOGD(TAG, "OTA chunk: failed to write to flash (within loop)");
             return true;
         } else {
             ESP_LOGD(
-                "WalterModem",
+                TAG,
                 "OTA chunk written to flash; progress = %lu / %lu",
                 _blueCherry.otaProgress,
                 _blueCherry.otaSize);
@@ -3071,11 +3073,11 @@ bool WalterModem::_processOtaChunkEvent(uint8_t *data, uint16_t len)
 
     if (_blueCherry.otaProgress + _blueCherry.otaBufferPos == _blueCherry.otaSize) {
         if (!_otaBufferToFlash()) {
-            ESP_LOGD("WalterModem", "OTA chunk: failed to write to flash (remainder)");
+            ESP_LOGD(TAG, "OTA chunk: failed to write to flash (remainder)");
             return true;
         } else {
             ESP_LOGD(
-                "WalterModem",
+                TAG,
                 "OTA remainder written to flash; progress = %lu / %lu",
                 _blueCherry.otaProgress,
                 _blueCherry.otaSize);
@@ -3097,7 +3099,7 @@ bool WalterModem::_processOtaFinishEvent(void)
             0,
             (uint32_t *)_blueCherry.otaSkipBuffer,
             ENCRYPTED_BLOCK_SIZE) != ESP_OK) {
-        ESP_LOGD("WalterModem", "OTA Finish: Could not write start of boot sector to partition");
+        ESP_LOGD(TAG, "OTA Finish: Could not write start of boot sector to partition");
         return true;
     }
 
@@ -3107,20 +3109,20 @@ bool WalterModem::_processOtaFinishEvent(void)
             0,
             (uint32_t *)_blueCherry.otaSkipBuffer,
             ENCRYPTED_BLOCK_SIZE) != ESP_OK) {
-        ESP_LOGD("WalterModem", "OTA Finish: Could not read boot partition");
+        ESP_LOGD(TAG, "OTA Finish: Could not read boot partition");
         return true;
     }
     if (_blueCherry.otaSkipBuffer[0] != ESP_IMAGE_HEADER_MAGIC) {
-        ESP_LOGD("WalterModem", "OTA Finish: Magic header is missing on partition");
+        ESP_LOGD(TAG, "OTA Finish: Magic header is missing on partition");
         return true;
     }
 
     if (esp_ota_set_boot_partition(_blueCherry.otaPartition)) {
-        ESP_LOGD("WalterModem", "OTA Finish: Could not set boot partition");
+        ESP_LOGD(TAG, "OTA Finish: Could not set boot partition");
         return true;
     }
 
-    ESP_LOGD("WalterModem", "OTA Finish: set boot partition. Booting in new firmware.");
+    ESP_LOGD(TAG, "OTA Finish: set boot partition. Booting in new firmware.");
     esp_restart();
 
     return false;
@@ -3151,7 +3153,7 @@ bool WalterModem::_motaFormatAndMount(void)
 {
     esp_err_t result;
     if (_wl_handle != WL_INVALID_HANDLE) {
-        ESP_LOGD("WalterModem", "Trying to format FAT partition but it was already mounted");
+        ESP_LOGD(TAG, "Trying to format FAT partition but it was already mounted");
         if (_mota_file_ptr) {
             fclose(_mota_file_ptr);
             _mota_file_ptr = NULL;
@@ -3167,7 +3169,7 @@ bool WalterModem::_motaFormatAndMount(void)
         esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_FAT, "ffat");
 
     if (!ffat_partition) {
-        ESP_LOGD("WalterModem", "No FAT partition found to store new modem firmware in");
+        ESP_LOGD(TAG, "No FAT partition found to store new modem firmware in");
         return false;
     }
     result = wl_mount(ffat_partition, &temp_handle);
@@ -3177,7 +3179,7 @@ bool WalterModem::_motaFormatAndMount(void)
         wl_erase_range(temp_handle, 0, 16384);
         wl_unmount(temp_handle);
     } else {
-        ESP_LOGD("WalterModem", "Erase FAT partition failed");
+        ESP_LOGD(TAG, "Erase FAT partition failed");
         return false;
     }
 
@@ -3189,7 +3191,7 @@ bool WalterModem::_motaFormatAndMount(void)
 
     result = esp_vfs_fat_spiflash_mount_rw_wl("/ffat", "ffat", &conf, &_wl_handle);
     if (result != ESP_OK) {
-        ESP_LOGD("WalterModem", "Mount/format FAT partition failed!");
+        ESP_LOGD(TAG, "Mount/format FAT partition failed!");
         _wl_handle = WL_INVALID_HANDLE;
         return false;
     }
@@ -3206,7 +3208,7 @@ bool WalterModem::_processMotaInitializeEvent(uint8_t *data, uint16_t len)
     _blueCherry.otaSize = *((uint32_t *)data);
 
     if (!_motaFormatAndMount()) {
-        ESP_LOGD("WalterModem", "MOTA initialize (format partition) failed");
+        ESP_LOGD(TAG, "MOTA initialize (format partition) failed");
         return true;
     }
 
@@ -3215,7 +3217,7 @@ bool WalterModem::_processMotaInitializeEvent(uint8_t *data, uint16_t len)
     /* Initialize bytes written counter */
     _blueCherry.otaProgress = 0;
 
-    ESP_LOGD("WalterModem", "MOTA procedure initialized");
+    ESP_LOGD(TAG, "MOTA procedure initialized");
 
     return false;
 }
@@ -3224,26 +3226,26 @@ bool WalterModem::_processMotaInitializeEvent(uint8_t *data, uint16_t len)
 bool WalterModem::_processMotaChunkEvent(uint8_t *data, uint16_t len)
 {
     if (!_blueCherry.otaSize || len == 0 || _blueCherry.otaProgress + len > _blueCherry.otaSize) {
-        ESP_LOGD("WalterModem", "MOTA: cancelled because empty chunk or chunk beyond update size");
+        ESP_LOGD(TAG, "MOTA: cancelled because empty chunk or chunk beyond update size");
         return true;
     }
 
     if (!_mota_file_ptr) {
-        ESP_LOGD("WalterModem", "Bug: MOTA file not open!");
+        ESP_LOGD(TAG, "Bug: MOTA file not open!");
         return true;
     }
 
     if (fwrite(data, 1, len, _mota_file_ptr) != len) {
         fclose(_mota_file_ptr);
         _mota_file_ptr = NULL;
-        ESP_LOGD("WalterModem", "Error: short write to MOTA update file");
+        ESP_LOGD(TAG, "Error: short write to MOTA update file");
         return true;
     }
 
     _blueCherry.otaProgress += len;
 
     ESP_LOGD(
-        "WalterModem",
+        TAG,
         "MOTA: appending new chunk of %d bytes to ESP32 flash; so far %" PRIu32 "/%" PRIu32
         " bytes written",
         len,
@@ -3256,7 +3258,7 @@ bool WalterModem::_processMotaChunkEvent(uint8_t *data, uint16_t len)
 bool WalterModem::_processMotaFinishEvent(void)
 {
     if (!_blueCherry.otaSize || _blueCherry.otaProgress != _blueCherry.otaSize || !_mota_file_ptr) {
-        ESP_LOGD("WalterModem", "MOTA error: incomplete or missing dup file");
+        ESP_LOGD(TAG, "MOTA error: incomplete or missing dup file");
         return true;
     }
 
@@ -3285,7 +3287,7 @@ bool WalterModem::_processMotaFinishEvent(void)
         /* next block */
         bytesLeft -= bytesRead;
         ESP_LOGD(
-            "WalterModem",
+            TAG,
             "sent chunk of %d bytes from ESP flash to modem; so far %" PRIu32 "/%" PRIu32
             " bytes sent",
             bytesRead,
@@ -3302,10 +3304,10 @@ bool WalterModem::_processMotaFinishEvent(void)
     tickleWatchdog();
 
     if (bytesLeft != 0) {
-        ESP_LOGD("WalterModem", "MOTA Error: invalid dup file size or read failed");
+        ESP_LOGD(TAG, "MOTA Error: invalid dup file size or read failed");
         return true;
     } else {
-        ESP_LOGD("WalterModem", "MOTA Finished, rebooted into new modem firmware");
+        ESP_LOGD(TAG, "MOTA Finished, rebooted into new modem firmware");
         return false;
     }
 }
@@ -3321,7 +3323,7 @@ void WalterModem::offlineMotaUpgrade(uint8_t *otaBuffer)
 
         result = esp_vfs_fat_spiflash_mount_rw_wl("/ffat", "ffat", &conf, &_wl_handle);
         if (result != ESP_OK) {
-            ESP_LOGD("WalterModem", "Mount FAT partition failed!");
+            ESP_LOGD(TAG, "Mount FAT partition failed!");
             _wl_handle = WL_INVALID_HANDLE;
         }
     }
@@ -3331,7 +3333,7 @@ void WalterModem::offlineMotaUpgrade(uint8_t *otaBuffer)
         }
 
         if (!_mota_file_ptr) {
-            ESP_LOGD("WalterModem", "Could not open MOTA update package");
+            ESP_LOGD(TAG, "Could not open MOTA update package");
         } else {
             _blueCherry.otaBuffer = otaBuffer;
 
@@ -3340,9 +3342,9 @@ void WalterModem::offlineMotaUpgrade(uint8_t *otaBuffer)
             fseek(_mota_file_ptr, 0L, SEEK_SET);
 
             if (_processMotaFinishEvent()) {
-                ESP_LOGD("WalterModem", "MOTA offline update failed");
+                ESP_LOGD(TAG, "MOTA offline update failed");
             } else {
-                ESP_LOGD("WalterModem", "MOTA offline update succeeded");
+                ESP_LOGD(TAG, "MOTA offline update succeeded");
             }
         }
     }
@@ -3417,7 +3419,7 @@ void WalterModem::_checkEventDuration(
 
     if (elapsedTime > WALTER_MODEM_MAX_EVENT_DURATION_MS) {
         ESP_LOGW(
-            "WalterModem",
+            TAG,
             "The event handler took %lldms, preferred max is %dms",
             static_cast<long long>(elapsedTime),
             WALTER_MODEM_MAX_EVENT_DURATION_MS);
