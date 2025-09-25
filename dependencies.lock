@@ -1,12 +1,9 @@
 dependencies:
   dptechnics/walter-modem:
-    component_hash: f3e659887384dfe6ddac67437eb7ed966191a64a2f5b9da47a2ab155d1fe397a
     dependencies: []
     source:
-      registry_url: https://components.espressif.com/
-      type: service
-    targets:
-    - esp32s3
+      path: C:\Kate\espWS\pump_disp_esp\components\dptechnics__walter-modem
+      type: local
     version: 1.4.2
   espressif/esp_lvgl_port:
     component_hash: 7aa8ec9fd418b90efe2d89164b758893c5dad47628ed1d578c52b3b7e89000b9
@@ -53,6 +50,6 @@ direct_dependencies:
 - lvgl/lvgl
 - protocol_examples_common
 - vitoralho/lvgl_esp32_drivers
-manifest_hash: 379750a82f7db71592a7ad7c97e4f4c51440390c591bee426538af68a2d749a5
+manifest_hash: ca8c61f24ef40473e840530cbc3e18010a5a9520ebc033f3bfd4df36819b276b
 target: esp32s3
 version: 2.0.0
