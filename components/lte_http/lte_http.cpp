@@ -439,6 +439,11 @@ httpConfigProfile(
     }
     
     ESP_LOGI(TAG, "LTE modem initialized and HTTP profile configured");
+
+
+	lte_http_get_all_server_data(); // Get data drom python server
+
+	run_lte_http_task();  // send telemetry data
     
     vTaskDelete(NULL);
 }
