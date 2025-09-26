@@ -58,9 +58,8 @@
 #include "lte_http.h"
 #include "WalterModem.h"
 #include "hal/uart_types.h" 
- 
-extern void utc_update(uint32_t unix_time);
 
+ 
 /**
  * @brief Cellular APN for SIM card. Leave empty to autodetect APN.
  */

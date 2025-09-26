@@ -73,7 +73,7 @@ char unix_time_str[32];
 extern bool command_pending;
 extern uint16_t pending_command;
 extern int run_internet_task(void);
-void utc_update(uint32_t UnixTime);
+ 
 
 //static const char *LOG_TAG1 = "presstest";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit  

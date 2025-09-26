@@ -16,7 +16,13 @@ extern "C" {
 #endif
 
 #include "wifi_types.h"
-
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern void utc_update(uint32_t unix_time);
+#ifdef __cplusplus
+}
+#endif
 // сюда можно добавить C-интерфейс, если нужен
 void lte_main();
 bool lte_http_rest_with_url(void);
