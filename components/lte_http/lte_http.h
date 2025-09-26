@@ -18,7 +18,7 @@ extern "C" {
 #include "wifi_types.h"
 
 // сюда можно добавить C-интерфейс, если нужен
-void lte_main(void *pvParameter);
+void lte_main();
 bool lte_http_rest_with_url(void);
 bool lte_http_get_all_server_data(server_data_t *server_data);
 int run_lte_http_task(void);

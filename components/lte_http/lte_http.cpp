@@ -378,8 +378,7 @@ bool lte_http_rest_with_url(void) {
 }
 
  
-
-extern "C" void lte_main(void *pvParameter)
+extern "C" void lte_main( )
 {
     ESP_LOGI(TAG, "WalterModem http example v1.0.0");
     esp_read_mac(dataBuf, ESP_MAC_WIFI_STA);
@@ -413,23 +412,6 @@ extern "C" void lte_main(void *pvParameter)
     
     ESP_LOGE(TAG, "Could Not Connect to LTE");
 
-/*
-httpConfigProfile(
-    uint8_t profileId,
-    const char *serverName,
-    uint16_t port,
-    uint8_t tlsProfileId,
-    bool useBasicAuth,
-    const char *authUser,
-    const char *authPass,
-    uint16_t maxTimeout,
-    uint16_t cnxTimeout,
-    uint8_t inactivityTimeout,
-    WalterModemRsp *rsp,
-    walterModemCb cb,
-    void *args)
-*/
-
     if (!modem.httpConfigProfile(PYTHON_SERVER_PROFILE, LTE_PYTHON_SERVER_NAME, LTE_PYTHON_SERVER_PORT)) {
         ESP_LOGE(TAG, "Could not configure the PYTHON_SERVER_PROFILE");
     }
@@ -439,13 +421,7 @@ httpConfigProfile(
     }
     
     ESP_LOGI(TAG, "LTE modem initialized and HTTP profile configured");
-
-
-	lte_http_get_all_server_data(); // Get data drom python server
-
-	run_lte_http_task();  // send telemetry data
-    
-    vTaskDelete(NULL);
+  
 }
 
 /*

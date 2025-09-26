@@ -88,7 +88,7 @@ static int s_retry_num = 0;
 
 bool wifi_connected = false;
 
-void switch_to_availiable_wifi() {
+void start_update_wifi_credentials(void) {
 	server_data_t server_data;
 	memset(&server_data, 0, sizeof(server_data));
 
@@ -151,8 +151,8 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 		xEventGroupClearBits(s_wifi_event_group, WIFI_FAIL_BIT);
 		xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
 		if (!got_credentials) {
-			xTaskCreate(switch_to_availiable_wifi,
-						"switch_to_availiable_wifi_task", 8192, NULL, 5, NULL);
+			/*xTaskCreate(start_update_wifi_credentials,
+						"start_update_wifi_credentials", 8192, NULL, 5, NULL);*/
 		}
 	}
 }
@@ -720,7 +720,7 @@ wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list,
 	return NULL; // совпадений нет
 }
 
-static void wifi_init_task(void *pvParameters) {
+/*static void wifi_init_task(void *pvParameters) {
 	while (1) {
 		EventBits_t bits =
 			xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
@@ -730,7 +730,7 @@ static void wifi_init_task(void *pvParameters) {
 		}
 		vTaskDelay(5000);
 	}
-}
+}*/
 
 void ble_wifi_coex_init() {
 	int rc;
@@ -768,11 +768,13 @@ void ble_wifi_coex_init() {
 	/* XXX Need to have template for store */
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
+	
+	start_update_wifi_credentials();
 
-	ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
-	wifi_init_sta();
+	//ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
+	//wifi_init_sta();
 	// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не блокировать
-	xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
+	//xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
 
 #ifdef TEST_NVS
 	test_nvs_write_ONLY_FOR_TEST();
