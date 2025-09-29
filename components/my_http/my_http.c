@@ -55,7 +55,6 @@ extern uint32_t ElongTime;
 extern float MaxLflow;
 extern uint8_t mac[6]; 
 extern char token[64]; 
-extern uint8_t mac[6];
 extern char mac_value[18];
 
 const uint8_t AES_KEY[AES_KEY_LEN] = {'h', 'Z', '4', 'i', 't', '2',
