@@ -769,7 +769,7 @@ void ble_wifi_coex_init() {
 	/* XXX Need to have template for store */
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task); 
-	xTaskCreate(task_update_wifi_credentials, "task_update_wifi_credentials", 4096, NULL, 5, NULL);
+	xTaskCreate(task_update_wifi_credentials, "task_update_wifi_credentials",  8192, NULL, 5, NULL);
   
 #ifdef TEST_NVS
 	test_nvs_write_ONLY_FOR_TEST();
