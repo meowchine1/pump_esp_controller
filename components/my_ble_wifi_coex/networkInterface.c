@@ -5,6 +5,7 @@
 #include "freertos/task.h"
 #include "my_http.h" 
 #include "lte_http.h"
+#include <esp_log.h>
 
 /*define the only one internet protocol here*/
 #define HTTP
@@ -22,9 +23,12 @@ uint32_t utc;*/
 /*char token[64];*/
 
 // There is lte used now. It is possible use same methods without lte_
+static const char *TAG = "NETWORK";
 
 bool update_wifi_credentials(server_data_t *server_data) {
-
+	if (xPortInIsrContext()) {
+    	ESP_LOGE(TAG, "Called from ISR!");
+	}
 	return lte_http_get_all_server_data(server_data);
 }
 
