@@ -98,7 +98,7 @@ void start_update_wifi_credentials(void) {
 	} else {
 		ESP_LOGE(TAG, "Error in update_wifi_credentials");
 	}
-	vTaskDelete(NULL);
+ 
 }
 static void event_handler(void *arg, esp_event_base_t event_base,
 						  int32_t event_id, void *event_data) {
@@ -769,7 +769,7 @@ void ble_wifi_coex_init() {
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
 	
-	//start_update_wifi_credentials();
+	 start_update_wifi_credentials();
 
 	//ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
 	//wifi_init_sta();
