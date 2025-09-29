@@ -5,17 +5,17 @@
  *      Author: katev
  */
 
- 
+ #ifdef __cplusplus
+extern "C" {
+#endif
+
 #pragma once
  #ifndef COMPONENTS_COMMON_TYPES_WIFI_TYPES_H_
 #define COMPONENTS_COMMON_TYPES_WIFI_TYPES_H_
 
 #include <stdint.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
+ 
 #define MAX_HTTP_OUTPUT_BUFFER 2048
 
 #define GET_URL "http://162.214.96.65:8000"

@@ -330,9 +330,9 @@ void gatt_svr_register_cb(struct ble_gatt_register_ctxt *ctxt, void *arg) {
 int gatt_svr_init(void) {
 	int rc;
 
-	ble_svc_gap_init();
-	ble_svc_gatt_init();
-	ble_svc_ans_init();
+	ble_svc_gap_init();// 0x2A00 — Device Name (имя устройства, которое видит сканер). 0x2A01 — Appearance (тип устройства).
+	ble_svc_gatt_init(); // 0x2A05 — Service Changed.
+	ble_svc_ans_init(); // New Alert (0x2A46), Unread Alert Status (0x2A45) и т.д.
 
 	rc = ble_gatts_count_cfg(gatt_svr_svcs);
 	if (rc != 0) {

@@ -4,6 +4,10 @@
  *  Created on: 17 сент. 2025 г.
  *      Author: katev
  */
+ 
+ #ifdef __cplusplus
+extern "C" {
+#endif
 
 #ifndef COMPONENTS_COMMON_TYPES_PUMP_DATA_H_
 #define COMPONENTS_COMMON_TYPES_PUMP_DATA_H_
@@ -23,9 +27,7 @@
 #define GET_CREDENTIALS "http://162.214.96.65:8000/api?mac="
 #define PYTHON_SERVER_HOST "162.214.96.65"
 #define PYTHON_SERVER_PORT 8000*/
-#ifdef __cplusplus
-extern "C" {
-#endif
+ 
  
 extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb, TorqueNm;
 extern uint32_t TimeStamp;
