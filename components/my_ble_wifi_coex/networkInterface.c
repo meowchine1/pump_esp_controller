@@ -26,9 +26,6 @@ uint32_t utc;*/
 static const char *TAG = "NETWORK";
 
 bool update_wifi_credentials(server_data_t *server_data) {
-	if (xPortInIsrContext()) {
-    	ESP_LOGE(TAG, "Called from ISR!");
-	}
 	return lte_http_get_all_server_data(server_data);
 }
 
