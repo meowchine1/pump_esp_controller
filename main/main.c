@@ -126,6 +126,7 @@ void app_main() {
 //	esp_log_level_set("aspep", ESP_LOG_DEBUG);
 	esp_log_level_set("DATA", ESP_LOG_DEBUG);
 	esp_log_level_set("LTE", ESP_LOG_DEBUG);
+	esp_log_level_set("NETWORK", ESP_LOG_DEBUG);
 //	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
 //	esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
 //	esp_log_level_set("MEM", ESP_LOG_INFO);
@@ -156,7 +157,7 @@ void app_main() {
     xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3, NULL);
     //lte_main(); 
     //xTaskCreate( lte_main, "lte_task", 8192, NULL, 5, NULL);
-    lte_main();
+    //lte_main();
     ble_wifi_coex_init(); 
     //xTaskCreate( lte_main, "lte_task", 8192, NULL, 5, NULL);ble_wifi_coex_init(); 
 }

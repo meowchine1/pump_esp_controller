@@ -1,12 +1,13 @@
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #pragma once
 
 #include <stdio.h>
 
 // #include <string>
 // #include <cstring>
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 
 #define L_LowPassFilterBW 4

@@ -623,7 +623,7 @@ void send_ble_task(void *arg) {
 void run_ble_task(UiData_t *ui_data) {
 
 	BaseType_t xReturned =
-		xTaskCreate(send_ble_task, "ble_sender_task", 4096, ui_data, 5, NULL);
+		xTaskCreate(send_ble_task, "ble_sender_task", 8192, ui_data, 5, NULL);
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
 	}

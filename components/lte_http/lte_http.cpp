@@ -204,7 +204,9 @@ bool lteConnect()
 }
  
 bool lte_http_get_all_server_data(server_data_t *server_data) {
-	 
+	if (xPortInIsrContext()) {
+    	ESP_LOGE(TAG, "Called from ISR!");
+	}
 	uint8_t mac[6];
 	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to get MAC");

@@ -7,9 +7,15 @@
 
 #ifndef MAIN_MY_GPIO_H_
 #define MAIN_MY_GPIO_H_
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 
 void my_gpio_init(void);
 
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* MAIN_MY_GPIO_H_ */
