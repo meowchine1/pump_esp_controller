@@ -88,7 +88,7 @@ static int s_retry_num = 0;
 
 bool wifi_connected = false;
 
-void start_update_wifi_credentials(void) {
+static void task_update_wifi_credentials(void *arg) {
 	server_data_t server_data;
 	memset(&server_data, 0, sizeof(server_data));
 
@@ -100,6 +100,7 @@ void start_update_wifi_credentials(void) {
 	}
 	vTaskDelete(NULL);
 }
+
 static void event_handler(void *arg, esp_event_base_t event_base,
 						  int32_t event_id, void *event_data) {
 	ESP_LOGW(TAG, "event_handler called");
@@ -767,15 +768,9 @@ void ble_wifi_coex_init() {
 
 	/* XXX Need to have template for store */
 	ble_store_config_init();
-	nimble_port_freertos_init(bleprph_host_task);
-	
-	start_update_wifi_credentials();
-
-	//ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
-	//wifi_init_sta();
-	// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не блокировать
-	//xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
-
+	nimble_port_freertos_init(bleprph_host_task); 
+	xTaskCreate(task_update_wifi_credentials, "task_update_wifi_credentials", 4096, NULL, 5, NULL);
+  
 #ifdef TEST_NVS
 	test_nvs_write_ONLY_FOR_TEST();
 #endif
