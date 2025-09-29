@@ -265,7 +265,7 @@ bool lte_http_get_all_server_data(server_data_t *server_data) {
 			            server_data->field[0] = '\0'; \
 			        } \
 			    } while (0)
-
+			COPY_STR_FIELD("mac", mac_val);
             COPY_STR_FIELD("location", location);
             COPY_STR_FIELD("pumpname", pumpname);
             COPY_STR_FIELD("sernum", sernum);
