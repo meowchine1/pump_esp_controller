@@ -157,7 +157,7 @@ void app_main() {
     xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3, NULL);
     //lte_main(); 
     //xTaskCreate( lte_main, "lte_task", 8192, NULL, 5, NULL);
-    //lte_main();
+    lte_main();
     ble_wifi_coex_init(); 
     //xTaskCreate( lte_main, "lte_task", 8192, NULL, 5, NULL);ble_wifi_coex_init(); 
 }
