@@ -22,7 +22,7 @@ char sernum[64];
 char token[64];
 uint32_t utc;*/
 
-char token[64];
+char token[64]; 
 TaskHandle_t internet_task_handle;
  
 int run_http_task(void) { return http_create_task(); }

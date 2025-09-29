@@ -54,6 +54,8 @@ static bool CalibInit = 0;
 bool time_update_flag = 0;
 extern uint16_t pending_command_reg;
 static bool CalibAlarm = 0;
+uint8_t mac[6];
+char mac_value[18];
  uint32_t ElongTime = 0;
  int16_t MaxPressure = 0; 
  uint32_t TorqueNm = 0;

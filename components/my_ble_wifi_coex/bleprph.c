@@ -73,7 +73,7 @@ extern uint16_t conn_handles[MAX_CLIENTS];
 extern void wifi_disp(bool sign);
 static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
 static uint8_t own_addr_type;
-uint8_t mac[6];
+ 
 wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list, uint16_t ap_count);
 // esp_err_t connect_to_wifi(const char *ssid, const char *password);
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);

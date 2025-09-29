@@ -42,6 +42,22 @@ extern bool http_data_ready;*/
 #include "mbedtls/aes.h"
 #include "mbedtls/base64.h"
 #define AES_KEY_LEN 16
+
+
+#define GET_URL "http://162.214.96.65:8000"
+
+#define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
+#define HOST_POST "thingsboard.cloud"
+#define PORT_POST 80
+extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb, TorqueNm;
+extern uint32_t TimeStamp;
+extern uint32_t ElongTime;
+extern float MaxLflow;
+extern uint8_t mac[6]; 
+extern char token[64]; 
+extern uint8_t mac[6];
+extern char mac_value[18];
+
 const uint8_t AES_KEY[AES_KEY_LEN] = {'h', 'Z', '4', 'i', 't', '2',
 									  '0', 'a', 'b', 'c', '4', '8',
 									  '9', 'd', '1', 'e'}; // 16 байт
@@ -82,22 +98,22 @@ int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output,
 	mbedtls_aes_free(&aes);
 	return 0;
 }
-
-extern char token[64];
+  
 bool http_get_all_server_data(server_data_t *server_data) {
-	uint8_t mac[6];
 	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to get MAC");
 		return false;
 	}
 
-	snprintf(server_data->mac_val, sizeof(server_data->mac_val),
-			 "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3],
-			 mac[4], mac[5]);
+	// Преобразуем MAC в строку
+      // "XX:XX:XX:XX:XX:XX" + \0
+    snprintf(mac_value, sizeof(mac_value),
+             "%02X:%02X:%02X:%02X:%02X:%02X",
+             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
-	char url[256];
-	snprintf(url, sizeof(url), "%s%s", GET_CREDENTIALS, server_data->mac_val);
-	ESP_LOGI(TAG, "Request URL: %s", url);
+    char url[256];
+    snprintf(url, sizeof(url), "%s%s", GET_CREDENTIALS, mac_value);
+    ESP_LOGI(TAG, "Request URL: %s", url);
 
 	esp_http_client_config_t config = {.url = url, .method = HTTP_METHOD_GET};
 	esp_http_client_handle_t client = esp_http_client_init(&config);
@@ -150,7 +166,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 			server_data->field[maxlen - 1] = '\0';                             \
 		}                                                                      \
 	} while (0)
-	COPY_STR_FIELD("mac", mac_val);
+	//COPY_STR_FIELD("mac", mac_val);
 	COPY_STR_FIELD("location", location);
 	COPY_STR_FIELD("pumpname", pumpname);
 	COPY_STR_FIELD("sernum", sernum);
@@ -233,30 +249,23 @@ esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 	}
 	return ESP_OK;
 }
-
-#define GET_URL "http://162.214.96.65:8000"
-
-#define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
-#define HOST_POST "thingsboard.cloud"
-#define PORT_POST 80
-extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb, TorqueNm;
-extern uint32_t TimeStamp;
-extern uint32_t ElongTime;
-extern float MaxLflow;
-extern uint8_t mac[6];
+ 
 
 void get_http_pump_data(char *payload, size_t payload_size) {
-
-	// Формируем JSON-строку
-	snprintf(payload, payload_size,
-			 "{\"ID\":%02x%02x%02x%02x%02x%02x,\"F\":%.2f,\"P\":%d,\"To\":%d,"
-			 "\"Tm\":%d,\"Tb\":%d,\"Nm\":%.2f,\"U\":%d,\"t\":%.2f,\"UTC\":%lu}",
-			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], MaxLflow,
-			 MaxPressure, To, Tm,
-			 (Tb * 9 / 5) + 32, // в °F
-			 (float)TorqueNm,	// мН·м → Н·м
-			 MaxV, ((float)(ElongTime) / 1000),
-			 (unsigned long)TimeStamp); // мс → сек
+    // Формируем JSON-строку
+    snprintf(payload, payload_size,
+             "{\"ID\":\"%s\",\"F\":%.2f,\"P\":%d,\"To\":%d,"
+             "\"Tm\":%d,\"Tb\":%.2f,\"Nm\":%.2f,\"U\":%d,\"t\":%.2f,\"UTC\":%lu}",
+             mac_value,
+             MaxLflow,
+             MaxPressure,
+             To,
+             Tm,
+             ((float)Tb * 9.0f / 5.0f) + 32.0f,   // °C → °F
+             (float)TorqueNm,                      // мН·м → Н·м
+             MaxV,
+             (float)ElongTime / 1000.0f,          // мс → сек
+             (unsigned long)TimeStamp);
 }
 
 static void http_rest_with_url(void) {
