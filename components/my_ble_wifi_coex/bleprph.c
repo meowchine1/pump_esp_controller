@@ -113,12 +113,12 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			esp_wifi_connect();
 			break;
 		case WIFI_EVENT_STA_CONNECTED:
-			wifi_disp(true);
+			 
 			ESP_LOGI(TAG, "Wi-Fi connected to AP");
 			wifi_connected = true;
 			break;
 		case WIFI_EVENT_STA_DISCONNECTED:
-			wifi_disp(false);
+			 
 			ESP_LOGW(TAG, "Wi-Fi disconnected");
 			xEventGroupClearBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
 
