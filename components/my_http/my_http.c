@@ -1,4 +1,5 @@
-/*#include "my_http.h"
+
+#include "my_http.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_wifi.h"
@@ -14,14 +15,9 @@
 #include "cJSON.h"
 #include "esp_mac.h"
 #define WIFI_CONNECTED_BIT BIT0
-#define WIFI_FAIL_BIT BIT1*/
+#define WIFI_FAIL_BIT BIT1 
 
-// #define PATH "/api/v1/m0G6zzNJzZKh9bSc2jyC/telemetry"
-//  241000SBP168H-2507-110
-// #define PATH "/api/v1/T3u5OdBzdgPNlTjB9iDW/telemetry"
-// 241000SBP268H-2507-111
-// #define PATH "/api/v1/g2b4PPQEAtP5P6HwYMFg/telemetry"
-// 241000SBP368A-2507-112
+ 
 
 /*
 http://162.214.96.65:8000/db
@@ -30,32 +26,33 @@ http://162.214.96.65:8000/api?mac=AA:BB:CC:DD:EE:FF
 
 */
 
-/*#define MAX_HTTP_OUTPUT_BUFFER 2048
+ #define MAX_HTTP_OUTPUT_BUFFER 2048
 static const char *TAG = "HTTP";
-extern void utc_update(uint32_t unix_time);*/
+extern void utc_update(uint32_t unix_time); 
 
-/*extern EventGroupHandle_t s_wifi_event_group;*/
+ extern EventGroupHandle_t s_wifi_event_group; 
  
-//#include "mbedtls/aes.h"
-//#include "mbedtls/base64.h" 
+ #include "mbedtls/aes.h"
+ #include "mbedtls/base64.h" 
  
 
-/*extern char token[64];*/
-/*bool http_get_all_server_data(server_data_t *server_data) {
-	uint8_t mac[6];
+// extern char token[64];*/
+ bool http_get_all_server_data(server_data_t *server_data) {
+	 
 	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to get MAC");
 		return false;
 	}
 
-	snprintf(server_data->mac_val, sizeof(server_data->mac_val),
-			 "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3],
-			 mac[4], mac[5]);
+	// Преобразуем MAC в строку
+      // "XX:XX:XX:XX:XX:XX" + \0
+    snprintf(mac_value, sizeof(mac_value),
+             "%02X:%02X:%02X:%02X:%02X:%02X",
+             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
 	char url[256];
-	snprintf(url, sizeof(url), "%s%02X:%02X:%02X:%02X:%02X:%02X", GET_CREDENTIALS, mac[0], mac[1], mac[2], mac[3],
-			 mac[4], mac[5]);
-	ESP_LOGI(TAG, "Request URL: %s", url);
+    snprintf(url, sizeof(url), "%s%s", GET_STR_ORBIC, mac_value);
+    ESP_LOGI(TAG, "Request URL: %s", url);
 
 	esp_http_client_config_t config = {.url = url, .method = HTTP_METHOD_GET};
 	esp_http_client_handle_t client = esp_http_client_init(&config);
@@ -166,8 +163,7 @@ extern void utc_update(uint32_t unix_time);*/
 	return true;
 }
 
-// esp_err_t _http_event_handler(esp_http_client_event_t *evt) { return ESP_OK;
-// }
+ 
 esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 	switch (evt->event_id) {
 	case HTTP_EVENT_ON_DATA:
@@ -190,33 +186,9 @@ esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 		break;
 	}
 	return ESP_OK;
-}*/
-
-/*#define GET_URL "http://162.214.96.65:8000"
-#define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
-#define HOST_POST "thingsboard.cloud"
-#define PORT_POST 80
-extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb, TorqueNm;
-extern uint32_t TimeStamp;
-extern uint32_t ElongTime;
-extern float MaxLflow;
-extern uint8_t mac[6];
-*/
-/*void get_http_pump_data(char *payload, size_t payload_size) {
-
-	// Формируем JSON-строку
-	snprintf(payload, payload_size,
-			 "{\"ID\":%02x%02x%02x%02x%02x%02x,\"F\":%.2f,\"P\":%d,\"To\":%d,"
-			 "\"Tm\":%d,\"Tb\":%d,\"Nm\":%.2f,\"U\":%d,\"t\":%.2f,\"UTC\":%lu}",
-			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], MaxLflow,
-			 MaxPressure, To, Tm,
-			 (Tb * 9 / 5) + 32, // в °F
-			 (float)TorqueNm,	// мН·м → Н·м
-			 MaxV, ((float)(ElongTime) / 1000),
-			 (unsigned long)TimeStamp); // мс → сек
-}*/
-
-/*static void http_rest_with_url(void) {
+} 
+ 
+ static void http_rest_with_url(void) {
 	char response[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};
 
 	esp_http_client_config_t config = {
@@ -252,15 +224,15 @@ extern uint8_t mac[6];
 	esp_http_client_cleanup(client);
 }
 
-void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }*/
+void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); } 
 
-/*void http_sender_task(void *arg) {
+ void http_sender_task(void *arg) {
 	ESP_LOGI(TAG, "http_sender_task start");
 	http_rest_with_url(); 
 	vTaskDelete(NULL);
-}*/
+} 
 
-/*int http_create_task() {
+ int http_create_task() {
 
 	BaseType_t xReturned =
 		xTaskCreate(http_sender_task, "http_sender_task", 8192, NULL, 5, NULL);
@@ -270,4 +242,4 @@ void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }*/
 	}
 
 	return 0;
-}*/
+} 

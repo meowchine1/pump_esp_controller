@@ -64,6 +64,8 @@ static bool CalibAlarm = 0;
  int16_t To = 0;
  int16_t Tm = 0; 
  int16_t Tb = 0; 
+ uint8_t mac[6];
+char mac_value[18];
  //int32_t PWR = 0; 
  uint16_t mc_reg_name;
 //uint16_t temp_pressure = 0;
@@ -96,7 +98,7 @@ bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time,
 
  UiData_t ui_data;  // shared data
  UiData_t temp;		// as buffer
-
+extern bool wifi_connected;
 static volatile bool ui_data_ready = false;
 //static volatile bool ui_btn_ready = false;
 void wifi_disp(bool sign){
@@ -249,6 +251,14 @@ static void ui_update_callback(void *user_data) {
         lv_obj_set_style_text_color(ui_PressureThreshold, lv_color_hex(0xFFFF00), LV_PART_MAIN | LV_STATE_DEFAULT);
     }
 
+    
+       // WiFi Status
+	static bool wifi_state = 0;
+	if (wifi_state!=wifi_connected){
+		wifi_state = wifi_connected;
+		wifi_disp(wifi_state);
+	}
+	
     // Обновление времени
     static int32_t last_time_in_tens = -1;
     int32_t time_in_tens_of_s = esp_timer_get_time() / 100000;

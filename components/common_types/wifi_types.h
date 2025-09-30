@@ -24,6 +24,8 @@ extern "C" {
 #define THINGSBOARD_PORT 80
 
 //GET_STRING = "http://162.214.96.65:8000/api?mac="
+#define GET_STR_WALTER "/api?mac="
+#define GET_STR_ORBIC "http://162.214.96.65:8000/api?mac="
 #define PYTHON_SERVER_HOST "162.214.96.65"
 #define PYTHON_SERVER_PORT 8000
 

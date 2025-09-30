@@ -34,7 +34,7 @@ extern uint32_t TimeStamp;
 extern uint32_t ElongTime;
 extern float MaxLflow;
 extern uint8_t mac[6];
-
+extern char mac_value[18];
 extern char token[64];
 
  

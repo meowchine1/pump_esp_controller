@@ -72,8 +72,7 @@ extern bool pumpData_bleNotify_enabled[MAX_CLIENTS];
 extern uint16_t conn_handles[MAX_CLIENTS];
 extern void wifi_disp(bool sign);
 static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
-static uint8_t own_addr_type;
-uint8_t mac[6];
+static uint8_t own_addr_type; 
 wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list, uint16_t ap_count);
 // esp_err_t connect_to_wifi(const char *ssid, const char *password);
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
@@ -113,12 +112,12 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			esp_wifi_connect();
 			break;
 		case WIFI_EVENT_STA_CONNECTED:
-			wifi_disp(true);
+			 
 			ESP_LOGI(TAG, "Wi-Fi connected to AP");
 			wifi_connected = true;
 			break;
 		case WIFI_EVENT_STA_DISCONNECTED:
-			wifi_disp(false);
+			 
 			ESP_LOGW(TAG, "Wi-Fi disconnected");
 			xEventGroupClearBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
 
