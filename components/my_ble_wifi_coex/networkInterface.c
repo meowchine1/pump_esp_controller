@@ -3,7 +3,7 @@
 #include "networkInterface.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "my_http.h" 
+//#include "my_http.h" // UNCOMMENT WHEN USE ORBIC
 #include "lte_http.h"
 #include <esp_log.h>
 
