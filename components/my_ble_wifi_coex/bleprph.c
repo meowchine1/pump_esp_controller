@@ -767,7 +767,7 @@ void ble_wifi_coex_init() {
  
 	call_update_wifi_credentials(); 
 	BaseType_t xReturned =
-		xTaskCreate(send_ble_task, "ble_sender_task", 6192, ui_data, 5, NULL);
+		xTaskCreate(send_ble_task, "ble_sender_task", 8192, ui_data, 5, NULL);
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create send_ble_task");
 	}
