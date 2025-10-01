@@ -28,6 +28,9 @@
 #include <string.h>
 #include <sys/cdefs.h>
 
+
+extern UiData_t  ui_data;
+
 static const char *TAG = "GATT";
 const ble_uuid128_t uuid_pump_data_svc =
 	BLE_UUID128_INIT(0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -141,9 +144,9 @@ static int gatt_svr_chr_access_cccd(uint16_t conn_handle, uint16_t attr_handle,
 
 	return BLE_ATT_ERR_UNLIKELY;
 }
-
-void send_pumpData_bleRead(UiData_t *uidata) {
-	memcpy(&global_pump_data, uidata, sizeof(UiData_t));
+ 
+void send_pumpData_bleRead( ) {
+	memcpy(&global_pump_data, &ui_data, sizeof(UiData_t));
 }
 
 static void log_hex_dump(const char *prefix, const uint8_t *data, size_t len) {
@@ -154,8 +157,8 @@ static void log_hex_dump(const char *prefix, const uint8_t *data, size_t len) {
 	buf[len * 3] = '\0';
 	ESP_LOGI(TAG, "%s (%d bytes): %s", prefix, (int)len, buf);
 }
-
-void send_pumpData_bleNotify(UiData_t *uidata) {
+ 
+void send_pumpData_bleNotify( ) {
 	for (int i = 0; i < MAX_CLIENTS; i++) {
 		uint16_t conn_handle = conn_handles[i];
 		if (conn_handle != BLE_HS_CONN_HANDLE_NONE &&
@@ -163,8 +166,7 @@ void send_pumpData_bleNotify(UiData_t *uidata) {
 			ESP_LOGI(TAG, "Sending BLE pump_data to conn_handle=%d...",
 					 conn_handle);
 			// Hex-дамп
-			log_hex_dump("UiData HEX OUT", (const uint8_t *)uidata,
-						 sizeof(UiData_t));
+			log_hex_dump("UiData HEX OUT", (const uint8_t *)&ui_data, sizeof(UiData_t));
 		/*	// Читаемый вывод
 			ESP_LOGI(TAG,
 					 "UiData: torque=%.2f, speed_rpm=%d, pressure_psi=%d, "
@@ -183,8 +185,7 @@ void send_pumpData_bleNotify(UiData_t *uidata) {
 					 uidata->max_pressure, uidata->button_state,
 					 (unsigned long)uidata->unix_time);*/
 
-			struct os_mbuf *om =
-				ble_hs_mbuf_from_flat((const void *)uidata, sizeof(UiData_t));
+			struct os_mbuf *om = ble_hs_mbuf_from_flat((const void *)&ui_data, sizeof(UiData_t));
 			if (!om) {
 				ESP_LOGE(TAG, "Failed to allocate mbuf for notification");
 				continue; // пробуем следующему клиенту

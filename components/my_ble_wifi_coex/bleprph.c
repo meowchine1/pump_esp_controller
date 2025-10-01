@@ -75,7 +75,7 @@ static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
 static uint8_t own_addr_type;
 wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list, uint16_t ap_count);
 extern bool send_ble_package;
-extern UiData_t *ui_data;
+ 
 // esp_err_t connect_to_wifi(const char *ssid, const char *password);
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
 void wifi_connect(void);
@@ -613,9 +613,9 @@ void send_ble_task(void *arg) {
 	while (1) {
 		if (send_ble_package) {
 			// Многоклиентский Notify
-			send_pumpData_bleNotify(ui_data);
+			send_pumpData_bleNotify( );
 			// Отправка на чтение (если есть такая функция)
-			send_pumpData_bleRead(ui_data);
+			send_pumpData_bleRead( );
 			send_ble_package = false;
 		}
 	} 
@@ -767,7 +767,7 @@ void ble_wifi_coex_init() {
  
 	call_update_wifi_credentials(); 
 	BaseType_t xReturned =
-		xTaskCreate(send_ble_task, "ble_sender_task", 8192, ui_data, 5, NULL);
+		xTaskCreate(send_ble_task, "ble_sender_task", 8192, NULL, 5, NULL);
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create send_ble_task");
 	}
