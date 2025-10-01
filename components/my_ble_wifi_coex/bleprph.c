@@ -88,7 +88,7 @@ static int s_retry_num = 0;
 
 bool wifi_connected = false;
 
-void call_update_wifi_credentials() {
+void call_update_wifi_credentials(void *arg) {
 	server_data_t server_data;
 	memset(&server_data, 0, sizeof(server_data));
 
@@ -98,6 +98,8 @@ void call_update_wifi_credentials() {
 	} else {
 		ESP_LOGE(TAG, "Error in update_wifi_credentials");
 	}
+
+vTaskDelete(NULL);
 
 }
 
@@ -765,7 +767,10 @@ void ble_wifi_coex_init() {
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
  
-	call_update_wifi_credentials(); 
+	//call_update_wifi_credentials(); 
+
+	xTaskCreate(call_update_wifi_credentials, "call_update_wifi_credentials", 8192, NULL, 5, NULL);
+
 	BaseType_t xReturned =
 		xTaskCreate(send_ble_task, "ble_sender_task", 8192, NULL, 5, NULL);
 	if (xReturned != pdPASS) {
