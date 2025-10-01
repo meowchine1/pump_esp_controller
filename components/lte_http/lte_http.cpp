@@ -212,7 +212,7 @@ bool lte_http_get_all_server_data(server_data_t *server_data) {
 	 snprintf(mac_value, sizeof(mac_value),
 			 "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3],
 			 mac[4], mac[5]); 
-	char url[256];
+	char url[100];
     snprintf(url, sizeof(url), "%s%s", GET_STR_WALTER, mac_value);
     ESP_LOGI(TAG, "Request URL: %s", url);
 	
@@ -322,8 +322,7 @@ bool lte_http_get_all_server_data(server_data_t *server_data) {
 
             cJSON_Delete(root);
             return true;
-        }
-        vTaskDelay(pdMS_TO_TICKS(SEND_DELAY_MS));
+        } 
     }
 
     ESP_LOGW(TAG, "GET %s no response", url);
