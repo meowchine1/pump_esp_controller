@@ -74,6 +74,8 @@ extern void wifi_disp(bool sign);
 static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
 static uint8_t own_addr_type;
 wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list, uint16_t ap_count);
+extern bool send_ble_package;
+extern UiData_t *ui_data;
 // esp_err_t connect_to_wifi(const char *ssid, const char *password);
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
 void wifi_connect(void);
@@ -86,7 +88,7 @@ static int s_retry_num = 0;
 
 bool wifi_connected = false;
 
-static void task_update_wifi_credentials(void *arg) {
+void call_update_wifi_credentials() {
 	server_data_t server_data;
 	memset(&server_data, 0, sizeof(server_data));
 
@@ -96,7 +98,7 @@ static void task_update_wifi_credentials(void *arg) {
 	} else {
 		ESP_LOGE(TAG, "Error in update_wifi_credentials");
 	}
-	vTaskDelete(NULL);
+
 }
 
 static void event_handler(void *arg, esp_event_base_t event_base,
@@ -605,8 +607,7 @@ void bleprph_host_task(void *param) {
 	nimble_port_run();
 	nimble_port_freertos_deinit();
 }
-extern bool send_ble_package;
-extern UiData_t *ui_data;
+ 
 void send_ble_task(void *arg) {
 
 	while (1) {
@@ -617,8 +618,7 @@ void send_ble_task(void *arg) {
 			send_pumpData_bleRead(ui_data);
 			send_ble_package = false;
 		}
-	}
-
+	} 
 	// Удаляем задачу
 	vTaskDelete(NULL);
 }
@@ -764,17 +764,9 @@ void ble_wifi_coex_init() {
 	/* XXX Need to have template for store */
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
-	
-	
-	BaseType_t xReturned; 
-	xReturned = xTaskCreate(task_update_wifi_credentials, "task_update_wifi_credentials",
-				8192, NULL, 5, NULL);
-				if (xReturned != pdPASS) {
-		ESP_LOGE(TAG, "Failed to create task_update_wifi_credentials");
-	}
-	
-	ESP_LOGD(TAG, "Try to create send_ble_task");
-	 xReturned =
+ 
+	call_update_wifi_credentials(); 
+	BaseType_t xReturned =
 		xTaskCreate(send_ble_task, "ble_sender_task", 6192, ui_data, 5, NULL);
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create send_ble_task");
