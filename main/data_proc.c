@@ -66,6 +66,7 @@ static bool CalibAlarm = 0;
  int16_t Tb = 0; 
  uint8_t mac[6];
 char mac_value[18];
+char token[64];
  //int32_t PWR = 0; 
  uint16_t mc_reg_name;
 //uint16_t temp_pressure = 0;
@@ -75,6 +76,7 @@ char unix_time_str[32];
 extern bool command_pending;
 extern uint16_t pending_command;
 extern int run_internet_task(void);
+
  
 
 //static const char *LOG_TAG1 = "presstest";
@@ -99,6 +101,7 @@ bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time,
  UiData_t ui_data;  // shared data
  UiData_t temp;		// as buffer
 extern bool wifi_connected;
+bool send_ble_package  = false;
 static volatile bool ui_data_ready = false;
 //static volatile bool ui_btn_ready = false;
 void wifi_disp(bool sign){
@@ -369,7 +372,7 @@ void dataProc(void) {
 		ui_data = temp;
 		ui_data_ready = true;
 
-		run_ble_task(&ui_data);
+		send_ble_package = true; //run_ble_task(&ui_data);
 		lv_async_call(ui_update_callback, NULL);
         if(Requested.status == COMMAND_REQUESTED){
 			Requested.type = COMMAND;

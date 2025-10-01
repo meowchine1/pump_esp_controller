@@ -72,15 +72,14 @@ extern bool pumpData_bleNotify_enabled[MAX_CLIENTS];
 extern uint16_t conn_handles[MAX_CLIENTS];
 extern void wifi_disp(bool sign);
 static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
-static uint8_t own_addr_type; 
+static uint8_t own_addr_type;
 wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list, uint16_t ap_count);
 // esp_err_t connect_to_wifi(const char *ssid, const char *password);
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
 void wifi_connect(void);
 // esp_err_t get_password_by_ssid(const char *ssid, char *password_out);
 // void tets_nvs(void);
-void wifi_init_sta(void);
-void run_ble_task(UiData_t *ui_data);
+void wifi_init_sta(void); 
 EventGroupHandle_t s_wifi_event_group;
 static const char *TAG = "wifi_prph_coex";
 static int s_retry_num = 0;
@@ -112,12 +111,12 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			esp_wifi_connect();
 			break;
 		case WIFI_EVENT_STA_CONNECTED:
-			 
+
 			ESP_LOGI(TAG, "Wi-Fi connected to AP");
 			wifi_connected = true;
 			break;
 		case WIFI_EVENT_STA_DISCONNECTED:
-			 
+
 			ESP_LOGW(TAG, "Wi-Fi disconnected");
 			xEventGroupClearBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
 
@@ -606,28 +605,25 @@ void bleprph_host_task(void *param) {
 	nimble_port_run();
 	nimble_port_freertos_deinit();
 }
-
+extern bool send_ble_package;
+extern UiData_t *ui_data;
 void send_ble_task(void *arg) {
-	UiData_t *ui_data = (UiData_t *)arg;
 
-	// Многоклиентский Notify
-	send_pumpData_bleNotify(ui_data);
-
-	// Отправка на чтение (если есть такая функция)
-	send_pumpData_bleRead(ui_data);
+	while (1) {
+		if (send_ble_package) {
+			// Многоклиентский Notify
+			send_pumpData_bleNotify(ui_data);
+			// Отправка на чтение (если есть такая функция)
+			send_pumpData_bleRead(ui_data);
+			send_ble_package = false;
+		}
+	}
 
 	// Удаляем задачу
 	vTaskDelete(NULL);
 }
 
-void run_ble_task(UiData_t *ui_data) {
-
-	BaseType_t xReturned =
-		xTaskCreate(send_ble_task, "ble_sender_task", 8192, ui_data, 5, NULL);
-	if (xReturned != pdPASS) {
-		ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
-	}
-}
+ 
 
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count) {
 	wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
@@ -767,9 +763,22 @@ void ble_wifi_coex_init() {
 
 	/* XXX Need to have template for store */
 	ble_store_config_init();
-	nimble_port_freertos_init(bleprph_host_task); 
-	xTaskCreate(task_update_wifi_credentials, "task_update_wifi_credentials",  8192, NULL, 5, NULL);
-  
+	nimble_port_freertos_init(bleprph_host_task);
+	
+	
+	BaseType_t xReturned; 
+	xReturned = xTaskCreate(task_update_wifi_credentials, "task_update_wifi_credentials",
+				8192, NULL, 5, NULL);
+				if (xReturned != pdPASS) {
+		ESP_LOGE(TAG, "Failed to create task_update_wifi_credentials");
+	}
+				
+	 xReturned =
+		xTaskCreate(send_ble_task, "ble_sender_task", 8192, ui_data, 5, NULL);
+	if (xReturned != pdPASS) {
+		ESP_LOGE(TAG, "Failed to create send_ble_task");
+	}
+
 #ifdef TEST_NVS
 	test_nvs_write_ONLY_FOR_TEST();
 #endif
