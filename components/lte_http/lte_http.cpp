@@ -217,9 +217,9 @@ bool lte_http_get_all_server_data(server_data_t *server_data) {
     ESP_LOGI(TAG, "Request URL: %s", url);
 	
 	
-	WalterModemRsp rsp = {};
-	char ctbuf[32];
-    uint8_t respBuf[1024];
+	static WalterModemRsp rsp = {};
+	static char ctbuf[32];
+    static uint8_t respBuf[1024];
     
     if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
                          WALTER_MODEM_HTTP_QUERY_CMD_GET,
