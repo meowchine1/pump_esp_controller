@@ -765,17 +765,7 @@ void ble_wifi_coex_init() {
 
 	/* XXX Need to have template for store */
 	ble_store_config_init();
-	nimble_port_freertos_init(bleprph_host_task);
- 
-	//call_update_wifi_credentials(); 
-
-	xTaskCreate(call_update_wifi_credentials, "call_update_wifi_credentials", 8192, NULL, 5, NULL);
-
-	BaseType_t xReturned =
-		xTaskCreate(send_ble_task, "ble_sender_task", 8192, NULL, 5, NULL);
-	if (xReturned != pdPASS) {
-		ESP_LOGE(TAG, "Failed to create send_ble_task");
-	}
+	nimble_port_freertos_init(bleprph_host_task); 
 
 #ifdef TEST_NVS
 	test_nvs_write_ONLY_FOR_TEST();

@@ -13,29 +13,29 @@
 #include <stdlib.h>
 #include <string.h>
 
-//#include "core/lv_event.h"
+// #include "core/lv_event.h"
 #include "core/lv_obj.h"
-//#include "driver/gpio.h"
-//#include "driver/uart.h"
-//#include "esp_freertos_hooks.h"
+// #include "driver/gpio.h"
+// #include "driver/uart.h"
+// #include "esp_freertos_hooks.h"
 #include "esp_heap_caps.h"
 #include "esp_log_level.h"
-//#include "esp_system.h"
-#include "esp_timer.h"
+// #include "esp_system.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 
+#include "aspep.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
-#include "ui/ui.h"
-#include "aspep.h"
 #include "my_gpio.h"
-//#include "lvgl.h"
-#include "lvgl_helpers.h"
-#include "disp_proc.h"
-#include "data_proc.h"
-#include "lte_http.h"
+#include "ui/ui.h"
+// #include "lvgl.h"
 #include "bleprph.h"
+#include "data_proc.h"
+#include "disp_proc.h"
+#include "lte_http.h"
+#include "lvgl_helpers.h"
 
 #ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
 #if defined CONFIG_LV_USE_DEMO_WIDGETS
@@ -55,13 +55,13 @@
 /*********************
  *      DEFINES
  *********************/
-#define TAG                     "MAIN:"
-#define LV_TICK_PERIOD_MS       1
-#define portTICK_RATE_MS        30
+#define TAG "MAIN:"
+#define LV_TICK_PERIOD_MS 1
+#define portTICK_RATE_MS 30
 // #define fwef CONFIG_LV_HOR_RES_MAX
-#define TAG_LVGL                     "LVGL:"
-//extern request_status_t Requested;
-uint32_t  * user_data;
+#define TAG_LVGL "LVGL:"
+// extern request_status_t Requested;
+uint32_t *user_data;
 extern uint16_t ZeroL;
 extern uint16_t AvLinear;
 extern void calib_init(void);
@@ -75,9 +75,8 @@ static void create_demo_application(void);
 /**********************
  *   UART PREPARE
  **********************/
- 
 
-//extern SemaphoreHandle_t response_sem;
+// extern SemaphoreHandle_t response_sem;
 
 /*#define UART_NUM UART_NUM_1
 #define BUF_SIZE (1024)
@@ -104,56 +103,70 @@ void uart_write(const char *data) {
 
 */
 
- 	
 /**********************
  *   APPLICATION MAIN
  **********************/
 
 void app_main() {
 	ESP_LOGI(TAG, "START MAIN");
+
 	/*meowchine1 allowed log*/
-	esp_log_level_set("*", ESP_LOG_ERROR);      // По умолчанию только ошибки
-	esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG); 
-	//esp_log_level_set("GATT", ESP_LOG_INFO);   
-	esp_log_level_set("HTTP", ESP_LOG_DEBUG); 
-	esp_log_level_set("DISP", ESP_LOG_DEBUG);  
+	esp_log_level_set("*", ESP_LOG_ERROR); // По умолчанию только ошибки
+	esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG);
+	// esp_log_level_set("GATT", ESP_LOG_INFO);
+	esp_log_level_set("HTTP", ESP_LOG_DEBUG);
+	esp_log_level_set("DISP", ESP_LOG_DEBUG);
 	esp_log_level_set("GATT", ESP_LOG_DEBUG);
 	esp_log_level_set("WALTER", ESP_LOG_DEBUG);
 	esp_log_level_set("WalterModem", ESP_LOG_DEBUG);
 	/*dimerm logs*/
-	//esp_log_level_set("ble_cent", ESP_LOG_DEBUG); 
-	 
-//	esp_log_level_set("aspep", ESP_LOG_DEBUG);
+	// esp_log_level_set("ble_cent", ESP_LOG_DEBUG);
+
+	//	esp_log_level_set("aspep", ESP_LOG_DEBUG);
 	esp_log_level_set("DATA", ESP_LOG_DEBUG);
 	esp_log_level_set("LTE", ESP_LOG_DEBUG);
 	esp_log_level_set("NETWORK", ESP_LOG_DEBUG);
-//	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
-//	esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
-//	esp_log_level_set("MEM", ESP_LOG_INFO);
-//	esp_log_level_set("UnixTime", ESP_LOG_INFO);
-//	esp_log_level_set("TIME", ESP_LOG_INFO);
-//	esp_log_level_set("CALIB", ESP_LOG_INFO);
-	//esp_log_level_set("MAXDATA", ESP_LOG_DEBUG);
-	//esp_log_level_set("esp_netif_handlers", ESP_LOG_WARN);
-	//esp_log_level_set("WIFI", ESP_LOG_WARN);
-	//esp_log_level_set("wifi", ESP_LOG_WARN);
-	//esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
-	//esp_log_level_set("event", ESP_LOG_WARN);
+	//	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
+	//	esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
+	//	esp_log_level_set("MEM", ESP_LOG_INFO);
+	//	esp_log_level_set("UnixTime", ESP_LOG_INFO);
+	//	esp_log_level_set("TIME", ESP_LOG_INFO);
+	//	esp_log_level_set("CALIB", ESP_LOG_INFO);
+	// esp_log_level_set("MAXDATA", ESP_LOG_DEBUG);
+	// esp_log_level_set("esp_netif_handlers", ESP_LOG_WARN);
+	// esp_log_level_set("WIFI", ESP_LOG_WARN);
+	// esp_log_level_set("wifi", ESP_LOG_WARN);
+	// esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
+	// esp_log_level_set("event", ESP_LOG_WARN);
 
 	// Memory usage debug
-	//ESP_LOGI("MEM", "Heap before CALIB init: %d", esp_get_free_heap_size());
-	//ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
-	//ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
-	
+	// ESP_LOGI("MEM", "Heap before CALIB init: %d", esp_get_free_heap_size());
+	// ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
+	// ESP_LOGI("MEM", "Largest DMA block: %d",
+	// heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+
 	init_timezone_texas_central();
 	my_gpio_init();
-	calib_init(); 
-	xTaskCreatePinnedToCore(guiTask, "gui", 8092 , NULL, 0, NULL, 1);
+	calib_init();
+	// xTaskCreatePinnedToCore(guiTask, "gui", 8092 , NULL, 0, NULL, 1);
 	mcp_uart_init();
-    xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3, NULL); 
-    ble_wifi_coex_init();  
-    lte_main();
-     
+	xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3,
+				NULL);
+
+	lte_main();
+	ble_wifi_coex_init();
+
+	BaseType_t xReturned =
+		xTaskCreate(call_update_wifi_credentials,
+					"call_update_wifi_credentials", 8192, NULL, 5, NULL);
+	if (xReturned != pdPASS) {
+		ESP_LOGE(TAG, "Failed to create call_update_wifi_credentials");
+	}
+	xReturned =
+		xTaskCreate(send_ble_task, "ble_sender_task", 8192, NULL, 5, NULL);
+	if (xReturned != pdPASS) {
+		ESP_LOGE(TAG, "Failed to create send_ble_task");
+	}
 }
 
 /* Creates a semaphore to handle concurrent call to lvgl stuff
@@ -171,7 +184,8 @@ static void guiTask(void *pvParameter) {
 	/* Initialize SPI or I2C bus used by the drivers */
 	lvgl_driver_init();
 
-	lv_color_t *buf1 =	heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_DMA);
+	lv_color_t *buf1 =
+		heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_DMA);
 
 	assert(buf1 != NULL);
 
@@ -207,7 +221,7 @@ static void guiTask(void *pvParameter) {
 
 #if defined CONFIG_DISPLAY_ORIENTATION_PORTRAIT ||                             \
 	defined CONFIG_DISPLAY_ORIENTATION_PORTRAIT_INVERTED
-	//disp_drv.rotated = 1;
+	// disp_drv.rotated = 1;
 #endif
 	// #mycode
 	disp_drv.hor_res = 800; // Set horizontal resolution (example)
@@ -241,10 +255,9 @@ static void guiTask(void *pvParameter) {
 	ESP_ERROR_CHECK(
 		esp_timer_start_periodic(periodic_timer, LV_TICK_PERIOD_MS * 1000));
 
-
 	/* Create the demo application */
 	create_demo_application();
-	
+
 	while (1) {
 		/* Delay 1 tick (assumes FreeRTOS tick is 10ms */
 		vTaskDelay(pdMS_TO_TICKS(10));

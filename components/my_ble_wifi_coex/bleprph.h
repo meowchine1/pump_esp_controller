@@ -11,4 +11,7 @@
 
 void ble_wifi_coex_init(void); 
 
+void call_update_wifi_credentials(void *arg);
+void send_ble_task(void *arg);
+
 #endif /* MAIN_BLEPRPH_H_ */
