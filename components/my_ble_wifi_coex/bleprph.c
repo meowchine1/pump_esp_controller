@@ -75,13 +75,13 @@ static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
 static uint8_t own_addr_type;
 wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list, uint16_t ap_count);
 extern bool send_ble_package;
- 
+
 // esp_err_t connect_to_wifi(const char *ssid, const char *password);
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
 void wifi_connect(void);
 // esp_err_t get_password_by_ssid(const char *ssid, char *password_out);
 // void tets_nvs(void);
-void wifi_init_sta(void); 
+void wifi_init_sta(void);
 EventGroupHandle_t s_wifi_event_group;
 static const char *TAG = "wifi_prph_coex";
 static int s_retry_num = 0;
@@ -99,8 +99,7 @@ void call_update_wifi_credentials(void *arg) {
 		ESP_LOGE(TAG, "Error in update_wifi_credentials");
 	}
 
-vTaskDelete(NULL);
-
+	vTaskDelete(NULL);
 }
 
 static void event_handler(void *arg, esp_event_base_t event_base,
@@ -609,23 +608,22 @@ void bleprph_host_task(void *param) {
 	nimble_port_run();
 	nimble_port_freertos_deinit();
 }
- 
+
 void send_ble_task(void *arg) {
 
 	while (1) {
 		if (send_ble_package) {
 			// Многоклиентский Notify
-			send_pumpData_bleNotify( );
+			send_pumpData_bleNotify();
 			// Отправка на чтение (если есть такая функция)
-			send_pumpData_bleRead( );
+			send_pumpData_bleRead();
 			send_ble_package = false;
 		}
-	} 
+		vTaskDelay(500);
+	}
 	// Удаляем задачу
 	vTaskDelete(NULL);
 }
-
- 
 
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count) {
 	wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
@@ -765,7 +763,7 @@ void ble_wifi_coex_init() {
 
 	/* XXX Need to have template for store */
 	ble_store_config_init();
-	nimble_port_freertos_init(bleprph_host_task); 
+	nimble_port_freertos_init(bleprph_host_task);
 
 #ifdef TEST_NVS
 	test_nvs_write_ONLY_FOR_TEST();
