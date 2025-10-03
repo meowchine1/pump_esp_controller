@@ -89,16 +89,21 @@ static int s_retry_num = 0;
 bool wifi_connected = false;
 
 void call_update_wifi_credentials(void *arg) {
-	server_data_t server_data;
-	memset(&server_data, 0, sizeof(server_data));
+	server_data_t *server_data = calloc(1, sizeof(server_data_t));
+	if (!server_data) {
+		ESP_LOGE(TAG, "No memory for server_data");
+		vTaskDelete(NULL);
+		return;
+	}
+	 
 
-	if (update_wifi_credentials(&server_data)) {
+	if (update_wifi_credentials(server_data)) {
 		got_credentials = true;
-		write_server_data_to_nvc(&server_data);
+		write_server_data_to_nvc(server_data);
 	} else {
 		ESP_LOGE(TAG, "Error in update_wifi_credentials");
 	}
-
+	free(server_data); 
 	vTaskDelete(NULL);
 }
 

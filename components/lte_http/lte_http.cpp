@@ -203,6 +203,10 @@ bool lteConnect() {
 	return waitForNetwork();
 }
 
+#include <memory>
+ 
+#define CTBUF_SIZE 32
+#define RESPBUF_SIZE 1024
 bool lte_http_get_all_server_data(server_data_t *server_data) {
 
 	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
@@ -215,14 +219,17 @@ bool lte_http_get_all_server_data(server_data_t *server_data) {
 	snprintf(url, sizeof(url), "%s%s", GET_STR_WALTER, mac_value);
 	ESP_LOGI(TAG, "Request URL: %s", url);
 
-	static WalterModemRsp rsp = {};
-	static char ctbuf[32];
-	static uint8_t respBuf[1024];
+	// === Выделение буферов в куче ===
+	WalterModemRsp *rsp = new WalterModemRsp();		// нули автоматически
+	char *ctbuf = new char[CTBUF_SIZE]();			// нули
+	uint8_t *respBuf = new uint8_t[RESPBUF_SIZE](); // нули 
 
 	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
-						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf,
-						 sizeof(ctbuf))) {
+						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, CTBUF_SIZE)) {
 		ESP_LOGE(TAG, "GET %s failed (query)", url);
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
 		return false;
 	}
 
@@ -231,17 +238,17 @@ bool lte_http_get_all_server_data(server_data_t *server_data) {
 	short attempts = MAX_RECEIVE_COUNT;
 	vTaskDelay(200);
 	while (attempts--) {
-		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, sizeof(respBuf),
-							  &rsp)) {
-			ESP_LOGI(TAG, "status code: %d", rsp.data.httpResponse.httpStatus);
+		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
+							  rsp)) {
+			ESP_LOGI(TAG, "status code: %d", rsp->data.httpResponse.httpStatus);
 			ESP_LOGI(TAG, "content type: %s", ctbuf);
 
 			// гарантируем, что JSON будет null-terminated
-			size_t len = strnlen((char *)respBuf, sizeof(respBuf));
-			if (len < sizeof(respBuf)) {
+			size_t len = strnlen((char *)respBuf, RESPBUF_SIZE);
+			if (len < RESPBUF_SIZE) {
 				respBuf[len] = '\0';
 			} else {
-				respBuf[sizeof(respBuf) - 1] = '\0';
+				respBuf[RESPBUF_SIZE - 1] = '\0';
 			}
 
 			ESP_LOGI(TAG, "response: %s", (char *)respBuf);
@@ -250,6 +257,9 @@ bool lte_http_get_all_server_data(server_data_t *server_data) {
 			cJSON *root = cJSON_Parse((char *)respBuf);
 			if (!root) {
 				ESP_LOGE(TAG, "JSON parse failed");
+				delete rsp;
+				delete[] ctbuf;
+				delete[] respBuf;
 				return false;
 			}
 
@@ -322,12 +332,19 @@ bool lte_http_get_all_server_data(server_data_t *server_data) {
 			}
 
 			cJSON_Delete(root);
+			delete rsp;
+			delete[] ctbuf;
+			delete[] respBuf;
 			return true;
 		}
 		vTaskDelay(pdMS_TO_TICKS(50));
 	}
 
 	ESP_LOGW(TAG, "GET %s no response", url);
+
+	delete rsp;
+	delete[] ctbuf;
+	delete[] respBuf;
 	return false;
 }
 
