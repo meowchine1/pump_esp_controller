@@ -362,8 +362,7 @@ void dataProc(void) {
 			UnixTime_count = 0;
 			if (format_time_mmddyyyy_hhmm_ampm(ui_data.unix_time, unix_time_str,
 											   sizeof(unix_time_str), true)) {
-				ESP_LOGI("TIME", "UnixTime  %d to %s", ui_data.unix_time,
-						 unix_time_str);
+				ESP_LOGI("TIME", "UnixTime  %d to %s", ui_data.unix_time, unix_time_str);
 				time_update_flag = 1;
 			} else {
 				ESP_LOGD("TIME", "Time Error");
