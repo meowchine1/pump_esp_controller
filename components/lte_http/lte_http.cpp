@@ -204,7 +204,7 @@ bool lteConnect() {
 }
 
 #include <memory>
- 
+
 #define CTBUF_SIZE 32
 #define RESPBUF_SIZE 1024
 bool lte_http_get_all_server_data(server_data_t *server_data) {
@@ -222,7 +222,7 @@ bool lte_http_get_all_server_data(server_data_t *server_data) {
 	// === Выделение буферов в куче ===
 	WalterModemRsp *rsp = new WalterModemRsp();		// нули автоматически
 	char *ctbuf = new char[CTBUF_SIZE]();			// нули
-	uint8_t *respBuf = new uint8_t[RESPBUF_SIZE](); // нули 
+	uint8_t *respBuf = new uint8_t[RESPBUF_SIZE](); // нули
 
 	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
 						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, CTBUF_SIZE)) {
@@ -349,9 +349,9 @@ bool lte_http_get_all_server_data(server_data_t *server_data) {
 }
 
 bool lte_http_rest_with_url(void) {
-	WalterModemRsp rsp = {};
-	char ctbuf[32];
-	char respBuf[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};
+	WalterModemRsp *rsp = new WalterModemRsp(); // нули автоматически
+	char *ctbuf = new char[32]();				// нули
+	uint8_t *respBuf = new uint8_t[MAX_HTTP_OUTPUT_BUFFER + 1](); // нули
 
 	// Формируем тело запроса
 	char body[128];
@@ -364,13 +364,15 @@ bool lte_http_rest_with_url(void) {
 							 (uint8_t *)body, strlen(body),	  // тело запроса
 							 WALTER_MODEM_HTTP_SEND_CMD_POST, // тип POST
 							 WALTER_MODEM_HTTP_POST_PARAM_JSON, ctbuf,
-							 sizeof(ctbuf),	  // буфер для content-type
-							 &rsp,			  // структура ответа
-							 nullptr, nullptr // без callback
-	);
+							 32,				// буфер для content-type
+							 rsp,				// структура ответа
+							 nullptr, nullptr); // без callback
 
 	if (!ok) {
 		ESP_LOGE(TAG, "POST %s failed (httpSend)", token);
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
 		return false;
 	}
 
@@ -378,17 +380,23 @@ bool lte_http_rest_with_url(void) {
 
 	short attempts = MAX_RECEIVE_COUNT;
 	while (attempts--) {
-		if (modem.httpDidRing(THINGSBOARD_PROFILE, (uint8_t *)respBuf,
-							  sizeof(respBuf), &rsp)) {
-			ESP_LOGI(TAG, "status code: %d", rsp.data.httpResponse.httpStatus);
+		if (modem.httpDidRing(THINGSBOARD_PROFILE, respBuf,
+							  MAX_HTTP_OUTPUT_BUFFER + 1, rsp)) {
+			ESP_LOGI(TAG, "status code: %d", rsp->data.httpResponse.httpStatus);
 			ESP_LOGI(TAG, "content type: %s", ctbuf);
 			ESP_LOGI(TAG, "response: %s", respBuf);
+			delete rsp;
+			delete[] ctbuf;
+			delete[] respBuf;
 			return true;
 		}
 		vTaskDelay(pdMS_TO_TICKS(SEND_DELAY_MS));
 	}
 
 	ESP_LOGW(TAG, "POST %s no response", token);
+	delete rsp;
+	delete[] ctbuf;
+	delete[] respBuf;
 	return false;
 }
 
