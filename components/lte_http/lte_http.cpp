@@ -59,6 +59,10 @@
 #include "lte_http.h"
 #include "pump_data.h"
 
+#include "esp_ota_ops.h"
+#include "esp_partition.h"
+#include "mbedtls/sha256.h"
+
 /**
  * @brief Cellular APN for SIM card. Leave empty to autodetect APN.
  */
@@ -235,8 +239,7 @@ bool lte_http_get_all_server_data(server_data_t *server_data) {
 
 	ESP_LOGI(TAG, "GET %s sent, waiting response...", url);
 
-	short attempts = MAX_RECEIVE_COUNT;
-	vTaskDelay(200);
+	short attempts = MAX_RECEIVE_COUNT; 
 	while (attempts--) {
 		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
 							  rsp)) {
@@ -400,7 +403,241 @@ bool lte_http_rest_with_url(void) {
 	return false;
 }
 
-extern "C" void lte_main() {
+#define OTA_BUFFER_SIZE 512
+#define PYTHON_SERVER_PROFILE 1
+#define OTA_PATH "/firmware.bin"
+// SHA256 ожидаемой прошивки
+const uint8_t expected_sha256[32] = {0x12, 0x34, 0x56, 0x78, /* … */ 0x90};
+
+// Проверка SHA256 OTA раздела
+bool verify_partition_sha256(const esp_partition_t *partition) {
+	mbedtls_sha256_context ctx;
+	mbedtls_sha256_init(&ctx);
+	mbedtls_sha256_starts(&ctx, 0);
+
+	uint8_t buf[OTA_BUFFER_SIZE];
+	size_t offset = 0;
+	esp_err_t err;
+
+	while (true) {
+		err = esp_partition_read(partition, offset, buf, sizeof(buf));
+		if (err != ESP_OK)
+			break;
+		mbedtls_sha256_update(&ctx, buf, sizeof(buf));
+		offset += sizeof(buf);
+	}
+
+	uint8_t calc[32];
+	mbedtls_sha256_finish(&ctx, calc);
+	mbedtls_sha256_free(&ctx);
+
+	return memcmp(calc, expected_sha256, 32) == 0;
+}
+
+#define update_firmwareCTBUF_SIZE 64
+#define OTA_BUFFER_SIZE 512
+
+void update_firmware_ota() {
+	ESP_LOGI(TAG, "Starting OTA via WalterModem...");
+
+	WalterModemRsp *rsp = new WalterModemRsp;
+	char *ctbuf = new char[update_firmwareCTBUF_SIZE](); // нули
+	uint8_t *respBuf = new uint8_t[OTA_BUFFER_SIZE]();	 // нули
+
+	// === Шаг 1. Отправляем HTTP GET на сервер прошивки ===
+	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, WALTER_GET_FIRMWARE,
+						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf,
+						 update_firmwareCTBUF_SIZE, nullptr, rsp)) {
+		ESP_LOGE(TAG, "HTTP GET failed");
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
+		return;
+	}
+
+	// === Шаг 2. Готовим OTA-раздел ===
+	const esp_partition_t *ota_partition =
+		esp_ota_get_next_update_partition(NULL);
+	if (!ota_partition) {
+		ESP_LOGE(TAG, "No OTA partition found");
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
+		return;
+	}
+
+	esp_ota_handle_t ota_handle;
+	if (esp_ota_begin(ota_partition, OTA_SIZE_UNKNOWN, &ota_handle) != ESP_OK) {
+		ESP_LOGE(TAG, "esp_ota_begin failed");
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
+		return;
+	}
+
+	// === Шаг 3. Читаем данные блоками ===
+	ESP_LOGI(TAG, "Receiving firmware data...");
+	size_t received = 0;
+	int attempts = 30; // таймаут, если данных нет долго
+
+	while (attempts--) {
+		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, OTA_BUFFER_SIZE,
+							  rsp)) {
+			size_t len = strnlen((char *)respBuf, OTA_BUFFER_SIZE);
+			if (len == 0) {
+				ESP_LOGW(TAG, "Empty data block received");
+				break;
+			}
+
+			if (esp_ota_write(ota_handle, respBuf, len) != ESP_OK) {
+				ESP_LOGE(TAG, "esp_ota_write failed");
+				esp_ota_end(ota_handle);
+				delete rsp;
+				delete[] ctbuf;
+				delete[] respBuf;
+				return;
+			}
+
+			received += len;
+			ESP_LOGI(TAG, "Received %u bytes total", (unsigned)received);
+		} else {
+			vTaskDelay(pdMS_TO_TICKS(50)); // ждём ответа
+		}
+	}
+
+	ESP_LOGI(TAG, "Total received firmware size: %u bytes", (unsigned)received);
+
+	// === Шаг 4. Завершение OTA ===
+	if (esp_ota_end(ota_handle) != ESP_OK) {
+		ESP_LOGE(TAG, "esp_ota_end failed");
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
+		return;
+	}
+
+	// === Шаг 5. Проверка SHA256 ===
+	if (!verify_partition_sha256(ota_partition)) {
+		ESP_LOGE(TAG, "SHA256 mismatch, aborting OTA");
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
+		return;
+	}
+
+	// === Шаг 6. Установка раздела для загрузки ===
+	if (esp_ota_set_boot_partition(ota_partition) != ESP_OK) {
+		ESP_LOGE(TAG, "esp_ota_set_boot_partition failed");
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
+		return;
+	}
+
+	ESP_LOGI(TAG, "OTA complete, restarting...");
+	delete rsp;
+	delete[] ctbuf;
+	delete[] respBuf;
+
+	esp_restart();
+}
+
+#define check_serverCTBUF_SIZE 64
+#define check_serverRESPBUF_SIZE 512
+extern char version_from_nvs[50];
+// char version_from_nvs[50];
+// int nvc_write_new_version(const char *version_str);
+// int nvc_get_actual_version(char *bufout, size_t buf_size);
+bool check_server_for_update() {
+	ESP_LOGI(TAG, "Checking server for firmware update...");
+
+	WalterModemRsp *rsp = new WalterModemRsp;
+	char *ctbuf = new char[check_serverCTBUF_SIZE]();
+	uint8_t *respBuf = new uint8_t[check_serverRESPBUF_SIZE]();
+
+	// === 1. Отправляем GET-запрос на сервер версии ===
+	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, WALTER_GET_VERSION,
+						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf,
+						 check_serverCTBUF_SIZE, nullptr, rsp)) {
+		ESP_LOGE(TAG, "HTTP query failed");
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
+		return false;
+	}
+
+	int attempts = 10;
+	bool success = false;
+
+	while (attempts--) {
+		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf,
+							  check_serverRESPBUF_SIZE, rsp)) {
+			ESP_LOGI(TAG, "HTTP status: %d", rsp->data.httpResponse.httpStatus);
+			ESP_LOGI(TAG, "Content-Type: %s", ctbuf);
+
+			size_t len = strnlen((char *)respBuf, check_serverRESPBUF_SIZE);
+			if (len < check_serverRESPBUF_SIZE)
+				respBuf[len] = '\0';
+			else
+				respBuf[RESPBUF_SIZE - 1] = '\0';
+
+			ESP_LOGI(TAG, "Response: %s", (char *)respBuf);
+
+			// === 2. Парсим JSON ===
+			cJSON *root = cJSON_Parse((char *)respBuf);
+			if (!root) {
+				ESP_LOGE(TAG, "JSON parse failed");
+				break;
+			}
+
+			cJSON *ver = cJSON_GetObjectItem(root, "version");
+			if (!ver || !cJSON_IsString(ver)) {
+				ESP_LOGE(TAG, "No 'version' field in JSON");
+				cJSON_Delete(root);
+				break;
+			}
+
+			const char *server_version = ver->valuestring;
+			ESP_LOGI(TAG, "Server firmware version: %s", server_version);
+
+			// === 3. Сравнение версий ===
+			     
+			if (strcmp(server_version, version_from_nvs) != 0) {
+				ESP_LOGI(TAG, "Update available: %s -> %s", current_version,
+						 server_version);
+				success = true;
+			} else {
+				ESP_LOGI(TAG, "Firmware is up-to-date (%s)", current_version);
+			}
+
+			cJSON_Delete(root);
+			break;
+		}
+		vTaskDelay(pdMS_TO_TICKS(50));
+	}
+
+	delete rsp;
+	delete[] ctbuf;
+	delete[] respBuf;
+
+	return success;
+}
+
+// Задача проверки обновлений
+void check_ota_updates_task(void *pvParameter) {
+	while (true) {
+		ESP_LOGI(TAG, "Checking for OTA updates...");
+		if (check_server_for_update()) { // реализуй проверку версии на сервере
+			ESP_LOGI(TAG, "Update available! Starting OTA...");
+			update_firmware_ota();
+		} else {
+			ESP_LOGI(TAG, "No updates available.");
+		}
+		vTaskDelay(pdMS_TO_TICKS(10000)); // проверка каждые 10 секунд
+	}
+}
+
+extern "C" bool lte_main() {
 	ESP_LOGI(TAG, "WalterModem http example v1.0.0");
 	esp_read_mac(dataBuf, ESP_MAC_WIFI_STA);
 	ESP_LOGI(TAG, "Walter's MAC is: %02X:%02X:%02X:%02X:%02X:%02X", dataBuf[0],
@@ -411,11 +648,13 @@ extern "C" void lte_main() {
 		ESP_LOGI(TAG, "Successfully initialized modem");
 	} else {
 		ESP_LOGE(TAG, "Could not initialize modem");
+		return false;
 	}
 
 	/* Connect the modem to the lte network */
 	if (!lteConnect()) {
 		ESP_LOGE(TAG, "Could Not Connect to LTE");
+		return false;
 	}
 
 	ESP_LOGI(TAG,
@@ -428,12 +667,17 @@ extern "C" void lte_main() {
 	if (!modem.httpConfigProfile(PYTHON_SERVER_PROFILE, LTE_PYTHON_SERVER_NAME,
 								 LTE_PYTHON_SERVER_PORT)) {
 		ESP_LOGE(TAG, "Could not configure the PYTHON_SERVER_PROFILE");
+		return false;
 	}
+
+	xTaskCreate(check_ota_updates_task, "check_ota_updates_task", 8192, NULL, 5,
+				NULL);
 
 	if (!modem.httpConfigProfile(THINGSBOARD_PROFILE,
 								 LTE_THINGSBOARD_SERVER_NAME,
 								 LTE_THINGSBOARD_SERVER_PORT)) {
 		ESP_LOGE(TAG, "Could not configure the THINGSBOARD_PROFILE");
+		return false;
 	}
 
 	ESP_LOGI(TAG, "LTE modem initialized and HTTP profile configured");
