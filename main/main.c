@@ -118,7 +118,7 @@ void app_main() {
 	esp_log_level_set("HTTP", ESP_LOG_DEBUG);
 	esp_log_level_set("DISP", ESP_LOG_DEBUG);
 	esp_log_level_set("GATT", ESP_LOG_DEBUG);
-	esp_log_level_set("WALTER", ESP_LOG_DEBUG);
+	// esp_log_level_set("WALTER", ESP_LOG_DEBUG);
 	esp_log_level_set("WalterModem", ESP_LOG_DEBUG);
 	/*dimerm logs*/
 	// esp_log_level_set("ble_cent", ESP_LOG_DEBUG);
@@ -131,7 +131,7 @@ void app_main() {
 	//	esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MEM", ESP_LOG_INFO);
 	//	esp_log_level_set("UnixTime", ESP_LOG_INFO);
-	//	esp_log_level_set("TIME", ESP_LOG_INFO);
+	esp_log_level_set("TIME", ESP_LOG_INFO);
 	//	esp_log_level_set("CALIB", ESP_LOG_INFO);
 	// esp_log_level_set("MAXDATA", ESP_LOG_DEBUG);
 	// esp_log_level_set("esp_netif_handlers", ESP_LOG_WARN);
@@ -161,12 +161,12 @@ void app_main() {
 
 	BaseType_t xReturned =
 		xTaskCreate(call_update_wifi_credentials,
-					"call_update_wifi_credentials", 8192, NULL, 5, NULL);
+					"call_update_wifi_credentials", 10000, NULL, 5, NULL);
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create call_update_wifi_credentials");
 	}
 	xReturned =
-		xTaskCreate(send_ble_task, "ble_sender_task", 8192, NULL, 5, NULL);
+		xTaskCreate(send_ble_task, "ble_sender_task", 6200, NULL, 5, NULL);
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create send_ble_task");
 	}
