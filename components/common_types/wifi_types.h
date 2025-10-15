@@ -27,7 +27,14 @@ extern "C" {
 #define GET_STR_WALTER "/api?mac="
   
 
-#define  WALTER_GET_VERSION "/version"
+#define GET_LAST_FIRMWARE_VERSION "/last_firmware_version"
+#define GET_LAST_FIRMWARE "/last_firmware"
+#define LAST_FIRMWARE_VERSION_CTBUF_SIZE 64
+#define LAST_FIRMWARE_VERSION_RESPBUF_SIZE 512
+#define OTA_BUFFER_SIZE 512
+
+#define LAST_FIRMWARE_CTBUF_SIZE 64
+#define LAST_FIRMWARE_RESPBUF_SIZE 512
 
 #define GET_STR_ORBIC "http://162.214.96.65:8000/api?mac="
 #define PYTHON_SERVER_HOST "162.214.96.65"

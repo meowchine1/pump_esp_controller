@@ -1,25 +1,27 @@
 /*
- * nvc.c
+ * my_nvs.c
  *
  *  Created on: 5 авг. 2025 г.
  *      Author: katev
  */
-#include "nvc.h"
+#include "my_nvs.h"
+
 #include "esp_log.h"
 #include "nvs_flash.h"
 #include <stdint.h>
 
-#define SERVER_DATA_NAMESPACE "nvc"
-#define WIFI_NAMESPACE "wifi_nvs"
+#define NVS_NAMESPACE "nvs"
 #define WIFI_KEY_SSID "ssid"
 #define WIFI_KEY_PASS "pass"
 #define PASSWORD_MAXLEN 32
-#define VERSION_NAMESPACE "v_nsp"
+#define FIRMWARE_VERSION_KEY "version"
 
-static const char *TAG = "NVC";
+static const char *TAG = "NVS";
+extern char version_from_nvs[15];
+
 int save_wifi_credentials(const char *ssid, const char *password) {
 	nvs_handle_t nvs;
-	esp_err_t err = nvs_open(WIFI_NAMESPACE, NVS_READWRITE, &nvs);
+	esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &nvs);
 	if (err != ESP_OK) {
 		ESP_LOGE(TAG, "Ошибка открытия NVS: %s", esp_err_to_name(err));
 		return err;
@@ -49,12 +51,11 @@ int save_wifi_credentials(const char *ssid, const char *password) {
 	nvs_close(nvs);
 	return err;
 }
-
-// Загрузка SSID и пароля из NVS
+ 
 int load_wifi_credentials(char *ssid_out, size_t ssid_size, char *pass_out,
 						  size_t pass_size) {
 	nvs_handle_t nvs;
-	esp_err_t err = nvs_open(WIFI_NAMESPACE, NVS_READONLY, &nvs);
+	esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READONLY, &nvs);
 	if (err != ESP_OK) {
 		ESP_LOGE(TAG, "Ошибка открытия NVS: %s", esp_err_to_name(err));
 		return err;
@@ -88,7 +89,7 @@ void reset_all_nvs() {
 
 int get_password_by_ssid(const char *ssid, char *password_out) {
 	nvs_handle_t nvs;
-	esp_err_t err = nvs_open(WIFI_NAMESPACE, NVS_READONLY, &nvs);
+	esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READONLY, &nvs);
 	if (err != ESP_OK) {
 		ESP_LOGE(TAG, "Ошибка открытия NVS: %s", esp_err_to_name(err));
 		return err;
@@ -143,14 +144,14 @@ esp_err_t write_to_nvc(nvs_handle_t nvs, const char *key, const char *data) {
 	return err;
 }
 
-int nvc_write_new_version(const char *version_str) {
+int nvs_write_new_version(const char *version_str) {
 	if (!version_str) {
 		ESP_LOGE(TAG, "Передана пустая строка версии");
 		return ESP_ERR_INVALID_ARG;
 	}
 
 	nvs_handle_t nvs;
-	esp_err_t err = nvs_open(VERSION_NAMESPACE, NVS_READWRITE, &nvs);
+	esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &nvs);
 	if (err != ESP_OK) {
 		ESP_LOGE(TAG, "Ошибка открытия NVS: %s", esp_err_to_name(err));
 		return err;
@@ -175,25 +176,27 @@ int nvc_write_new_version(const char *version_str) {
 	return err;
 }
 
-int nvc_get_actual_version(char *bufout, size_t buf_size) {
-	if (!bufout || buf_size == 0) {
-		ESP_LOGE(TAG, "Некорректный буфер для чтения версии");
+int nvs_get_firmware_version() {
+	size_t buf_size = sizeof(version_from_nvs);
+	if (buf_size == 0) {
+		ESP_LOGE(TAG, "Некорректный буфер для хранения версии ПО");
 		return ESP_ERR_INVALID_ARG;
 	}
 
 	nvs_handle_t nvs;
-	esp_err_t err = nvs_open(VERSION_NAMESPACE, NVS_READONLY, &nvs);
+	esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READONLY, &nvs);
 	if (err != ESP_OK) {
 		ESP_LOGE(TAG, "Ошибка открытия NVS: %s", esp_err_to_name(err));
 		return err;
 	}
 
-	size_t required_size = buf_size;
-	err = nvs_get_str(nvs, "version", bufout, &required_size);
+	size_t required_size =
+		buf_size; // if buf size smaller than data the variable
+	err = nvs_get_str(nvs, "version", version_from_nvs, &required_size);
 
 	switch (err) {
 	case ESP_OK:
-		ESP_LOGI(TAG, "Текущая версия прошивки: %s", bufout);
+		ESP_LOGI(TAG, "Текущая версия ПО: %s", version_from_nvs);
 		break;
 	case ESP_ERR_NVS_NOT_FOUND:
 		ESP_LOGW(TAG, "Версия не найдена в NVS");
@@ -210,45 +213,3 @@ int nvc_get_actual_version(char *bufout, size_t buf_size) {
 	nvs_close(nvs);
 	return err;
 }
-
-extern char  version_from_nvs[50];
-
-int nvc_init(){
-	nvc_get_actual_version(version_from_nvs);
-	
-}
-/*esp_err_t write_server_data_to_nvc(server_data_t *server_data) {
-	nvs_handle_t nvs;
-	esp_err_t err = nvs_open(SERVER_DATA_NAMESPACE, NVS_READWRITE, &nvs);
-	if (err != ESP_OK) {
-		ESP_LOGE(TAG, "Ошибка открытия NVS: %s", esp_err_to_name(err));
-		return err;
-	}
-
-	esp_err_t res;
-	res = write_to_nvc(nvs, "location", server_data->location);
-	if (res != ESP_OK) goto fail;
-	res = write_to_nvc(nvs, "mac_val", server_data->mac_val);
-	if (res != ESP_OK) goto fail;
-	res = write_to_nvc(nvs, "pumpname", server_data->pumpname);
-	if (res != ESP_OK) goto fail;
-	res = write_to_nvc(nvs, "sernum", server_data->sernum);
-	if (res != ESP_OK) goto fail;
-	res = write_to_nvc(nvs, "token", server_data->token);
-	if (res != ESP_OK) goto fail;
-
-	err = nvs_commit(nvs);
-	if (err != ESP_OK) {
-		ESP_LOGE(TAG, "Ошибка коммита NVS: %s", esp_err_to_name(err));
-	} else {
-		ESP_LOGI(TAG, "Данные успешно сохранены в NVS");
-	}
-
-	nvs_close(nvs);
-	return err;
-
-fail:
-	ESP_LOGE(TAG, "Ошибка записи ключа: %s", esp_err_to_name(res));
-	nvs_close(nvs);
-	return res;
-}*/

@@ -9,7 +9,7 @@ set(requires
 	my_ble_wifi_coex
 	my_http
 	lte_http 
-	nvc
+	my_nvs
 	#esp_stubs 
     esp_event 
     esp-tls 

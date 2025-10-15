@@ -1,7 +1,8 @@
+# ESP-IDF Partition Table
 # Name,   Type, SubType, Offset,  Size, Flags
-# Note: если загрузчик увеличен — проверь оффсеты
-nvs,      data, nvs,     ,         0x6000,
-phy_init, data, phy,     ,         0x1000,
-factory,  app,  factory, ,         3500K,
-storage,  data, spiffs,  ,         3500K,
-wifi_nvs, data, nvs,   ,         0x10000,
+nvs,data,nvs,     ,0x6000,
+phy_init,data,phy,     ,0x1000,
+storage,data,spiffs,  ,3500K,
+otadata,data,ota,,0x2000,
+ota_0,app,ota_0,,0x200000,
+ota_1,app,ota_1,,0x200000,

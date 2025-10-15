@@ -69,7 +69,7 @@ char mac_value[18];
 char token[64];
 
 
-char  version_from_nvs[50];
+char version_from_nvs[15] = {0};
  //int32_t PWR = 0; 
  uint16_t mc_reg_name;
 //uint16_t temp_pressure = 0;

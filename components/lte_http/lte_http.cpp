@@ -55,13 +55,16 @@
 #include "WalterModem.h"
 #include "cJSON.h"
 #include "esp_mac.h"
-#include "hal/uart_types.h"
-#include "lte_http.h"
-#include "pump_data.h"
-
 #include "esp_ota_ops.h"
 #include "esp_partition.h"
+#include "hal/uart_types.h"
+#include "lte_http.h"
 #include "mbedtls/sha256.h"
+#include <memory>
+#include "miniz_zip.h"
+
+#include "my_nvs.h"
+#include "pump_data.h"
 
 /**
  * @brief Cellular APN for SIM card. Leave empty to autodetect APN.
@@ -206,9 +209,7 @@ bool lteConnect() {
 
 	return waitForNetwork();
 }
-
-#include <memory>
-
+ 
 #define CTBUF_SIZE 32
 #define RESPBUF_SIZE 1024
 bool lte_http_get_all_server_data(server_data_t *server_data) {
@@ -239,7 +240,7 @@ bool lte_http_get_all_server_data(server_data_t *server_data) {
 
 	ESP_LOGI(TAG, "GET %s sent, waiting response...", url);
 
-	short attempts = MAX_RECEIVE_COUNT; 
+	short attempts = MAX_RECEIVE_COUNT;
 	while (attempts--) {
 		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
 							  rsp)) {
@@ -403,7 +404,6 @@ bool lte_http_rest_with_url(void) {
 	return false;
 }
 
-#define OTA_BUFFER_SIZE 512
 #define PYTHON_SERVER_PROFILE 1
 #define OTA_PATH "/firmware.bin"
 // SHA256 ожидаемой прошивки
@@ -433,21 +433,24 @@ bool verify_partition_sha256(const esp_partition_t *partition) {
 
 	return memcmp(calc, expected_sha256, 32) == 0;
 }
-
-#define update_firmwareCTBUF_SIZE 64
-#define OTA_BUFFER_SIZE 512
-
+#define OTA_ZIP_MAX_SIZE (1024 * 1024)		 // 1 MB (размер получаемого zip)
+#define OTA_UNZIP_MAX_SIZE (3 * 1024 * 1024) // 3 MB (распакованный объём)
+#define FIRMWARE_FILENAME_SUFFIX "_firmware.bin"
+#define BOOTLOADER_FILENAME_SUFFIX "_bootloader.bin"
+#define PARTITION_FILENAME_SUFFIX "_partition_table.bin"
 void update_firmware_ota() {
 	ESP_LOGI(TAG, "Starting OTA via WalterModem...");
 
 	WalterModemRsp *rsp = new WalterModemRsp;
-	char *ctbuf = new char[update_firmwareCTBUF_SIZE](); // нули
-	uint8_t *respBuf = new uint8_t[OTA_BUFFER_SIZE]();	 // нули
+	char *ctbuf = new char[LAST_FIRMWARE_CTBUF_SIZE]();
+	uint8_t *respBuf = new uint8_t[OTA_ZIP_MAX_SIZE]();
 
-	// === Шаг 1. Отправляем HTTP GET на сервер прошивки ===
-	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, WALTER_GET_FIRMWARE,
+	// === 1. Загрузка ZIP ===
+	ESP_LOGI(TAG, "Downloading ZIP firmware package...");
+
+	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, GET_LAST_FIRMWARE,
 						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf,
-						 update_firmwareCTBUF_SIZE, nullptr, rsp)) {
+						 LAST_FIRMWARE_CTBUF_SIZE, nullptr, rsp)) {
 		ESP_LOGE(TAG, "HTTP GET failed");
 		delete rsp;
 		delete[] ctbuf;
@@ -455,11 +458,91 @@ void update_firmware_ota() {
 		return;
 	}
 
-	// === Шаг 2. Готовим OTA-раздел ===
+	size_t total_size = rsp->data.httpResponse.contentLength;
+	if (total_size == 0 || total_size > OTA_ZIP_MAX_SIZE) {
+		ESP_LOGE(TAG, "Invalid content length: %u bytes", (unsigned)total_size);
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
+		return;
+	}
+
+	size_t received = 0;
+	int timeout = 100;
+	while (timeout-- && received < total_size) {
+		int len = modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf + received,
+									OTA_ZIP_MAX_SIZE - received, rsp);
+		if (len > 0) {
+			received += len;
+			ESP_LOGI(TAG, "Received %u / %u bytes", (unsigned)received,
+					 (unsigned)total_size);
+		} else {
+			vTaskDelay(pdMS_TO_TICKS(50));
+		}
+	}
+
+	if (received < total_size) {
+		ESP_LOGE(TAG,
+				 "Download incomplete: received %u bytes, expected %u bytes",
+				 (unsigned)received, (unsigned)total_size);
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
+		return;
+	}
+
+	ESP_LOGI(TAG, "ZIP total size: %u bytes", (unsigned)received);
+
+	// === 2. Распаковка ZIP ===
+	mz_zip_archive zip;
+	memset(&zip, 0, sizeof(zip));
+	if (!mz_zip_reader_init_mem(&zip, respBuf, received, 0)) {
+		ESP_LOGE(TAG, "Failed to init ZIP reader");
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
+		return;
+	}
+
+	void *firmware_data = nullptr;
+	size_t firmware_size = 0;
+	char filename[128];
+
+	int num_files = (int)mz_zip_reader_get_num_files(&zip);
+	ESP_LOGI(TAG, "ZIP contains %d files", num_files);
+
+	for (int i = 0; i < num_files; i++) {
+		mz_zip_reader_get_filename(&zip, i, filename, sizeof(filename));
+		ESP_LOGI(TAG, "Found file: %s", filename);
+
+		if (strstr(filename, FIRMWARE_FILENAME_SUFFIX)) {
+			firmware_data =
+				mz_zip_reader_extract_to_heap(&zip, i, &firmware_size, 0);
+			ESP_LOGI(TAG, "Extracted firmware (%u bytes)",
+					 (unsigned)firmware_size);
+		} else if (strstr(filename, BOOTLOADER_FILENAME_SUFFIX)) {
+			ESP_LOGI(TAG, "Skipping bootloader: %s", filename);
+		} else if (strstr(filename, PARTITION_FILENAME_SUFFIX)) {
+			ESP_LOGI(TAG, "Skipping partition table: %s", filename);
+		}
+	}
+
+	mz_zip_reader_end(&zip);
+
+	if (!firmware_data || firmware_size == 0) {
+		ESP_LOGE(TAG, "Firmware file not found or empty in ZIP");
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
+		return;
+	}
+
+	// === 3. OTA обновление ===
 	const esp_partition_t *ota_partition =
 		esp_ota_get_next_update_partition(NULL);
 	if (!ota_partition) {
 		ESP_LOGE(TAG, "No OTA partition found");
+		free(firmware_data);
 		delete rsp;
 		delete[] ctbuf;
 		delete[] respBuf;
@@ -469,45 +552,25 @@ void update_firmware_ota() {
 	esp_ota_handle_t ota_handle;
 	if (esp_ota_begin(ota_partition, OTA_SIZE_UNKNOWN, &ota_handle) != ESP_OK) {
 		ESP_LOGE(TAG, "esp_ota_begin failed");
+		free(firmware_data);
 		delete rsp;
 		delete[] ctbuf;
 		delete[] respBuf;
 		return;
 	}
 
-	// === Шаг 3. Читаем данные блоками ===
-	ESP_LOGI(TAG, "Receiving firmware data...");
-	size_t received = 0;
-	int attempts = 30; // таймаут, если данных нет долго
-
-	while (attempts--) {
-		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, OTA_BUFFER_SIZE,
-							  rsp)) {
-			size_t len = strnlen((char *)respBuf, OTA_BUFFER_SIZE);
-			if (len == 0) {
-				ESP_LOGW(TAG, "Empty data block received");
-				break;
-			}
-
-			if (esp_ota_write(ota_handle, respBuf, len) != ESP_OK) {
-				ESP_LOGE(TAG, "esp_ota_write failed");
-				esp_ota_end(ota_handle);
-				delete rsp;
-				delete[] ctbuf;
-				delete[] respBuf;
-				return;
-			}
-
-			received += len;
-			ESP_LOGI(TAG, "Received %u bytes total", (unsigned)received);
-		} else {
-			vTaskDelay(pdMS_TO_TICKS(50)); // ждём ответа
-		}
+	if (esp_ota_write(ota_handle, firmware_data, firmware_size) != ESP_OK) {
+		ESP_LOGE(TAG, "esp_ota_write failed");
+		esp_ota_end(ota_handle);
+		free(firmware_data);
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
+		return;
 	}
 
-	ESP_LOGI(TAG, "Total received firmware size: %u bytes", (unsigned)received);
+	free(firmware_data);
 
-	// === Шаг 4. Завершение OTA ===
 	if (esp_ota_end(ota_handle) != ESP_OK) {
 		ESP_LOGE(TAG, "esp_ota_end failed");
 		delete rsp;
@@ -516,16 +579,6 @@ void update_firmware_ota() {
 		return;
 	}
 
-	// === Шаг 5. Проверка SHA256 ===
-	if (!verify_partition_sha256(ota_partition)) {
-		ESP_LOGE(TAG, "SHA256 mismatch, aborting OTA");
-		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
-		return;
-	}
-
-	// === Шаг 6. Установка раздела для загрузки ===
 	if (esp_ota_set_boot_partition(ota_partition) != ESP_OK) {
 		ESP_LOGE(TAG, "esp_ota_set_boot_partition failed");
 		delete rsp;
@@ -534,32 +587,25 @@ void update_firmware_ota() {
 		return;
 	}
 
-	ESP_LOGI(TAG, "OTA complete, restarting...");
+	ESP_LOGI(TAG, "OTA update completed successfully. Rebooting...");
 	delete rsp;
 	delete[] ctbuf;
 	delete[] respBuf;
-
 	esp_restart();
 }
 
-#define check_serverCTBUF_SIZE 64
-#define check_serverRESPBUF_SIZE 512
-extern char version_from_nvs[50];
-// char version_from_nvs[50];
-// int nvc_write_new_version(const char *version_str);
-// int nvc_get_actual_version(char *bufout, size_t buf_size);
+extern char version_from_nvs[15];
 bool check_server_for_update() {
 	ESP_LOGI(TAG, "Checking server for firmware update...");
 
 	WalterModemRsp *rsp = new WalterModemRsp;
-	char *ctbuf = new char[check_serverCTBUF_SIZE]();
-	uint8_t *respBuf = new uint8_t[check_serverRESPBUF_SIZE]();
+	char *ctbuf = new char[LAST_FIRMWARE_VERSION_CTBUF_SIZE]();
+	uint8_t *respBuf = new uint8_t[LAST_FIRMWARE_VERSION_RESPBUF_SIZE]();
 
-	// === 1. Отправляем GET-запрос на сервер версии ===
-	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, WALTER_GET_VERSION,
+	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, GET_LAST_FIRMWARE_VERSION,
 						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf,
-						 check_serverCTBUF_SIZE, nullptr, rsp)) {
-		ESP_LOGE(TAG, "HTTP query failed");
+						 LAST_FIRMWARE_VERSION_CTBUF_SIZE, nullptr, rsp)) {
+		ESP_LOGE(TAG, "GET_LAST_FIRMWARE_VERSION HTTP query failed");
 		delete rsp;
 		delete[] ctbuf;
 		delete[] respBuf;
@@ -571,12 +617,13 @@ bool check_server_for_update() {
 
 	while (attempts--) {
 		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf,
-							  check_serverRESPBUF_SIZE, rsp)) {
+							  LAST_FIRMWARE_VERSION_RESPBUF_SIZE, rsp)) {
 			ESP_LOGI(TAG, "HTTP status: %d", rsp->data.httpResponse.httpStatus);
 			ESP_LOGI(TAG, "Content-Type: %s", ctbuf);
 
-			size_t len = strnlen((char *)respBuf, check_serverRESPBUF_SIZE);
-			if (len < check_serverRESPBUF_SIZE)
+			size_t len =
+				strnlen((char *)respBuf, LAST_FIRMWARE_VERSION_RESPBUF_SIZE);
+			if (len < LAST_FIRMWARE_VERSION_RESPBUF_SIZE)
 				respBuf[len] = '\0';
 			else
 				respBuf[RESPBUF_SIZE - 1] = '\0';
@@ -598,16 +645,49 @@ bool check_server_for_update() {
 			}
 
 			const char *server_version = ver->valuestring;
-			ESP_LOGI(TAG, "Server firmware version: %s", server_version);
+			ESP_LOGI(TAG, "Server firmware version: %s  version_from_nvs %s",
+					 server_version, version_from_nvs);
 
 			// === 3. Сравнение версий ===
-			     
+
 			if (strcmp(server_version, version_from_nvs) != 0) {
-				ESP_LOGI(TAG, "Update available: %s -> %s", current_version,
-						 server_version);
-				success = true;
+				int s_major = 0, s_minor = 0, s_patch = 0;
+				int n_major = 0, n_minor = 0, n_patch = 0;
+
+				// Парсим строки версий (ожидается формат "X.Y.Z")
+				if (sscanf(server_version, "%d.%d.%d", &s_major, &s_minor,
+						   &s_patch) == 3 &&
+					sscanf(version_from_nvs, "%d.%d.%d", &n_major, &n_minor,
+						   &n_patch) == 3) {
+
+					bool update_required = false;
+
+					if (s_major > n_major)
+						update_required = true;
+					else if (s_major == n_major && s_minor > n_minor)
+						update_required = true;
+					else if (s_major == n_major && s_minor == n_minor &&
+							 s_patch > n_patch)
+						update_required = true;
+
+					if (update_required) {
+						nvs_write_new_version(server_version);
+						ESP_LOGI(TAG, "Update available: %s -> %s",
+								 version_from_nvs, server_version);
+						success = true;
+					} else {
+						ESP_LOGI(TAG, "Firmware is up-to-date (%s)",
+								 version_from_nvs);
+					}
+
+				} else {
+					ESP_LOGW(TAG,
+							 "Invalid version format: server='%s', nvs='%s'",
+							 server_version, version_from_nvs);
+				}
+
 			} else {
-				ESP_LOGI(TAG, "Firmware is up-to-date (%s)", current_version);
+				ESP_LOGI(TAG, "Firmware is up-to-date (%s)", version_from_nvs);
 			}
 
 			cJSON_Delete(root);
@@ -627,7 +707,7 @@ bool check_server_for_update() {
 void check_ota_updates_task(void *pvParameter) {
 	while (true) {
 		ESP_LOGI(TAG, "Checking for OTA updates...");
-		if (check_server_for_update()) { // реализуй проверку версии на сервере
+		if (check_server_for_update()) {
 			ESP_LOGI(TAG, "Update available! Starting OTA...");
 			update_firmware_ota();
 		} else {
@@ -635,6 +715,24 @@ void check_ota_updates_task(void *pvParameter) {
 		}
 		vTaskDelay(pdMS_TO_TICKS(10000)); // проверка каждые 10 секунд
 	}
+	vTaskDelete(NULL);
+}
+
+void lte_http_sender_task(void *arg) {
+	ESP_LOGI(TAG, "http_sender_task start");
+	lte_http_rest_with_url();
+	vTaskDelete(NULL);
+}
+
+int run_lte_http_task(void) {
+	BaseType_t xReturned = xTaskCreate(
+		lte_http_sender_task, "lte_http_sender_task", 8192, NULL, 5, NULL);
+	if (xReturned != pdPASS) {
+		ESP_LOGE(TAG, "Failed to create HTTP http_sender_task %d", xReturned);
+		return 1;
+	}
+
+	return 0;
 }
 
 extern "C" bool lte_main() {
@@ -681,29 +779,6 @@ extern "C" bool lte_main() {
 	}
 
 	ESP_LOGI(TAG, "LTE modem initialized and HTTP profile configured");
-}
 
-/*
-CONFIG(LTE_THINGSBOARD_SERVER_NAME, const char* , THINGSBOARD_HOST)
-CONFIG_UINT16(LTE_THINGSBOARD_SERVER_PORT, 80)
-
-CONFIG(LTE_PYTHON_SERVER_NAME, const char* , PYTHON_SERVER_HOST)
-CONFIG_UINT16(LTE_PYTHON_SERVER_PORT, PYTHON_SERVER_PORT)
-*/
-
-void lte_http_sender_task(void *arg) {
-	ESP_LOGI(TAG, "http_sender_task start");
-	lte_http_rest_with_url();
-	vTaskDelete(NULL);
-}
-
-int run_lte_http_task(void) {
-	BaseType_t xReturned = xTaskCreate(
-		lte_http_sender_task, "lte_http_sender_task", 8192, NULL, 5, NULL);
-	if (xReturned != pdPASS) {
-		ESP_LOGE(TAG, "Failed to create HTTP http_sender_task %d", xReturned);
-		return 1;
-	}
-
-	return 0;
+	return true;
 }

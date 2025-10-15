@@ -34,12 +34,12 @@
 #include "lwip/sys.h"
 #include "networkInterface.h"
 
-#include "nvc.h"
 #include "ping/ping_sock.h"
 #include "pump_data.h"
 #include <stdbool.h>
 #include <string.h>
 
+#include "my_nvs.h"
 #include "gatt_svr.h"
 /*
 You should define in sdkconfig this parameters:
@@ -99,7 +99,7 @@ void call_update_wifi_credentials(void *arg) {
 
 	if (update_wifi_credentials(server_data)) {
 		got_credentials = true;
-		write_server_data_to_nvc(server_data);
+		
 	} else {
 		ESP_LOGE(TAG, "Error in update_wifi_credentials");
 	}

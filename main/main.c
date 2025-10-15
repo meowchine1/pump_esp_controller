@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// #include "core/lv_event.h"
+#include "../components/my_nvs/my_nvs.h"
 #include "core/lv_obj.h"
 // #include "driver/gpio.h"
 // #include "driver/uart.h"
@@ -37,7 +37,6 @@
 #include "lte_http.h"
 #include "lvgl_helpers.h"
 
-#include "nvc.h"
 
 #ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
 #if defined CONFIG_LV_USE_DEMO_WIDGETS
@@ -108,7 +107,7 @@ void uart_write(const char *data) {
 /**********************
  *   APPLICATION MAIN
  **********************/
-extern char  version_from_nvs[50];
+extern char version_from_nvs[15];
 void app_main() {
 	ESP_LOGI(TAG, "START MAIN");
 
@@ -154,10 +153,8 @@ void app_main() {
 	mcp_uart_init();
 	xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3,
 				NULL);
-				
-	//nvc_get_actual_version(version_from_nvs);
-	
-	nvc_init();
+ 
+	nvs_get_firmware_version();
 
 	lte_main();
 	ble_wifi_coex_init();
