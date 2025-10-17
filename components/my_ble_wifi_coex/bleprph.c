@@ -94,7 +94,7 @@ void switch_to_availiable_wifi() {
 
 	if (update_wifi_credentials(&server_data)) {
 		got_credentials = true;
-		write_server_data_to_nvc(&server_data);
+		//write_server_data_to_nvc(&server_data);
 	} else {
 		ESP_LOGE(TAG, "Error in update_wifi_credentials");
 	}
