@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdint.h>
 #include <stdio.h>
 
 // #include <string>
@@ -399,7 +400,7 @@ void mcp_uart_init(void);
 void mcp_transaction_task(void *arg);
 void send_command(uint16_t mc_reg, uint32_t cmd_value);
 uint8_t mcp_stm_loop(void);
-
+extern uint16_t aspep_errors;
 #ifdef __cplusplus
 }
 #endif

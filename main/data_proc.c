@@ -266,7 +266,15 @@ static void ui_update_callback(void *user_data) {
         lv_label_set_text(ui_Label1, str);
         last_time_in_tens = time_in_tens_of_s;
     }
+	// ASPEP_errors
+	static uint16_t aspep_errors_old = 0;
+	if(aspep_errors_old != aspep_errors){
+		aspep_errors_old = aspep_errors;
+		sprintf(str, "%d", aspep_errors_old);
+		lv_obj_set_style_text_color(ui_Label5, lv_color_hex(0xFF0000), 0);
+        lv_label_set_text(ui_Label5, str);
 
+	}
     if (time_update_flag){
         lv_label_set_text(ui_Data, unix_time_str);
         time_update_flag = 0;

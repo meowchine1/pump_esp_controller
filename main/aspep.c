@@ -65,7 +65,7 @@ bool command_pending = false;
 uint16_t pending_command = 0;
 uint16_t pending_command_reg = 0;
 extern uint16_t mc_reg_name;
-
+uint16_t aspep_errors = 0;
  static inline uint16_t __bswap_16(uint16_t x) {
     return (x >> 8) | (x << 8);
 }
@@ -371,6 +371,7 @@ void mcp_transaction_task(void *arg) {
         if (!wait_response && (xTaskGetTickCount() - last_tx_time > pdMS_TO_TICKS(1000))) {
             ESP_LOGW(LOG_TAG, "Timeout: No response, retrying...");
             wait_response = true;
+            aspep_errors++;
         }
 
         vTaskDelay(pdMS_TO_TICKS(20));
