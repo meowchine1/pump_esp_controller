@@ -177,39 +177,46 @@ int nvs_write_new_version(const char *version_str) {
 }
 
 int nvs_get_firmware_version() {
-	size_t buf_size = sizeof(version_from_nvs);
-	if (buf_size == 0) {
-		ESP_LOGE(TAG, "Некорректный буфер для хранения версии ПО");
-		return ESP_ERR_INVALID_ARG;
-	}
+    size_t buf_size = sizeof(version_from_nvs);
+    if (buf_size == 0) {
+        ESP_LOGE(TAG, "Некорректный буфер для хранения версии ПО");
+        return ESP_ERR_INVALID_ARG;
+    }
 
-	nvs_handle_t nvs;
-	esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READONLY, &nvs);
-	if (err != ESP_OK) {
-		ESP_LOGE(TAG, "Ошибка открытия NVS: %s", esp_err_to_name(err));
-		return err;
-	}
+    nvs_handle_t nvs;
+    esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READONLY, &nvs);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Ошибка открытия NVS: %s", esp_err_to_name(err));
+        strcpy(version_from_nvs, "0.0.0");
+        return ESP_OK;  // Возвращаем OK, чтобы программа могла продолжить работу
+    }
 
-	size_t required_size =
-		buf_size; // if buf size smaller than data the variable
-	err = nvs_get_str(nvs, "version", version_from_nvs, &required_size);
+    size_t required_size = buf_size;
+    err = nvs_get_str(nvs, "version", version_from_nvs, &required_size);
 
-	switch (err) {
-	case ESP_OK:
-		ESP_LOGI(TAG, "Текущая версия ПО: %s", version_from_nvs);
-		break;
-	case ESP_ERR_NVS_NOT_FOUND:
-		ESP_LOGW(TAG, "Версия не найдена в NVS");
-		break;
-	case ESP_ERR_NVS_INVALID_LENGTH:
-		ESP_LOGE(TAG, "Буфер слишком мал: требуется %zu байт, доступно %zu",
-				 required_size, buf_size);
-		break;
-	default:
-		ESP_LOGE(TAG, "Ошибка чтения версии: %s", esp_err_to_name(err));
-		break;
-	}
+    switch (err) {
+        case ESP_OK:
+            ESP_LOGI(TAG, "Текущая версия ПО: %s", version_from_nvs);
+            break;
 
-	nvs_close(nvs);
-	return err;
+        case ESP_ERR_NVS_NOT_FOUND:
+            ESP_LOGW(TAG, "Версия не найдена в NVS — установлена 0.0.0");
+            strcpy(version_from_nvs, "0.0.0");
+            err = ESP_OK;  // возвращаем OK, чтобы не было ошибки
+            break;
+
+        case ESP_ERR_NVS_INVALID_LENGTH:
+            ESP_LOGE(TAG, "Буфер слишком мал: требуется %zu байт, доступно %zu",
+                     required_size, buf_size);
+            break;
+
+        default:
+            ESP_LOGE(TAG, "Ошибка чтения версии: %s", esp_err_to_name(err));
+            strcpy(version_from_nvs, "0.0.0");
+            err = ESP_OK;
+            break;
+    }
+
+    nvs_close(nvs);
+    return err;
 }
