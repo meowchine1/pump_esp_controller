@@ -88,7 +88,7 @@ static int s_retry_num = 0;
 
 bool wifi_connected = false;
 
-void call_update_wifi_credentials(void *arg) {
+void call_update_wifi_credentials(/* void *arg */) {
 	server_data_t *server_data = calloc(1, sizeof(server_data_t));
 	if (!server_data) {
 		ESP_LOGE(TAG, "No memory for server_data");
@@ -104,7 +104,7 @@ void call_update_wifi_credentials(void *arg) {
 		ESP_LOGE(TAG, "Error in update_wifi_credentials");
 	}
 	free(server_data); 
-	vTaskDelete(NULL);
+	// vTaskDelete(NULL);
 }
 
 static void event_handler(void *arg, esp_event_base_t event_base,

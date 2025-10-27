@@ -158,14 +158,15 @@ void app_main() {
 
 	lte_main();
 	ble_wifi_coex_init();
+	call_update_wifi_credentials();
 
-	BaseType_t xReturned =
+	/*BaseType_t xReturned =
 		xTaskCreate(call_update_wifi_credentials,
 					"call_update_wifi_credentials", 10000, NULL, 5, NULL);
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create call_update_wifi_credentials");
-	}
-	xReturned =
+	}*/
+	BaseType_t  xReturned =
 		xTaskCreate(send_ble_task, "ble_sender_task", 6200, NULL, 5, NULL);
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create send_ble_task");
