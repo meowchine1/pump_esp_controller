@@ -177,6 +177,7 @@ int nvs_write_new_version(const char *version_str) {
 }
 
 int nvs_get_firmware_version() {
+	ESP_LOGI(TAG, "Загружаю тек. версию из nvs");
     size_t buf_size = sizeof(version_from_nvs);
     if (buf_size == 0) {
         ESP_LOGE(TAG, "Некорректный буфер для хранения версии ПО");
