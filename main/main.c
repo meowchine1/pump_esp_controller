@@ -153,12 +153,14 @@ void app_main() {
 	mcp_uart_init();
 	xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3,
 				NULL);
+	nvs_init();
  
-	nvs_get_firmware_version();
+	 
 
 	lte_main();
 	ble_wifi_coex_init();
 	call_update_wifi_credentials();
+	nvs_get_firmware_version();
 
 	/*BaseType_t xReturned =
 		xTaskCreate(call_update_wifi_credentials,

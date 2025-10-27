@@ -19,6 +19,18 @@
 static const char *TAG = "NVS";
 extern char version_from_nvs[15];
 
+
+void nvs_init(void){
+	/* Initialize NVS — it is used to store PHY calibration data */
+	esp_err_t ret = nvs_flash_init();
+	if (ret == ESP_ERR_NVS_NO_FREE_PAGES ||
+		ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+		ESP_ERROR_CHECK(nvs_flash_erase());
+		ret = nvs_flash_init();
+	}
+	ESP_ERROR_CHECK(ret);
+}
+
 int save_wifi_credentials(const char *ssid, const char *password) {
 	nvs_handle_t nvs;
 	esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &nvs);
@@ -189,7 +201,7 @@ int nvs_get_firmware_version() {
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Ошибка открытия NVS: %s", esp_err_to_name(err));
         strcpy(version_from_nvs, "0.0.0");
-        return ESP_OK;  // Возвращаем OK, чтобы программа могла продолжить работу
+        return ESP_OK;
     }
 
     size_t required_size = buf_size;
