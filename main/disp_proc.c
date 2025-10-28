@@ -112,7 +112,7 @@ void ChangeButtonsStates(void) {
         lv_obj_set_style_border_color(ui_Valve2Btn, lv_color_hex(0x00FF00), LV_PART_MAIN | LV_STATE_DEFAULT);
     }
 
-    ESP_LOGD(TAG, "DispState %04X", ui_data.button_state);
+    ESP_LOGD(TAG, "DispState %04X %04X", ui_data.button_state, aspep_packet.regs[7].value);
 }
 
 
