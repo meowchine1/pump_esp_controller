@@ -112,11 +112,11 @@ void app_main() {
 	ESP_LOGI(TAG, "START MAIN");
 	/*meowchine1 allowed log*/
 	esp_log_level_set("*", ESP_LOG_ERROR);      // По умолчанию только ошибки
-	esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG); 
+//	esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG); 
 	//esp_log_level_set("GATT", ESP_LOG_INFO);   
 	esp_log_level_set("HTTP", ESP_LOG_DEBUG); 
 	esp_log_level_set("DISP", ESP_LOG_DEBUG);  
-	esp_log_level_set("GATT", ESP_LOG_DEBUG);
+//	esp_log_level_set("GATT", ESP_LOG_DEBUG);
 	/*dimerm logs*/
 	//esp_log_level_set("ble_cent", ESP_LOG_DEBUG); 
 	 
@@ -125,9 +125,10 @@ void app_main() {
 //	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
 //	esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
 //	esp_log_level_set("MEM", ESP_LOG_INFO);
-//	esp_log_level_set("UnixTime", ESP_LOG_INFO);
-//	esp_log_level_set("TIME", ESP_LOG_INFO);
-//	esp_log_level_set("CALIB", ESP_LOG_INFO);
+	esp_log_level_set("UnixTime", ESP_LOG_DEBUG);
+//	esp_log_level_set("TIME", ESP_LOG_DEBUG);
+	esp_log_level_set("CALIB", ESP_LOG_DEBUG);
+	esp_log_level_set("BTN_EVNT", ESP_LOG_DEBUG);
 	//esp_log_level_set("MAXDATA", ESP_LOG_DEBUG);
 	//esp_log_level_set("esp_netif_handlers", ESP_LOG_WARN);
 	//esp_log_level_set("WIFI", ESP_LOG_WARN);

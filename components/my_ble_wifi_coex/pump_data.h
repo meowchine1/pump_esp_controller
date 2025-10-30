@@ -24,12 +24,12 @@ typedef struct {
     //float linear_in;
     float flow_cm;
     float flow_in;
+    uint32_t unix_time;
+    uint32_t fault_flags;
     uint16_t elong_time_millis;
     uint16_t battery_mv;
     uint16_t max_pressure; // reading from PARAM1
     uint16_t button_state;
-    uint32_t unix_time;
-    
 } UiData_t;
 
 #endif /* COMPONENTS_MY_BLE_WIFI_COEX_PUMP_DATA_H_ */

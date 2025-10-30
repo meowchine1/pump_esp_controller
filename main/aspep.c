@@ -103,7 +103,7 @@ void mcp_init(void) {
 
 void mcp_uart_init(void) {
     const uart_config_t uart_config = {
-        .baud_rate = 9600,
+        .baud_rate = 115200,
         .data_bits = UART_DATA_8_BITS,
         .parity    = UART_PARITY_DISABLE,
         .stop_bits = UART_STOP_BITS_1,
@@ -354,7 +354,7 @@ void mcp_transaction_task(void *arg) {
 
         if (xQueueReceive(uart_evt_queue, &event, pdMS_TO_TICKS(50))) {
             if (event.type == UART_DATA) {
-                int len = uart_read_bytes(UART_NUM, rx_buffer, sizeof(rx_buffer), pdMS_TO_TICKS(20));
+                int len = uart_read_bytes(UART_NUM, rx_buffer, sizeof(rx_buffer), pdMS_TO_TICKS(500));
                 if (len > 0) {
                     aspep_packet.rx_data_length = len;
                     memcpy(aspep_packet.rx_data, rx_buffer, len);
@@ -374,12 +374,12 @@ void mcp_transaction_task(void *arg) {
             aspep_errors++;
         }
 
-        vTaskDelay(pdMS_TO_TICKS(20));
+        vTaskDelay(pdMS_TO_TICKS(50));
     }
 }
 
 uint8_t mcp_stm_loop(void) {
-  char hexstring[255] = "";
+  char hexstring[512] = "";
   //    uint8_t nn = 0;
   uint8_t cc = 0;
   aspep_packet.tx_data_length = 0;

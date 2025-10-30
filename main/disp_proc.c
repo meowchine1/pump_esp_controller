@@ -14,18 +14,21 @@
 #include "pump_data.h"
 
 #define NVS_STORAGE_NAMESPACE "storage"
-#define TAG "DISP"
+static const char *TAG = "DISP";
+static const char *TAG_CALIB = "CALIB";
+static const char *TAG_BTN_EVNT = "BTN_EVNT";
+
 
 esp_err_t SavePressCalib(uint16_t value);
 esp_err_t ReadPressCalib(uint16_t* value);
 
 extern request_status_t Requested;
-extern uint16_t ZeroL, AvLinear;
+//extern uint16_t ZeroL, AvLinear;
 extern aspep_t aspep_packet;
-extern uint32_t millis(void);
-extern uint16_t CrossState;
-extern uint16_t DispState;
-extern uint16_t ButtonState;
+//extern uint32_t millis(void);
+//extern uint16_t CrossState;
+//extern uint16_t DispState;
+//extern uint16_t ButtonState;
 extern UiData_t ui_data;
 extern uint16_t mc_reg_name;
 //extern uint16_t temp_pressure;
@@ -52,12 +55,12 @@ void btn_event_handler(TouchButtonType btn_code) {
 	case Touch_Calib_Save:
 		esp_err_t save_ret = SavePressCalib(PressCalib);
 		if (save_ret == ESP_OK) {
-			ESP_LOGD("CALIB", "PressCalib сохранен: %d\n", PressCalib);
+			ESP_LOGD(TAG_CALIB, "PressCalib сохранен: %d\n", PressCalib);
 			lv_obj_set_style_text_color(ui_lblPressureCalib,
 										lv_color_hex(0x00FF00),
 										LV_PART_MAIN | LV_STATE_DEFAULT);
 		} else {
-			ESP_LOGD("CALIB", "Ошибка при сохранении PressCalib: %s\n",
+			ESP_LOGD(TAG_CALIB, "Ошибка при сохранении PressCalib: %s\n",
 					 esp_err_to_name(save_ret));
 			lv_obj_set_style_text_color(ui_lblPressureCalib,
 										lv_color_hex(0x000000),
@@ -65,7 +68,8 @@ void btn_event_handler(TouchButtonType btn_code) {
 		}
 		break;
 	default:
-		send_command(MC_REG_CROSS_STATE, btn_code << 1);
+		send_command(MC_REG_CROSS_STATE, btn_code);
+		ESP_LOGD(TAG_BTN_EVNT, "touch event occured %d", btn_code);
 		break;
 	}
 	ESP_LOGD(TAG, "Reg 0x%04X Btn 0x%04X", mc_reg_name, btn_code);
@@ -228,7 +232,7 @@ void btnValve2_event_handler(lv_event_t * e)
 
 void btnZeroLinear_event_handler(lv_event_t * e)
 {
-	btn_event_handler(Touch_Zero);
+	//btn_event_handler(Touch_Zero);
 	// Your code here
 }
 

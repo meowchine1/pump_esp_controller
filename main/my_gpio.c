@@ -53,17 +53,17 @@ static void gpio_task(void *arg) {
 				switch (pin) {
 				case GPIO_NUM_42: // CH_A
 					//btn_event_handler(Touch_Motor);
-					send_command(MC_REG_CROSS_STATE, Touch_Motor << 1);
+					send_command(MC_REG_CROSS_STATE, Touch_Motor);
 					break;
 
 				case GPIO_NUM_41: // CH_D
 					//btn_event_handler(Touch_Retract);
-					send_command(MC_REG_CROSS_STATE, Touch_Retract << 1);
+					send_command(MC_REG_CROSS_STATE, Touch_Retract);
 					break;
 
 				case GPIO_NUM_40: // CH_C
 					//btn_event_handler(Touch_Elong);
-					send_command(MC_REG_CROSS_STATE, Touch_Elong << 1);
+					send_command(MC_REG_CROSS_STATE, Touch_Elong);
 					break;
 
 				case GPIO_NUM_39:

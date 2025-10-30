@@ -119,7 +119,13 @@ static void ui_update_callback(void *user_data) {
 	
 	sprintf(str, "%d", (int)aspep_packet.regs[5].value);
 	lv_label_set_text(ui_Label6, str);
-
+	//Fault Flag
+	if(ui_data.fault_flags != prev_data.fault_flags){
+	sprintf(str, "%08X", (int)aspep_packet.regs[14].value);
+	lv_label_set_text(ui_Label4, str);
+	
+	}
+	
     // torque
     if (ui_data.torque != prev_data.torque) {
         sprintf(str, "%.2f", ui_data.torque);
@@ -305,10 +311,8 @@ void dataProc(void) {
 		}
 		if ((CalibInit == 0) && (CalibAlarm == 1)) {
 			CalibInit = 1;
-			// Requested.command = PressCalib;
-			// mc_reg_name = MC_REG_OIL_PRESSURE;
-			// Requested.status = COMMAND_REQUESTED;
 			send_command(MC_REG_OIL_PRESSURE, PressCalib);
+			ESP_LOGD(LOG_TAG, "Sent calib %d", PressCalib);
 		}
 		temp.pressure_psi = aspep_packet.regs[1].value;
 		temp.oil_temp_c = aspep_packet.regs[2].value / 425 - 40;
@@ -332,6 +336,8 @@ void dataProc(void) {
 		u.u32 = ((uint32_t)aspep_packet.regs[13]
 					 .value); // << 16) | (uint32_t)aspep_packet.regs[14].value;
 		temp.power = u.f32;
+		// Fault Flags
+		temp.fault_flags = aspep_packet.regs[14].value;
 		// Time field
 		temp.unix_time =
 			aspep_packet.regs[15]
