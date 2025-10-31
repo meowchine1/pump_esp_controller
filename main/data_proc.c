@@ -34,7 +34,7 @@ REGISTERS → COMMAND_REQUESTED → COMMAND_PREPARED → WAS_SENT → RECIVED �
 extern uint16_t PressCalib;
 extern aspep_t aspep_packet;
 extern request_status_t Requested;
-uint16_t ZeroL = 59578; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
+//uint16_t ZeroL = 59578; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
 uint16_t AvLinear = 0;
 uint32_t AvOilTemperature = 0;
 uint32_t AvMotorTemperature = 20000;
