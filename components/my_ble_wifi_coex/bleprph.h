@@ -7,10 +7,12 @@
 
 #ifndef MAIN_BLEPRPH_H_
 #define MAIN_BLEPRPH_H_
+#pragma once
 
+#include "stdbool.h"
 
-void ble_wifi_coex_init(void); 
-
+bool ble_wifi_coex_init(void); 
+void ble_stop(void);
 void call_update_wifi_credentials( /* void *arg */);
 void send_ble_task(void *arg);
 

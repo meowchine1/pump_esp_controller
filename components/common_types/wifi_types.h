@@ -27,10 +27,15 @@ extern "C" {
 #define GET_STR_WALTER "/api?mac="
   
 
-#define GET_LAST_FIRMWARE_VERSION "/last_firmware_version"
-#define GET_LAST_FIRMWARE "/last_firmware"
-#define LAST_FIRMWARE_VERSION_CTBUF_SIZE 64
-#define LAST_FIRMWARE_VERSION_RESPBUF_SIZE 512
+/*#define GET_LAST_FIRMWARE_VERSION "/last_firmware_version"
+#define GET_LAST_FIRMWARE "/last_firmware"*/
+
+
+#define CHECK_OTA_UPDATES "/updates_check"
+#define DOWNLOAD_FIRMWARE "/download_firmware"
+
+#define  FIRMWARE_VERSION_CTBUF_SIZE 64 
+#define  FIRMWARE_VERSION_RESPBUF_SIZE 512
 #define OTA_BUFFER_SIZE 512
 
 #define LAST_FIRMWARE_CTBUF_SIZE 64

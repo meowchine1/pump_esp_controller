@@ -10,6 +10,7 @@ set(requires
 	my_http
 	lte_http 
 	my_nvs
+	common_types
 	#esp_stubs 
     esp_event 
     esp-tls 

@@ -29,15 +29,48 @@ extern "C" {
 #define PYTHON_SERVER_PORT 8000*/
  
  
-extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb, TorqueNm;
-extern uint32_t TimeStamp;
+ 
+typedef struct {
+    float torque;
+    int speed_rpm;
+    int pressure_psi;
+    int pressure_threshold;
+    int oil_temp_c;
+    int oil_temp_f;
+    int motor_temp_c;
+    int motor_temp_f;
+    int board_temp;
+    float power;
+    //float linear_cm;
+    //float linear_in;
+    float flow_cm;
+    float flow_in;
+    uint16_t elong_time_millis;
+    uint16_t battery_mv;
+    uint16_t max_pressure; // reading from PARAM1
+    uint16_t button_state;
+    uint32_t unix_time;
+    
+} UiData_t;
+
+
+extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb ;
+extern uint32_t TimeStamp, TorqueNm;
 extern uint32_t ElongTime;
 extern float MaxLflow;
 extern uint8_t mac[6];
 extern char mac_value[18];
- extern char token[64];
+extern char token[64];
 
- 
+typedef enum {
+	OTA_NO_UPDATES,
+	OTA_UPDATES,
+	OTA_DOWNLOAD,
+	OTA_SETUP_DONE,
+	FAILED_RECOVERY
+} ota_state_t;
+
+extern ota_state_t ota_state;
 
 extern void get_http_pump_data(char *payload, size_t payload_size);
 

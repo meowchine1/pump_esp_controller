@@ -13,8 +13,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../components/my_nvs/my_nvs.h"
 #include "core/lv_obj.h"
+#include "my_nvs.h"
+#include "pump_data.h"
 // #include "driver/gpio.h"
 // #include "driver/uart.h"
 // #include "esp_freertos_hooks.h"
@@ -36,7 +37,6 @@
 #include "disp_proc.h"
 #include "lte_http.h"
 #include "lvgl_helpers.h"
-
 
 #ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
 #if defined CONFIG_LV_USE_DEMO_WIDGETS
@@ -107,7 +107,89 @@ void uart_write(const char *data) {
 /**********************
  *   APPLICATION MAIN
  **********************/
-extern char version_from_nvs[15];
+// extern char version_from_nvs[15];
+// char server_version[15];
+
+void check_ota_updates_task(void *pvParameter) {
+	uint8_t *respBuf = NULL;
+	size_t firmware_size = 0;
+	bool ret = false;
+	uint8_t attempts = 3;
+	while (true) {
+
+		switch (ota_state) {
+
+		case OTA_NO_UPDATES: // correct
+			ret = check_server_for_update();
+
+			if (ret) {
+				ota_state = OTA_UPDATES;
+
+			} else {
+				vTaskDelay(
+					pdMS_TO_TICKS(10000)); // if no updates, 10 second pause
+			}
+
+			break;
+
+		case OTA_UPDATES:
+			ble_stop();
+			// free dram more, stop other tasks
+
+			while (attempts--) {
+				ret = download_firmware(&respBuf, &firmware_size);
+				if (ret) {
+					ota_state = OTA_DOWNLOAD;
+					attempts = 3;
+					break;
+				}
+			}
+			if (attempts == 0) {
+				attempts = 3;
+				ota_state = FAILED_RECOVERY;
+			}
+
+			break;
+
+		case OTA_DOWNLOAD:
+
+			while (attempts--) {
+				ret = install_firmware(respBuf, firmware_size);
+				if (ret) {
+					ESP_LOGI(TAG,
+							 "OTA update completed successfully. Rebooting...");
+					free(respBuf);
+					respBuf = NULL;
+					// free respBuf ?
+					attempts = 3;
+					ota_state = OTA_SETUP_DONE;
+					break;
+				}
+			}
+			if (attempts == 0) {
+				attempts = 3;
+				ota_state = FAILED_RECOVERY;
+			}
+
+			break;
+
+		case OTA_SETUP_DONE:
+			esp_restart();
+			break;
+
+		case FAILED_RECOVERY:
+
+			//
+			esp_restart();
+
+			break;
+
+		} // end switch
+		vTaskDelay(pdMS_TO_TICKS(1000));
+	}
+	vTaskDelete(NULL);
+}
+
 void app_main() {
 	ESP_LOGI(TAG, "START MAIN");
 
@@ -141,10 +223,10 @@ void app_main() {
 	// esp_log_level_set("event", ESP_LOG_WARN);
 
 	// Memory usage debug
-	// ESP_LOGI("MEM", "Heap before CALIB init: %d", esp_get_free_heap_size());
-	// ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
-	// ESP_LOGI("MEM", "Largest DMA block: %d",
-	// heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+	// ESP_LOGI("MEM", "Heap before CALIB init: %d",
+	// esp_get_free_heap_size()); ESP_LOGI("MEM", "DMA heap: %d",
+	// heap_caps_get_free_size(MALLOC_CAP_DMA)); ESP_LOGI("MEM", "Largest
+	// DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
 
 	init_timezone_texas_central();
 	my_gpio_init();
@@ -153,22 +235,32 @@ void app_main() {
 	mcp_uart_init();
 	xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3,
 				NULL);
-	nvs_init();
- 
-	 
 
-	lte_main();
-	ble_wifi_coex_init();
-	call_update_wifi_credentials();
+	if (!lte_main()) {
+		ESP_LOGE(TAG, "LTE init failed " );
+		esp_restart();
+	}
+
+	if (!ble_wifi_coex_init()) {
+		ESP_LOGE(TAG, "BLE/WiFi coexist init failed " );
+		esp_restart();
+	}
+
+	if (nvs_init() != ESP_OK) {
+		ESP_LOGE(TAG, "NVS init failed " );
+		esp_restart();
+	}
+
 	nvs_get_firmware_version();
+	call_update_wifi_credentials();
+	BaseType_t xReturned = xTaskCreate(
+		check_ota_updates_task, "check_ota_updates_task", 8192, NULL, 5, NULL);
 
-	/*BaseType_t xReturned =
-		xTaskCreate(call_update_wifi_credentials,
-					"call_update_wifi_credentials", 10000, NULL, 5, NULL);
 	if (xReturned != pdPASS) {
-		ESP_LOGE(TAG, "Failed to create call_update_wifi_credentials");
-	}*/
-	BaseType_t  xReturned =
+		ESP_LOGE(TAG, "Failed to create check_ota_updates_task");
+	}
+
+	xReturned =
 		xTaskCreate(send_ble_task, "ble_sender_task", 6200, NULL, 5, NULL);
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create send_ble_task");
@@ -268,7 +360,8 @@ static void guiTask(void *pvParameter) {
 		/* Delay 1 tick (assumes FreeRTOS tick is 10ms */
 		vTaskDelay(pdMS_TO_TICKS(10));
 
-		/* Try to take the semaphore, call lvgl related function on success */
+		/* Try to take the semaphore, call lvgl related function on success
+		 */
 		if (pdTRUE == xSemaphoreTake(xGuiSemaphore, portMAX_DELAY)) {
 			lv_timer_handler();
 			xSemaphoreGive(xGuiSemaphore);
@@ -284,8 +377,8 @@ static void guiTask(void *pvParameter) {
 }
 
 static void create_demo_application(void) {
-	/* When using a monochrome display we only show "Hello World" centered on
-	 * the screen */
+	/* When using a monochrome display we only show "Hello World" centered
+	 * on the screen */
 #if defined CONFIG_LV_TFT_DISPLAY_MONOCHROME ||                                \
 	defined CONFIG_LV_TFT_DISPLAY_CONTROLLER_ST7735S
 

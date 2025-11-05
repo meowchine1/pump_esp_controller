@@ -6,6 +6,7 @@
  */
 #include "my_nvs.h"
 
+#include "esp_err.h"
 #include "esp_log.h"
 #include "nvs_flash.h"
 #include <stdint.h>
@@ -20,7 +21,7 @@ static const char *TAG = "NVS";
 extern char version_from_nvs[15];
 
 
-void nvs_init(void){
+esp_err_t nvs_init(void){
 	/* Initialize NVS — it is used to store PHY calibration data */
 	esp_err_t ret = nvs_flash_init();
 	if (ret == ESP_ERR_NVS_NO_FREE_PAGES ||
@@ -29,6 +30,8 @@ void nvs_init(void){
 		ret = nvs_flash_init();
 	}
 	ESP_ERROR_CHECK(ret);
+	
+	return ret;
 }
 
 int save_wifi_credentials(const char *ssid, const char *password) {

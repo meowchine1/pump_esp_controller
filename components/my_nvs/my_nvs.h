@@ -17,7 +17,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-void nvs_init(void);
+
+esp_err_t nvs_init(void);
 int save_wifi_credentials(const char *ssid, const char *password);
 int load_wifi_credentials(char *ssid_out, size_t ssid_size,
                           char *pass_out, size_t pass_size);

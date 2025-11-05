@@ -5,11 +5,11 @@
  *      Author: katev
  */
 
-#ifndef COMPONENTS_MY_BLE_WIFI_COEX_PUMP_DATA_H_
-#define COMPONENTS_MY_BLE_WIFI_COEX_PUMP_DATA_H_
+#ifndef COMPONENTS_MY_BLE_WIFI_COEX_PUMP_TYPE_REMOVEIT_H_
+#define COMPONENTS_MY_BLE_WIFI_COEX_PUMP_TYPE_REMOVEIT_H_
 #include <stdint.h>
 
-typedef struct {
+/*typedef struct {
     float torque;
     int speed_rpm;
     int pressure_psi;
@@ -30,6 +30,6 @@ typedef struct {
     uint16_t button_state;
     uint32_t unix_time;
     
-} UiData_t;
+} UiData_t;*/
 
-#endif /* COMPONENTS_MY_BLE_WIFI_COEX_PUMP_DATA_H_ */
+#endif /* COMPONENTS_MY_BLE_WIFI_COEX_PUMP_TYPE_REMOVEIT_H_ */

@@ -35,12 +35,12 @@
 #include "networkInterface.h"
 
 #include "ping/ping_sock.h"
-#include "pump_data.h"
 #include <stdbool.h>
 #include <string.h>
 
-#include "my_nvs.h"
 #include "gatt_svr.h"
+#include "my_nvs.h"
+#include "pump_type_removeIt.h"
 /*
 You should define in sdkconfig this parameters:
 
@@ -76,6 +76,8 @@ static uint8_t own_addr_type;
 wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list, uint16_t ap_count);
 extern bool send_ble_package;
 
+ 
+
 // esp_err_t connect_to_wifi(const char *ssid, const char *password);
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
 void wifi_connect(void);
@@ -95,15 +97,14 @@ void call_update_wifi_credentials(/* void *arg */) {
 		vTaskDelete(NULL);
 		return;
 	}
-	 
 
 	if (update_wifi_credentials(server_data)) {
 		got_credentials = true;
-		
+
 	} else {
 		ESP_LOGE(TAG, "Error in update_wifi_credentials");
 	}
-	free(server_data); 
+	free(server_data);
 	// vTaskDelete(NULL);
 }
 
@@ -733,23 +734,23 @@ wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list,
 	}
 }*/
 
-void ble_wifi_coex_init() {
+bool ble_wifi_coex_init() {
 	int rc;
 
 	/* Initialize NVS — it is used to store PHY calibration data */
- /*	esp_err_t ret = nvs_flash_init();
-	if (ret == ESP_ERR_NVS_NO_FREE_PAGES ||
-		ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-		ESP_ERROR_CHECK(nvs_flash_erase());
-		ret = nvs_flash_init();
-	}
-	ESP_ERROR_CHECK(ret); 
-*/ 
+	/*	esp_err_t ret = nvs_flash_init();
+	   if (ret == ESP_ERR_NVS_NO_FREE_PAGES ||
+		   ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+		   ESP_ERROR_CHECK(nvs_flash_erase());
+		   ret = nvs_flash_init();
+	   }
+	   ESP_ERROR_CHECK(ret);
+   */
 
 	esp_err_t ret = nimble_port_init();
 	if (ret != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to init nimble %d ", ret);
-		return;
+		return false;
 	}
 
 	// Устанавливаем предпочитаемое MTU (например 100)
@@ -771,7 +772,17 @@ void ble_wifi_coex_init() {
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
 
+	return true;
+
 #ifdef TEST_NVS
 	test_nvs_write_ONLY_FOR_TEST();
 #endif
+}
+
+void ble_stop(void) { 
+	// Остановить NimBLE задачи
+	nimble_port_stop();	  // попросит host остановиться
+	nimble_port_deinit(); // удалит host-слой
+	esp_nimble_disable(); // delete host_task_h 
+ 
 }

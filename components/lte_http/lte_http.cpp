@@ -60,8 +60,8 @@
 #include "hal/uart_types.h"
 #include "lte_http.h"
 #include "mbedtls/sha256.h"
-#include <memory>
 #include "miniz_zip.h"
+#include <memory>
 
 #include "my_nvs.h"
 #include "pump_data.h"
@@ -209,7 +209,7 @@ bool lteConnect() {
 
 	return waitForNetwork();
 }
- 
+
 #define CTBUF_SIZE 32
 #define RESPBUF_SIZE 1024
 bool lte_http_get_all_server_data(server_data_t *server_data) {
@@ -433,290 +433,259 @@ bool verify_partition_sha256(const esp_partition_t *partition) {
 
 	return memcmp(calc, expected_sha256, 32) == 0;
 }
-#define OTA_ZIP_MAX_SIZE (1024 * 1024)		 // 1 MB (размер получаемого zip)
-#define OTA_UNZIP_MAX_SIZE (3 * 1024 * 1024) // 3 MB (распакованный объём)
+
+#define OTA_ZIP_MAX_SIZE (3 * 1024 * 1024)		 // 1 MB (размер получаемого zip)
+#define OTA_UNZIP_MAX_SIZE (6 * 1024 * 1024) // 3 MB (распакованный объём)
 #define FIRMWARE_FILENAME_SUFFIX "_firmware.bin"
-#define BOOTLOADER_FILENAME_SUFFIX "_bootloader.bin"
-#define PARTITION_FILENAME_SUFFIX "_partition_table.bin"
-void update_firmware_ota() {
-	ESP_LOGI(TAG, "Starting OTA via WalterModem...");
+
+bool download_firmware(uint8_t **respBuf, size_t *firmware_size) {
 
 	WalterModemRsp *rsp = new WalterModemRsp;
-	char *ctbuf = new char[LAST_FIRMWARE_CTBUF_SIZE]();
-	uint8_t *respBuf = new uint8_t[OTA_ZIP_MAX_SIZE]();
+	char ct_dummy = 0; 
 
-	// === 1. Загрузка ZIP ===
-	ESP_LOGI(TAG, "Downloading ZIP firmware package...");
-
-	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, GET_LAST_FIRMWARE,
-						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf,
-						 LAST_FIRMWARE_CTBUF_SIZE, nullptr, rsp)) {
+	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, DOWNLOAD_FIRMWARE,
+						 WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1, nullptr,
+						 rsp)) {
 		ESP_LOGE(TAG, "HTTP GET failed");
 		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
-		return;
-	}
-
+		return false;
+	} 
 	size_t total_size = rsp->data.httpResponse.contentLength;
+	
+	// как читать SHA-256 ключ проверки целостности
+
 	if (total_size == 0 || total_size > OTA_ZIP_MAX_SIZE) {
 		ESP_LOGE(TAG, "Invalid content length: %u bytes", (unsigned)total_size);
 		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
-		return;
+		return false;
 	}
 
-	size_t received = 0;
+	*respBuf = (uint8_t *)malloc(OTA_ZIP_MAX_SIZE);
+	if (!*respBuf) {
+		ESP_LOGE(TAG, "Failed to allocate buffer");
+		return false;
+	}
+	memset(*respBuf, 0, OTA_ZIP_MAX_SIZE);
+	*firmware_size = 0;
 	int timeout = 100;
-	while (timeout-- && received < total_size) {
-		int len = modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf + received,
-									OTA_ZIP_MAX_SIZE - received, rsp);
+
+	while (timeout-- && *firmware_size < total_size) {
+		int len =
+			modem.httpDidRing(PYTHON_SERVER_PROFILE, *respBuf + *firmware_size,
+							  OTA_ZIP_MAX_SIZE - *firmware_size, rsp);
 		if (len > 0) {
-			received += len;
-			ESP_LOGI(TAG, "Received %u / %u bytes", (unsigned)received,
+			*firmware_size += len;
+			ESP_LOGI(TAG, "Received %u / %u bytes", (unsigned)*firmware_size,
 					 (unsigned)total_size);
 		} else {
 			vTaskDelay(pdMS_TO_TICKS(50));
 		}
 	}
 
-	if (received < total_size) {
+	if (*firmware_size < total_size) {
 		ESP_LOGE(TAG,
 				 "Download incomplete: received %u bytes, expected %u bytes",
-				 (unsigned)received, (unsigned)total_size);
+				 (unsigned)*firmware_size, (unsigned)total_size);
 		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
-		return;
+		free(*respBuf);
+		return false;
 	}
-
-	ESP_LOGI(TAG, "ZIP total size: %u bytes", (unsigned)received);
-
-	// === 2. Распаковка ZIP ===
-	mz_zip_archive zip;
-	memset(&zip, 0, sizeof(zip));
-	if (!mz_zip_reader_init_mem(&zip, respBuf, received, 0)) {
-		ESP_LOGE(TAG, "Failed to init ZIP reader");
-		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
-		return;
-	}
-
-	void *firmware_data = nullptr;
-	size_t firmware_size = 0;
-	char filename[128];
-
-	int num_files = (int)mz_zip_reader_get_num_files(&zip);
-	ESP_LOGI(TAG, "ZIP contains %d files", num_files);
-
-	for (int i = 0; i < num_files; i++) {
-		mz_zip_reader_get_filename(&zip, i, filename, sizeof(filename));
-		ESP_LOGI(TAG, "Found file: %s", filename);
-
-		if (strstr(filename, FIRMWARE_FILENAME_SUFFIX)) {
-			firmware_data =
-				mz_zip_reader_extract_to_heap(&zip, i, &firmware_size, 0);
-			ESP_LOGI(TAG, "Extracted firmware (%u bytes)",
-					 (unsigned)firmware_size);
-		} else if (strstr(filename, BOOTLOADER_FILENAME_SUFFIX)) {
-			ESP_LOGI(TAG, "Skipping bootloader: %s", filename);
-		} else if (strstr(filename, PARTITION_FILENAME_SUFFIX)) {
-			ESP_LOGI(TAG, "Skipping partition table: %s", filename);
-		}
-	}
-
-	mz_zip_reader_end(&zip);
-
-	if (!firmware_data || firmware_size == 0) {
-		ESP_LOGE(TAG, "Firmware file not found or empty in ZIP");
-		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
-		return;
-	}
-
-	// === 3. OTA обновление ===
-	const esp_partition_t *ota_partition =
-		esp_ota_get_next_update_partition(NULL);
-	if (!ota_partition) {
-		ESP_LOGE(TAG, "No OTA partition found");
-		free(firmware_data);
-		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
-		return;
-	}
-
-	esp_ota_handle_t ota_handle;
-	if (esp_ota_begin(ota_partition, OTA_SIZE_UNKNOWN, &ota_handle) != ESP_OK) {
-		ESP_LOGE(TAG, "esp_ota_begin failed");
-		free(firmware_data);
-		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
-		return;
-	}
-
-	if (esp_ota_write(ota_handle, firmware_data, firmware_size) != ESP_OK) {
-		ESP_LOGE(TAG, "esp_ota_write failed");
-		esp_ota_end(ota_handle);
-		free(firmware_data);
-		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
-		return;
-	}
-
-	free(firmware_data);
-
-	if (esp_ota_end(ota_handle) != ESP_OK) {
-		ESP_LOGE(TAG, "esp_ota_end failed");
-		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
-		return;
-	}
-
-	if (esp_ota_set_boot_partition(ota_partition) != ESP_OK) {
-		ESP_LOGE(TAG, "esp_ota_set_boot_partition failed");
-		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
-		return;
-	}
-
-	ESP_LOGI(TAG, "OTA update completed successfully. Rebooting...");
 	delete rsp;
-	delete[] ctbuf;
-	delete[] respBuf;
-	esp_restart();
+	return true;
 }
 
-extern char version_from_nvs[15];
+bool install_firmware(uint8_t *zip_buf, size_t zip_size) {
+
+	mz_zip_archive zip;
+    memset(&zip, 0, sizeof(zip));
+    if (!mz_zip_reader_init_mem(&zip, zip_buf, zip_size, 0)) {
+        ESP_LOGE(TAG, "Failed to init ZIP reader");
+        return false;
+    }
+
+    void *bin_data = NULL;
+    size_t bin_size = 0;
+    char filename[64];
+
+    int num_files = (int)mz_zip_reader_get_num_files(&zip);
+    ESP_LOGI(TAG, "ZIP contains %d files", num_files);
+
+    for (int i = 0; i < num_files; i++) {
+        mz_zip_reader_get_filename(&zip, i, filename, sizeof(filename));
+
+        size_t fn_len = strlen(filename);
+        size_t suffix_len = strlen(FIRMWARE_FILENAME_SUFFIX);
+
+        if (fn_len > suffix_len &&
+            strcmp(filename + fn_len - suffix_len, FIRMWARE_FILENAME_SUFFIX) == 0) {
+
+            bin_data = mz_zip_reader_extract_to_heap(&zip, i, &bin_size, 0);
+            ESP_LOGI(TAG, "Extracted firmware file: %s (%u bytes)",
+                     filename, (unsigned)bin_size);
+            break;
+        }
+    }
+
+    mz_zip_reader_end(&zip);
+
+    if (!bin_data || bin_size == 0) {
+        ESP_LOGE(TAG, "Firmware file not found or empty in ZIP");
+        return false;
+    }
+
+    const esp_partition_t *ota_partition = esp_ota_get_next_update_partition(NULL);
+    if (!ota_partition) {
+        ESP_LOGE(TAG, "No OTA partition found");
+        free(bin_data);
+        return false;
+    }
+
+    if (bin_size > ota_partition->size) {
+        ESP_LOGE(TAG, "Firmware too large: %u > %u",
+                 (unsigned)bin_size, (unsigned)ota_partition->size);
+        free(bin_data);
+        return false;
+    }
+
+    esp_ota_handle_t ota_handle;
+    if (esp_ota_begin(ota_partition, bin_size, &ota_handle) != ESP_OK) {
+        ESP_LOGE(TAG, "esp_ota_begin failed");
+        free(bin_data);
+        return false;
+    }
+
+    if (esp_ota_write(ota_handle, bin_data, bin_size) != ESP_OK) {
+        ESP_LOGE(TAG, "esp_ota_write failed");
+        esp_ota_end(ota_handle);
+        free(bin_data);
+        return false;
+    }
+
+    free(bin_data);
+
+    if (esp_ota_end(ota_handle) != ESP_OK) {
+        ESP_LOGE(TAG, "esp_ota_end failed");
+        return false;
+    }
+
+    if (esp_ota_set_boot_partition(ota_partition) != ESP_OK) {
+        ESP_LOGE(TAG, "esp_ota_set_boot_partition failed");
+        return false;
+    }
+
+    return true;
+}
+
+// Get updates
+/*
+JSON:
+	 update: [bool]
+*/
+#define UPDATES_FLAG_RESPONSE_BUF_SIZE 20
+
 bool check_server_for_update() {
 	ESP_LOGI(TAG, "Checking server for firmware update...");
 
 	WalterModemRsp *rsp = new WalterModemRsp;
-	char *ctbuf = new char[LAST_FIRMWARE_VERSION_CTBUF_SIZE]();
-	uint8_t *respBuf = new uint8_t[LAST_FIRMWARE_VERSION_RESPBUF_SIZE]();
+	char ct_dummy = 0; // content type буфер на 1 байт
 
-	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, GET_LAST_FIRMWARE_VERSION,
-						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf,
-						 LAST_FIRMWARE_VERSION_CTBUF_SIZE, nullptr, rsp)) {
+	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, CHECK_OTA_UPDATES,
+						 WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1, nullptr,
+						 rsp)) {
 		ESP_LOGE(TAG, "GET_LAST_FIRMWARE_VERSION HTTP query failed");
 		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
 		return false;
 	}
 
+	uint8_t *respBuf =
+		new uint8_t[UPDATES_FLAG_RESPONSE_BUF_SIZE](); // expected only one bool
+													   // update flag
+
 	int attempts = 10;
-	bool success = false;
+	bool ret = false;
 
 	while (attempts--) {
 		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf,
-							  LAST_FIRMWARE_VERSION_RESPBUF_SIZE, rsp)) {
-			ESP_LOGI(TAG, "HTTP status: %d", rsp->data.httpResponse.httpStatus);
-			ESP_LOGI(TAG, "Content-Type: %s", ctbuf);
+							  UPDATES_FLAG_RESPONSE_BUF_SIZE, rsp)) {
 
+			ESP_LOGI(TAG, "HTTP status: %d", rsp->data.httpResponse.httpStatus);
+			ESP_LOGI(TAG, "Content-Type: %c", ct_dummy);
+
+			// безопасно завершаем строку
 			size_t len =
-				strnlen((char *)respBuf, LAST_FIRMWARE_VERSION_RESPBUF_SIZE);
-			if (len < LAST_FIRMWARE_VERSION_RESPBUF_SIZE)
+				strnlen((char *)respBuf, UPDATES_FLAG_RESPONSE_BUF_SIZE);
+			if (len < UPDATES_FLAG_RESPONSE_BUF_SIZE) {
 				respBuf[len] = '\0';
-			else
-				respBuf[RESPBUF_SIZE - 1] = '\0';
+			} else {
+				respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE - 1] = '\0';
+			}
 
 			ESP_LOGI(TAG, "Response: %s", (char *)respBuf);
 
-			// === 2. Парсим JSON ===
 			cJSON *root = cJSON_Parse((char *)respBuf);
 			if (!root) {
 				ESP_LOGE(TAG, "JSON parse failed");
 				break;
 			}
-
-			cJSON *ver = cJSON_GetObjectItem(root, "version");
-			if (!ver || !cJSON_IsString(ver)) {
-				ESP_LOGE(TAG, "No 'version' field in JSON");
+			cJSON *need_update = cJSON_GetObjectItem(root, "update");
+			if (!need_update || !cJSON_IsBool(need_update)) {
+				ESP_LOGE(TAG, "No 'update' field in JSON");
 				cJSON_Delete(root);
 				break;
 			}
 
-			const char *server_version = ver->valuestring;
-			ESP_LOGI(TAG, "Server firmware version: %s  version_from_nvs %s",
-					 server_version, version_from_nvs);
-
-			// === 3. Сравнение версий ===
-
-			if (strcmp(server_version, version_from_nvs) != 0) {
-				int s_major = 0, s_minor = 0, s_patch = 0;
-				int n_major = 0, n_minor = 0, n_patch = 0;
-
-				// Парсим строки версий (ожидается формат "X.Y.Z")
-				if (sscanf(server_version, "%d.%d.%d", &s_major, &s_minor,
-						   &s_patch) == 3 &&
-					sscanf(version_from_nvs, "%d.%d.%d", &n_major, &n_minor,
-						   &n_patch) == 3) {
-
-					bool update_required = false;
-
-					if (s_major > n_major)
-						update_required = true;
-					else if (s_major == n_major && s_minor > n_minor)
-						update_required = true;
-					else if (s_major == n_major && s_minor == n_minor &&
-							 s_patch > n_patch)
-						update_required = true;
-
-					if (update_required) {
-						nvs_write_new_version(server_version);
-						ESP_LOGI(TAG, "Update available: %s -> %s",
-								 version_from_nvs, server_version);
-						success = true;
-					} else {
-						ESP_LOGI(TAG, "Firmware is up-to-date (%s)",
-								 version_from_nvs);
-					}
-
-				} else {
-					ESP_LOGW(TAG,
-							 "Invalid version format: server='%s', nvs='%s'",
-							 server_version, version_from_nvs);
-				}
-
-			} else {
-				ESP_LOGI(TAG, "Firmware is up-to-date (%s)", version_from_nvs);
-			}
-
+			ret = cJSON_IsTrue(need_update);
 			cJSON_Delete(root);
 			break;
 		}
+
 		vTaskDelay(pdMS_TO_TICKS(50));
 	}
 
 	delete rsp;
-	delete[] ctbuf;
 	delete[] respBuf;
 
-	return success;
+	return ret;
 }
 
-// Задача проверки обновлений
+//download_ota_updates() {}
+
+//setup_ota_updates() { vs_write_new_version(server_version); }
+/*
 void check_ota_updates_task(void *pvParameter) {
 	while (true) {
-		ESP_LOGI(TAG, "Checking for OTA updates...");
-		if (check_server_for_update()) {
-			ESP_LOGI(TAG, "Update available! Starting OTA...");
-			update_firmware_ota();
-		} else {
-			ESP_LOGI(TAG, "No updates available.");
-		}
-		vTaskDelay(pdMS_TO_TICKS(10000)); // проверка каждые 10 секунд
+
+		switch (ota_state) {
+
+		case NO_UPDATES:
+			check_server_for_update(server_version);
+			break;
+
+		case UPDATES:
+			download_ota_updates();
+			ota_state = DOWNLOADING;
+			break;
+
+		case DOWNLOADING:
+			break;
+
+		case DOWNLOAD:
+			setup_ota_updates();
+			ota_state = SETUPPING;
+			break;
+
+		case SETUPPING:
+			break;
+
+		case SETUPED:
+			esp_restart();
+			break;
+
+		} // end switch
+		vTaskDelay(pdMS_TO_TICKS(10000));
 	}
 	vTaskDelete(NULL);
-}
+}*/
 
 void lte_http_sender_task(void *arg) {
 	ESP_LOGI(TAG, "http_sender_task start");
@@ -768,8 +737,8 @@ extern "C" bool lte_main() {
 		return false;
 	}
 
-	xTaskCreate(check_ota_updates_task, "check_ota_updates_task", 8192, NULL, 5,
-				NULL);
+	/*xTaskCreate(check_ota_updates_task, "check_ota_updates_task", 8192, NULL,
+	   5, NULL);*/
 
 	if (!modem.httpConfigProfile(THINGSBOARD_PROFILE,
 								 LTE_THINGSBOARD_SERVER_NAME,

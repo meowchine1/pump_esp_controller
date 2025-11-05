@@ -13,7 +13,7 @@
 #include "mbedtls/base64.h"
 
 const uint8_t AES_KEY[AES_KEY_LEN] = {'h', 'Z', '4', 'i', 't', '2', '0', 'a', 'b', 'c', '4', '8', '9', 'd', '1', 'e'}; // 16 байт
- 
+ota_state_t ota_state = OTA_NO_UPDATES;
 
 
 void get_http_pump_data(char *payload, size_t payload_size) {
