@@ -119,6 +119,26 @@ void my_gpio_init(void)
 
     setup_gpio_interrupts();
 
+    // Настройка выходных GPIO: IO4, IO5, IO15, IO16
+    gpio_config_t io_conf = {
+        .pin_bit_mask = (1ULL << GPIO_NUM_4) | 
+                        (1ULL << GPIO_NUM_5) | 
+                        (1ULL << GPIO_NUM_15) | 
+                        (1ULL << GPIO_NUM_16),
+        .mode = GPIO_MODE_OUTPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE
+    };
+    gpio_config(&io_conf);
+
+    // Устанавливаем низкий уровень на этих пинах
+    gpio_set_level(GPIO_NUM_4, 0);
+    gpio_set_level(GPIO_NUM_5, 0);
+    gpio_set_level(GPIO_NUM_15, 0);
+    gpio_set_level(GPIO_NUM_16, 0);
+
+
     // Создаём задачу для обработки событий GPIO
     xTaskCreate(gpio_task, "gpio_task", 3072, NULL, 10, NULL);
 }

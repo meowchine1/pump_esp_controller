@@ -119,8 +119,8 @@ void mcp_uart_init(void) {
     ESP_ERROR_CHECK(uart_driver_install(UART_NUM, RX_BUF_SIZE * 2, 256, 20, &uart_evt_queue, 0));
 
     // Подтяжка только на RX
-    gpio_set_pull_mode(RXD_PIN, GPIO_PULLUP_ENABLE);
-    //gpio_set_pull_mode(TXD_PIN, GPIO_PULLUP_DISABLE);
+    gpio_set_pull_mode(RXD_PIN, GPIO_PULLUP_DISABLE);
+    gpio_set_pull_mode(TXD_PIN, GPIO_PULLUP_DISABLE);
 
     ESP_LOGI("UART", "UART initialized");
 }
