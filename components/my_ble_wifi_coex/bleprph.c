@@ -615,20 +615,31 @@ void bleprph_host_task(void *param) {
 	nimble_port_freertos_deinit();
 }
 
-void send_ble_task(void *arg) {
+volatile bool ble_stop_requested = false;
+ 
+void stop_ble_task(void){
+	
+	ble_stop_requested = true;
+}
 
-	while (1) {
-		if (send_ble_package) {
-			// Многоклиентский Notify
-			send_pumpData_bleNotify();
-			// Отправка на чтение (если есть такая функция)
-			send_pumpData_bleRead();
-			send_ble_package = false;
-		}
-		vTaskDelay(500);
-	}
-	// Удаляем задачу
-	vTaskDelete(NULL);
+void send_ble_task(void *arg) {
+	 
+
+    while (!ble_stop_requested) {
+        if (send_ble_package) {
+            // Многоклиентский Notify
+            send_pumpData_bleNotify();
+            // Отправка на чтение (если есть такая функция)
+            send_pumpData_bleRead();
+            send_ble_package = false;
+        }
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
+
+    // Здесь можно почистить локальные ресурсы задачи, если нужно
+    ble_stop();
+
+    vTaskDelete(NULL); // безопасно удалить задачу самой себя
 }
 
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count) {
@@ -781,6 +792,7 @@ bool ble_wifi_coex_init() {
 
 void ble_stop(void) { 
 	// Остановить NimBLE задачи
+	ESP_LOGE(TAG, "Stop ble process ... " );
 	nimble_port_stop();	  // попросит host остановиться
 	nimble_port_deinit(); // удалит host-слой
 	esp_nimble_disable(); // delete host_task_h 

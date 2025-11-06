@@ -61,6 +61,10 @@
 #define portTICK_RATE_MS 30
 // #define fwef CONFIG_LV_HOR_RES_MAX
 #define TAG_LVGL "LVGL:"
+
+
+TaskHandle_t ble_TaskHandle = NULL;
+
 // extern request_status_t Requested;
 uint32_t *user_data;
 extern uint16_t ZeroL;
@@ -133,7 +137,8 @@ void check_ota_updates_task(void *pvParameter) {
 			break;
 
 		case OTA_UPDATES:
-			ble_stop();
+		 	stop_ble_task();
+			 
 			// free dram more, stop other tasks
 
 			while (attempts--) {
@@ -262,9 +267,9 @@ void app_main() {
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create check_ota_updates_task");
 	}
-
+ 
 	xReturned =
-		xTaskCreate(send_ble_task, "ble_sender_task", 6200, NULL, 5, NULL);
+		xTaskCreate(send_ble_task, "ble_sender_task", 6200, NULL, 5, &ble_TaskHandle);
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create send_ble_task");
 	}
