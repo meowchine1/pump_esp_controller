@@ -617,7 +617,7 @@ void bleprph_host_task(void *param) {
 
 volatile bool ble_stop_requested = false;
  
-void stop_ble_task(void){
+void set_stop_ble_flag(void){
 	
 	ble_stop_requested = true;
 }
@@ -790,6 +790,8 @@ bool ble_wifi_coex_init() {
 #endif
 }
 
+
+ 
 void ble_stop(void) { 
 	// Остановить NimBLE задачи
 	ESP_LOGI(TAG, "Stop ble process ... " );

@@ -113,6 +113,18 @@ void uart_write(const char *data) {
 // extern char version_from_nvs[15];
 // char server_version[15];
 
+void stop_ble() {
+	set_stop_ble_flag();
+
+	// Ждём, пока задача реально завершится
+	while (ble_TaskHandle != NULL) {
+		vTaskDelay(pdMS_TO_TICKS(10));
+	}
+
+	// Теперь безопасно остановить BLE
+	ble_stop();
+}
+
 void check_ota_updates_task(void *pvParameter) {
 	uint8_t *respBuf = NULL;
 	size_t firmware_size = 0;
@@ -136,10 +148,8 @@ void check_ota_updates_task(void *pvParameter) {
 			break;
 
 		case OTA_UPDATES:
-			stop_ble_task();
-			while (ble_TaskHandle != NULL) {
-				vTaskDelay(pdMS_TO_TICKS(10));
-			}
+
+			stop_ble();
 
 			// free dram more, stop other tasks
 

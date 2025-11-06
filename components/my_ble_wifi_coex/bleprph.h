@@ -15,5 +15,5 @@ bool ble_wifi_coex_init(void);
 void ble_stop(void);
 void call_update_wifi_credentials( /* void *arg */);
 void send_ble_task(void *arg);
-void stop_ble_task(void); 
+void set_stop_ble_flag(void); 
 #endif /* MAIN_BLEPRPH_H_ */
