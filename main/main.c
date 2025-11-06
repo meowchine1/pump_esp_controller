@@ -62,7 +62,6 @@
 // #define fwef CONFIG_LV_HOR_RES_MAX
 #define TAG_LVGL "LVGL:"
 
-
 TaskHandle_t ble_TaskHandle = NULL;
 
 // extern request_status_t Requested;
@@ -137,8 +136,11 @@ void check_ota_updates_task(void *pvParameter) {
 			break;
 
 		case OTA_UPDATES:
-		 	stop_ble_task();
-			 
+			stop_ble_task();
+			while (ble_TaskHandle != NULL) {
+				vTaskDelay(pdMS_TO_TICKS(10));
+			}
+
 			// free dram more, stop other tasks
 
 			while (attempts--) {
@@ -158,7 +160,6 @@ void check_ota_updates_task(void *pvParameter) {
 
 		case OTA_DOWNLOAD:
 			ESP_LOGI(TAG, "OTA_DOWNLOAD");
-		
 
 			/*while (attempts--) {
 				ret = install_firmware(respBuf, firmware_size);
@@ -267,9 +268,9 @@ void app_main() {
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create check_ota_updates_task");
 	}
- 
-	xReturned =
-		xTaskCreate(send_ble_task, "ble_sender_task", 6200, NULL, 5, &ble_TaskHandle);
+
+	xReturned = xTaskCreate(send_ble_task, "ble_sender_task", 6200, NULL, 5,
+							&ble_TaskHandle);
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create send_ble_task");
 	}

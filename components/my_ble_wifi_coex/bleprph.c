@@ -621,7 +621,7 @@ void stop_ble_task(void){
 	
 	ble_stop_requested = true;
 }
-
+ 
 void send_ble_task(void *arg) {
 	 
 
@@ -792,7 +792,7 @@ bool ble_wifi_coex_init() {
 
 void ble_stop(void) { 
 	// Остановить NimBLE задачи
-	ESP_LOGE(TAG, "Stop ble process ... " );
+	ESP_LOGI(TAG, "Stop ble process ... " );
 	nimble_port_stop();	  // попросит host остановиться
 	nimble_port_deinit(); // удалит host-слой
 	esp_nimble_disable(); // delete host_task_h 
