@@ -238,30 +238,30 @@ void app_main() {
 				NULL);
 
 	if (!lte_main()) {
-		ESP_LOGE(TAG, "LTE init failed " );
+		ESP_LOGE(TAG, "LTE init failed ");
 		esp_restart();
 	}
 
 	if (!ble_wifi_coex_init()) {
-		ESP_LOGE(TAG, "BLE/WiFi coexist init failed " );
+		ESP_LOGE(TAG, "BLE/WiFi coexist init failed ");
 		esp_restart();
 	}
 
 	if (nvs_init() != ESP_OK) {
-		ESP_LOGE(TAG, "NVS init failed " );
+		ESP_LOGE(TAG, "NVS init failed ");
 		esp_restart();
 	}
 
 	nvs_get_firmware_version();
 	call_update_wifi_credentials();
-/*	BaseType_t xReturned = xTaskCreate(
+	BaseType_t xReturned = xTaskCreate(
 		check_ota_updates_task, "check_ota_updates_task", 8192, NULL, 5, NULL);
 
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create check_ota_updates_task");
 	}
-*/
-	BaseType_t xReturned =
+
+	xReturned =
 		xTaskCreate(send_ble_task, "ble_sender_task", 6200, NULL, 5, NULL);
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create send_ble_task");

@@ -597,7 +597,7 @@ bool check_server_for_update() {
 		new uint8_t[UPDATES_FLAG_RESPONSE_BUF_SIZE](); // expected only one bool
 													   // update flag
 
-	int attempts = 10;
+	int attempts = 50;
 	bool ret = false;
 
 	while (attempts--) {
