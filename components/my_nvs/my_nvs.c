@@ -192,17 +192,12 @@ int nvs_write_new_version(const char *version_str) {
 }
 
 int nvs_get_firmware_version() {
-	ESP_LOGI(TAG, "Загружаю тек. версию из nvs");
-    size_t buf_size = sizeof(version_from_nvs);
-    if (buf_size == 0) {
-        ESP_LOGE(TAG, "Некорректный буфер для хранения версии ПО");
-        return ESP_ERR_INVALID_ARG;
-    }
-
+	ESP_LOGI(TAG, "Load firmware version from nvs");
+    size_t buf_size = sizeof(version_from_nvs); 
     nvs_handle_t nvs;
     esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READONLY, &nvs);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "Ошибка открытия NVS: %s", esp_err_to_name(err));
+        ESP_LOGE(TAG, "Open error NVS: %s", esp_err_to_name(err));
         strcpy(version_from_nvs, "0.0.0");
         return ESP_OK;
     }
@@ -212,22 +207,21 @@ int nvs_get_firmware_version() {
 
     switch (err) {
         case ESP_OK:
-            ESP_LOGI(TAG, "Текущая версия ПО: %s", version_from_nvs);
+            ESP_LOGI(TAG, "Actual firmware version: %s", version_from_nvs);
             break;
 
         case ESP_ERR_NVS_NOT_FOUND:
-            ESP_LOGW(TAG, "Версия не найдена в NVS — установлена 0.0.0");
+            ESP_LOGW(TAG, "Firmware version not found in nvs -> set 0.0.0");
             strcpy(version_from_nvs, "0.0.0");
             err = ESP_OK;  // возвращаем OK, чтобы не было ошибки
             break;
 
         case ESP_ERR_NVS_INVALID_LENGTH:
-            ESP_LOGE(TAG, "Буфер слишком мал: требуется %zu байт, доступно %zu",
-                     required_size, buf_size);
+            ESP_LOGE(TAG, "Small buf:required %zu, actual size %zu", required_size, buf_size);
             break;
 
         default:
-            ESP_LOGE(TAG, "Ошибка чтения версии: %s", esp_err_to_name(err));
+            ESP_LOGE(TAG, "Reading error: %s", esp_err_to_name(err));
             strcpy(version_from_nvs, "0.0.0");
             err = ESP_OK;
             break;

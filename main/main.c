@@ -214,6 +214,7 @@ void app_main() {
 	//	esp_log_level_set("MEM", ESP_LOG_INFO);
 	//	esp_log_level_set("UnixTime", ESP_LOG_INFO);
 	esp_log_level_set("TIME", ESP_LOG_INFO);
+	esp_log_level_set("NVS", ESP_LOG_INFO);
 	//	esp_log_level_set("CALIB", ESP_LOG_INFO);
 	// esp_log_level_set("MAXDATA", ESP_LOG_DEBUG);
 	// esp_log_level_set("esp_netif_handlers", ESP_LOG_WARN);
@@ -253,14 +254,14 @@ void app_main() {
 
 	nvs_get_firmware_version();
 	call_update_wifi_credentials();
-	BaseType_t xReturned = xTaskCreate(
+/*	BaseType_t xReturned = xTaskCreate(
 		check_ota_updates_task, "check_ota_updates_task", 8192, NULL, 5, NULL);
 
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create check_ota_updates_task");
 	}
-
-	xReturned =
+*/
+	BaseType_t xReturned =
 		xTaskCreate(send_ble_task, "ble_sender_task", 6200, NULL, 5, NULL);
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create send_ble_task");

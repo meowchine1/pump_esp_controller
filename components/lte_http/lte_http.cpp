@@ -103,8 +103,8 @@ static constexpr const char *LTE_PYTHON_SERVER_NAME =
 static constexpr const uint16_t LTE_PYTHON_SERVER_PORT =
 	CONFIG_LTE_PYTHON_SERVER_PORT;
 
-/*#define THINGSBOARD_PROFILE 1
-#define PYTHON_SERVER_PROFILE 2*/
+//#define THINGSBOARD_PROFILE 1
+//#define PYTHON_SERVER_PROFILE 2 
 
 /**
  * @brief Time delay in ms of data sent to the http server.
@@ -114,7 +114,7 @@ CONFIG_UINT16(SEND_DELAY_MS, 10000)
 /**
  * @brief The Max Receive Attempt amount
  */
-CONFIG_UINT16(MAX_RECEIVE_COUNT, 3)
+CONFIG_UINT16(MAX_RECEIVE_COUNT, 10)
 
 /**
  * @brief ESP-IDF log prefix.
@@ -404,12 +404,7 @@ bool lte_http_rest_with_url(void) {
 	return false;
 }
 
-#define PYTHON_SERVER_PROFILE 1
-#define OTA_PATH "/firmware.bin"
-// SHA256 ожидаемой прошивки
 const uint8_t expected_sha256[32] = {0x12, 0x34, 0x56, 0x78, /* … */ 0x90};
-
-// Проверка SHA256 OTA раздела
 bool verify_partition_sha256(const esp_partition_t *partition) {
 	mbedtls_sha256_context ctx;
 	mbedtls_sha256_init(&ctx);
@@ -592,7 +587,8 @@ bool check_server_for_update() {
 	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, CHECK_OTA_UPDATES,
 						 WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1, nullptr,
 						 rsp)) {
-		ESP_LOGE(TAG, "GET_LAST_FIRMWARE_VERSION HTTP query failed");
+		ESP_LOGE(TAG, "GET_LAST_FIRMWARE_VERSION HTTP query failed %d",  rsp.result);
+	
 		delete rsp;
 		return false;
 	}
@@ -647,45 +643,6 @@ bool check_server_for_update() {
 
 	return ret;
 }
-
-//download_ota_updates() {}
-
-//setup_ota_updates() { vs_write_new_version(server_version); }
-/*
-void check_ota_updates_task(void *pvParameter) {
-	while (true) {
-
-		switch (ota_state) {
-
-		case NO_UPDATES:
-			check_server_for_update(server_version);
-			break;
-
-		case UPDATES:
-			download_ota_updates();
-			ota_state = DOWNLOADING;
-			break;
-
-		case DOWNLOADING:
-			break;
-
-		case DOWNLOAD:
-			setup_ota_updates();
-			ota_state = SETUPPING;
-			break;
-
-		case SETUPPING:
-			break;
-
-		case SETUPED:
-			esp_restart();
-			break;
-
-		} // end switch
-		vTaskDelay(pdMS_TO_TICKS(10000));
-	}
-	vTaskDelete(NULL);
-}*/
 
 void lte_http_sender_task(void *arg) {
 	ESP_LOGI(TAG, "http_sender_task start");

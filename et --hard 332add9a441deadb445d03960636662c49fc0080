@@ -1,0 +1,578 @@
+[33mcommit b08afaf7ebfb3ff3a68b2b4ef38d8ceca835b295[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mWalter-5G[m[33m, [m[1;31morigin/Walter-5G[m[33m)[m
+Merge: 332add9 665bec4
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Nov 5 19:37:53 2025 +0400
+
+    Merge branch 'Walter-5G' of github.com:dm128/pump_disp_esp into Walter-5G
+
+[33mcommit 332add9a441deadb445d03960636662c49fc0080[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Nov 5 19:37:15 2025 +0400
+
+    global changes testing
+
+[33mcommit 665bec4ebd83602f4204a9f91a04fe1a0bb2c3fe[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Tue Oct 28 18:19:05 2025 +0400
+
+    Partition table, uart
+
+[33mcommit 663e0ab71567f486d2c1f79fee4beb31dc614ed2[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Tue Oct 28 14:31:26 2025 +0400
+
+    GPIO for SWD interfaces initialized
+
+[33mcommit aec634a3dc6189f639e52a047a602f4e0b7c56b5[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Oct 27 20:40:47 2025 +0400
+
+    nvs explicit init
+
+[33mcommit 83de6afbab6749a8a244c4216a974d14410faeab[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Oct 27 19:42:08 2025 +0400
+
+    add log
+
+[33mcommit 963dbee91257cfec792b562cb9a59b62b2139df7[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Oct 27 19:37:19 2025 +0400
+
+    call_update_wifi_credentials from task to  consistent method
+
+[33mcommit 3b01a73862d0dba192b1dd6050b4e830384e06b3[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Oct 27 18:32:26 2025 +0400
+
+    more bytes for ota
+
+[33mcommit 410542af0086ae8f324c89589caa6b23253b7169[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Fri Oct 24 18:00:42 2025 +0400
+
+    FLOWMETER adjustment
+
+[33mcommit 15a1e9a713a584c28c7f47044bb42df20c52d113[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Fri Oct 17 16:07:26 2025 +0400
+
+    fix
+
+[33mcommit c089951092900e4d2d4b5a114b718b2a3a83ec67[m
+Merge: a6bc848 6de43d5
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Oct 15 18:23:49 2025 +0400
+
+    Merge branch 'Walter-5G' of github.com:dm128/pump_disp_esp into Walter-5G
+
+[33mcommit a6bc848476f8f4d9e7b6cdc985a6cfb37cfe3c89[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Oct 15 18:23:26 2025 +0400
+
+    add OTA. Need test
+
+[33mcommit 5b534ad522d58bcffd504976c5eacc36d238a1e5[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Oct 8 21:13:42 2025 +0400
+
+    ota in process ...
+
+[33mcommit 888864eba682c24e9de2b76d2cd5f399d39fddde[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Fri Oct 3 18:54:15 2025 +0400
+
+    fix rest lte method with dynamic memory
+
+[33mcommit 6de43d5b50876674c37685bfbce20d885044a8b6[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Fri Oct 3 18:25:57 2025 +0400
+
+    xTask memory
+
+[33mcommit b6fac09e9805b820dacb42d7082bfc8467c25023[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Fri Oct 3 18:09:06 2025 +0400
+
+    use dynamic memory for lte buffers
+
+[33mcommit 418f90157b3ffec15f7f3ee97d83b2942e559dfb[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Thu Oct 2 20:15:14 2025 +0400
+
+    add delay to lte task
+
+[33mcommit 19475bd4fc2c04b94e0ebda5e26b0ff389dd6edd[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Thu Oct 2 19:35:28 2025 +0400
+
+    make delay task
+
+[33mcommit f0f281369e37c8ca554a6dc8f380cd5a68d28e18[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Thu Oct 2 19:18:15 2025 +0400
+
+    really find a logic error
+
+[33mcommit 61471a131d9162f75c3976edb0b754667c330c90[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Oct 1 20:28:42 2025 +0400
+
+    make uodate wifi cred task again
+
+[33mcommit 2e08ab92c73d8f019aeaa9878429c5a275c0aa6a[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Oct 1 20:08:37 2025 +0400
+
+    make resbuf static
+
+[33mcommit 360165e9ecbae09a34a8316f261109814efea095[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Oct 1 20:02:31 2025 +0400
+
+    del vraskdelay
+
+[33mcommit a71b3c86b9dae35999289f5248d7433597725956[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Oct 1 19:20:38 2025 +0400
+
+    fix
+
+[33mcommit 77655ffe2c6e9f944ce1cf981e94013d1b1ab5db[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Oct 1 19:00:52 2025 +0400
+
+    make 8192 ble task size
+
+[33mcommit 4c4bcec1c17c3b2acb4da6df82a4c0a3233a1fe0[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Oct 1 18:50:15 2025 +0400
+
+    make update wifi cred from task to function
+
+[33mcommit 792c26cb3970f1620338fa7caea3bcddb3ace5f8[m
+Merge: 2e6b16c 669564a
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Oct 1 18:23:21 2025 +0400
+
+    Merge branch 'Walter-5G' of github.com:dm128/pump_disp_esp into Walter-5G
+    
+    # Conflicts:
+    #       components/my_ble_wifi_coex/bleprph.c
+
+[33mcommit 2e6b16c9c86a5154758ea9e5e76646ff65760c4c[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Oct 1 18:11:02 2025 +0400
+
+    BLE task becomes infinit and few small fixes
+
+[33mcommit 669564a96b49cf72544f8c813e5819e9fd8c4584[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Oct 1 18:11:02 2025 +0400
+
+    BLE task becomes infinit and few small fixes
+
+[33mcommit 82f781cd52f01c19bc71f58a4f7511bf2d0b6b62[m
+Merge: 56540a7 33a6552
+Author: KateV <katevoronina128@gmail.com>
+Date:   Tue Sep 30 18:41:27 2025 +0400
+
+    Merge branch 'Walter-5G' of github.com:dm128/pump_disp_esp into Walter-5G
+
+[33mcommit 56540a7f2d72f42115f089dcc0a334b27b25e9c0[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Tue Sep 30 17:27:14 2025 +0400
+
+    make like orbic branch
+
+[33mcommit 33a6552bf13d48d61bf6d5b073efec61f6d268e8[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Tue Sep 30 17:27:14 2025 +0400
+
+    make like orbic branch
+
+[33mcommit b5aa180efc621e39b043d4131c12cffd5ca671fe[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Sep 29 18:47:27 2025 +0400
+
+    COPY_STR_FIELD("mac", mac_val);
+
+[33mcommit 54311f52a8ad6615d88021a79c493d3b80b1af0e[m
+Merge: 570a5e4 72c5ab3
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Sep 29 18:04:13 2025 +0400
+
+    Merge branch 'Walter-5G' of github.com:dm128/pump_disp_esp into Walter-5G
+
+[33mcommit 570a5e46b440289440a98b248a1f73e2e87bdb1b[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Sep 29 18:04:01 2025 +0400
+
+    fix
+
+[33mcommit 72c5ab315157f13f408eaff8b99d66065d2412f0[m
+Merge: 3756fa3 5dcdf0e
+Author: Dmitry <dimerm@mail.ru>
+Date:   Mon Sep 29 17:48:37 2025 +0400
+
+    Merge branch 'Walter-5G' of https://github.com/dm128/pump_disp_esp into Walter-5G
+    
+    # Conflicts:
+    #       components/my_ble_wifi_coex/bleprph.c
+    #       components/my_ble_wifi_coex/networkInterface.c
+
+[33mcommit 5dcdf0ea0dda0980c80b2bf6a1ca10671228adf4[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Sep 29 17:44:38 2025 +0400
+
+    FIX
+
+[33mcommit 3756fa37d157f36f405c298d14f5ad7a247af33c[m
+Merge: 0be6492 4fc3473
+Author: Dmitry <dimerm@mail.ru>
+Date:   Mon Sep 29 17:15:37 2025 +0400
+
+    Merge branch 'Walter-5G' of https://github.com/dm128/pump_disp_esp into Walter-5G
+    
+    # Conflicts:
+    #       components/my_ble_wifi_coex/bleprph.c
+
+[33mcommit 0be6492ca70723edd4c528a3868bda31f2e22ed2[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Mon Sep 29 17:06:50 2025 +0400
+
+    ESP LOG removed
+
+[33mcommit 4fc3473e204124de7034ceec110b8fc24a801893[m
+Merge: 4809199 754c0bf
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Sep 29 17:04:41 2025 +0400
+
+    Merge branch 'Walter-5G' of github.com:dm128/pump_disp_esp into Walter-5G
+
+[33mcommit 48091991f3d9557166b0a90f83f5da41f8da5ade[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Sep 29 17:04:30 2025 +0400
+
+    fix
+
+[33mcommit 754c0bfe11f6af5a9c93002e331e9105c1fa9b30[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Mon Sep 29 16:46:10 2025 +0400
+
+    lte disabled
+
+[33mcommit 2349569826e85f78b7488a136c46886143f7f6e5[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Sep 29 16:41:14 2025 +0400
+
+    desable walter
+
+[33mcommit 7c03e4babfbefb38f0c63e931a47f49586963878[m
+Merge: 1e423d0 80a21db
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Sep 29 16:35:13 2025 +0400
+
+    Merge branch 'Walter-5G' of github.com:dm128/pump_disp_esp into Walter-5G
+    
+    # Conflicts:
+    #       main/aspep.h
+    #       main/data_proc.h
+
+[33mcommit 1e423d0aa67b5a1cd2575b81a47b26b6086906f2[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Sep 29 16:34:09 2025 +0400
+
+    fix
+
+[33mcommit 80a21dbbc4e39003d86f5a9a8d1260976a2ef811[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Mon Sep 29 16:33:17 2025 +0400
+
+    Restsrting on BLE
+
+[33mcommit edc7a2702667310b9500fe5661dca0f011186c5b[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Fri Sep 26 17:50:44 2025 +0400
+
+    extern c
+
+[33mcommit 967d747ec037fb5286e74238beac57a20b946b53[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Fri Sep 26 17:01:34 2025 +0400
+
+    no wifi sta, update data with walter
+
+[33mcommit ff71669ef95712a30c5ebf288fb48713c305a1d8[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Thu Sep 25 20:30:24 2025 +0400
+
+    add tasks
+
+[33mcommit e7279ae0d6ec3d906008114c3141b7ce76660ccb[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Thu Sep 25 19:54:23 2025 +0400
+
+    No CONFIG macros
+
+[33mcommit 4306e97f64fad338426e6e930cefa5525792ccae[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Thu Sep 25 19:26:13 2025 +0400
+
+    fix,
+
+[33mcommit 5f8b59fdfc46db1e2b761828b92cfed8a69fcf62[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Thu Sep 25 19:13:15 2025 +0400
+
+    change sdkconfig profileid
+
+[33mcommit 6f7b6ca699d84bb7d105abf9bb324c48fa27753f[m
+Merge: 9ff0b71 2a2895c
+Author: KateV <katevoronina128@gmail.com>
+Date:   Thu Sep 25 18:34:25 2025 +0400
+
+    Merge branch 'Walter-5G' of github.com:dm128/pump_disp_esp into Walter-5G
+    
+    # Conflicts:
+    #       dependencies.lock
+
+[33mcommit 9ff0b71f796435b76ac27b5fb3509aed027be5fc[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Thu Sep 25 18:33:38 2025 +0400
+
+    del src, fix profileid
+
+[33mcommit 2a2895cbe7247df6005138ff7345520458653a57[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Thu Sep 25 17:49:49 2025 +0400
+
+    dependencies  & yaml
+
+[33mcommit 4eb7636c7d29db0e7079678517f562bad22c93a9[m
+Merge: 1ce96cf 15c1559
+Author: Dmitry <dimerm@mail.ru>
+Date:   Thu Sep 25 17:43:17 2025 +0400
+
+    Merge branch 'Walter-5G' of https://github.com/dm128/pump_disp_esp into Walter-5G
+
+[33mcommit 1ce96cf836d24b82088b55f61e0f895df09b828e[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Thu Sep 25 17:39:23 2025 +0400
+
+    log walter & waltermodem
+
+[33mcommit 15c1559fb692ceb70a9860b03c755b9a20f3b4d0[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Thu Sep 25 17:37:31 2025 +0400
+
+    move to components, add more log inf
+
+[33mcommit d067e595e100541512471a14a9d2962308d68681[m
+Merge: 043b548 fb77b2d
+Author: KateV <katevoronina128@gmail.com>
+Date:   Thu Sep 25 16:43:43 2025 +0400
+
+    Merge branch 'Walter-5G' of github.com:dm128/pump_disp_esp into Walter-5G
+    
+    # Conflicts:
+    #       components/lte_http/lte_http.cpp
+
+[33mcommit 043b5484fe6f388e50ef21f7335f6a4d05a8cb36[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Thu Sep 25 15:08:39 2025 +0400
+
+    add logs in walter file
+
+[33mcommit fb77b2d42f34f0f510711b91cd8808fccde66653[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Thu Sep 25 15:08:39 2025 +0400
+
+    add logs in walter file
+
+[33mcommit 701464d106d728563e652a68a591186a68cc242d[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Sep 24 20:17:51 2025 +0400
+
+    it builds
+
+[33mcommit 1135f19adaa95ac9056bca24111e6a234fdf2993[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Sep 24 18:29:48 2025 +0400
+
+    try
+
+[33mcommit 78a3bea56b1df52345d963dd165514f3024f195c[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Sep 24 18:01:03 2025 +0400
+
+    task shouldnot return
+
+[33mcommit e09a1bc2ad71617f36a172e22063d43c21186523[m
+Merge: 541a466 881e675
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Sep 22 15:38:54 2025 +0400
+
+    Merge branch 'Walter-5G' of github.com:dm128/pump_disp_esp into Walter-5G
+
+[33mcommit 541a466ac2acfcc928d30a0878e9a366c83f06ec[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Sep 22 15:38:32 2025 +0400
+
+    need test
+
+[33mcommit 881e675127da669d5f7702dc954be1c2ea5f5765[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Fri Sep 19 15:05:27 2025 +0400
+
+    sdkconfig resroration
+
+[33mcommit 7eaedc8cdeae24895cf1c0522bedb9730df54d54[m
+Merge: 6d16ca0 fbbd381
+Author: KateV <katevoronina128@gmail.com>
+Date:   Thu Sep 18 18:11:45 2025 +0400
+
+    Merge branch 'Walter-5G' of github.com:dm128/pump_disp_esp into Walter-5G
+
+[33mcommit 6d16ca089de6b96e4a07d4c3c7c473bb514988ad[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Thu Sep 18 16:19:40 2025 +0400
+
+    in progress
+
+[33mcommit fbbd381cc961ff6a8a41849916040dc67c400ab7[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Thu Sep 18 16:30:07 2025 +0400
+
+    Turned back to default touch Kconfig - sdkconfig changed!!
+
+[33mcommit 6a45c36355c453c9565bd790b58da5628ccdefbd[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Thu Sep 18 15:32:32 2025 +0400
+
+    Fixed warnings and LVGL driver turned back
+
+[33mcommit 51c29780ae00988bf7b504520f617c4ff440ff29[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Wed Sep 17 15:31:15 2025 +0400
+
+    Rebuild components LVGL & LTE http example
+
+[33mcommit e4458bef2cec79d3c5b59c91ca37376d8c7f36ae[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Tue Sep 16 16:40:03 2025 +0400
+
+    New files
+
+[33mcommit 0cea4b57c61bda59d3bd1c884a25547f2010106c[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Tue Sep 16 16:34:57 2025 +0400
+
+    Dependencies arreved
+
+[33mcommit 0b47aef161e2eec673a5ccfef9bcc1db9069e041[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Tue Sep 16 16:27:07 2025 +0400
+
+    Walter lib added
+
+[33mcommit 47584035999498933f530353fc9987ddd1a09cd1[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Mon Sep 15 19:07:01 2025 +0400
+
+    PSRAM adopted to 2MB version instead 16MB
+
+[33mcommit 1d83fa0b3b1346d5506583ca26e2abac20cf33b6[m
+Merge: 8204e25 e22874f
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Sep 15 17:08:34 2025 +0400
+
+    Merge branch 'master' of github.com:dm128/pump_disp_esp
+
+[33mcommit 8204e25c306451f76399908108c2da138a2493f0[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Mon Sep 15 17:08:27 2025 +0400
+
+    wifi_connect variable
+
+[33mcommit e22874f7d2dad899eb26e736be240194561bd84f[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Mon Sep 15 16:49:43 2025 +0400
+
+    Task mem added
+
+[33mcommit 44c63d1b960156286fbbeb01aa93c83f3c339e2e[m
+Merge: 9e94f04 5e839aa
+Author: KateV <katevoronina128@gmail.com>
+Date:   Fri Sep 12 18:12:02 2025 +0400
+
+    Merge branch 'master' of github.com:dm128/pump_disp_esp
+
+[33mcommit 9e94f04c01d44477ad667fed15127f2e237d3269[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Fri Sep 12 18:11:49 2025 +0400
+
+    use token from server
+
+[33mcommit 5e839aa0ba81f732a5ba484345b49b2c6af67d30[m
+Merge: b84e84f 4f6f59b
+Author: Dmitry <dimerm@mail.ru>
+Date:   Fri Sep 12 17:53:04 2025 +0400
+
+    Merge branch 'master' of https://github.com/dm128/pump_disp_esp
+
+[33mcommit b84e84f354a48eccae0bbeeeedbbe40f4df48aba[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Fri Sep 12 17:50:32 2025 +0400
+
+    aspep command works with U32
+
+[33mcommit 4f6f59b70ff1058c7ce7ef3b6a5a80bf6f7e957b[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Thu Sep 11 20:59:24 2025 +0400
+
+    write server data to nvc, clean logic
+
+[33mcommit ecc36240326d46b3d722de0559fbaf76121b30a4[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Sep 10 21:57:17 2025 +0400
+
+    IX
+
+[33mcommit 186024d408cc45aa1bf49058b654257cf42f6943[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Sep 10 21:39:18 2025 +0400
+
+    ix
+
+[33mcommit 8fab061ae8aaf227b64ec351c4cdf9f09658d135[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Sep 10 21:25:16 2025 +0400
+
+    fix
+
+[33mcommit 988c15dbcc63610243e0d36ccce73d0c7e92c3a8[m
+Merge: 5e1a4b8 5464272
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Sep 10 21:18:29 2025 +0400
+
+    Merge branch 'master' of github.com:dm128/pump_disp_esp
+
+[33mcommit 5e1a4b88b5e1c2becc153455ad45301bb514a779[m
+Author: KateV <katevoronina128@gmail.com>
+Date:   Wed Sep 10 21:18:16 2025 +0400
+
+    add 5 seconds wifi check
+
+[33mcommit 5464272a024b908bc77654a5e09a0671be80baf7[m
+Merge: 7828264 ba3c7be
+Author: Dmitry <dimerm@mail.ru>
+Date:   Wed Sep 10 21:12:22 2025 +0400
+
+    Merge branch 'master' of https://github.com/dm128/pump_disp_esp
+
+[33mcommit 7828264ba0093cc56155ed912bed69f2db12024e[m
+Author: Dmitry <dimerm@mail.ru>
+Date:   Wed Sep 10 21:11:01 2025 +0400
+
+    Merge branch 'master' of https://github.com/dm128/pump_disp_esp
