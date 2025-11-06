@@ -240,7 +240,7 @@ bool lte_http_get_all_server_data(server_data_t *server_data) {
 
 	ESP_LOGI(TAG, "GET %s sent, waiting response...", url);
 
-	short attempts = MAX_RECEIVE_COUNT;
+	short attempts = 50;
 	while (attempts--) {
 		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
 							  rsp)) {
