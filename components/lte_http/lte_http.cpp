@@ -623,7 +623,7 @@ bool check_server_for_update() {
 				ESP_LOGE(TAG, "JSON parse failed");
 				break;
 			}
-			cJSON *need_update = cJSON_GetObjectItem(root, "update");
+			cJSON *need_update = cJSON_GetObjectItem(root, "updates");
 			if (!need_update || !cJSON_IsBool(need_update)) {
 				ESP_LOGE(TAG, "No 'update' field in JSON");
 				cJSON_Delete(root);

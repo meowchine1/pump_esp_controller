@@ -152,8 +152,10 @@ void check_ota_updates_task(void *pvParameter) {
 			break;
 
 		case OTA_DOWNLOAD:
+			ESP_LOGI(TAG, "OTA_DOWNLOAD");
+		
 
-			while (attempts--) {
+			/*while (attempts--) {
 				ret = install_firmware(respBuf, firmware_size);
 				if (ret) {
 					ESP_LOGI(TAG,
@@ -170,7 +172,7 @@ void check_ota_updates_task(void *pvParameter) {
 				attempts = 3;
 				ota_state = FAILED_RECOVERY;
 			}
-
+*/
 			break;
 
 		case OTA_SETUP_DONE:
