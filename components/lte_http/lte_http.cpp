@@ -587,7 +587,7 @@ bool check_server_for_update() {
 	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, CHECK_OTA_UPDATES,
 						 WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1, nullptr,
 						 rsp)) {
-		ESP_LOGE(TAG, "GET_LAST_FIRMWARE_VERSION HTTP query failed %d",  rsp.result);
+		ESP_LOGE(TAG, "GET_LAST_FIRMWARE_VERSION HTTP query failed %d",   rsp->result);
 	
 		delete rsp;
 		return false;
