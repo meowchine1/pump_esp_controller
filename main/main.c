@@ -120,7 +120,7 @@ void stop_ble() {
 	while (ble_TaskHandle != NULL) {
 		vTaskDelay(pdMS_TO_TICKS(10));
 	}
-	 ESP_LOGI("wifi_match", "Delete ble task handle" );
+	 ESP_LOGI( TAG,  "Delete ble task handle" );
 
 	// Теперь безопасно остановить BLE
 	ble_stop();
@@ -149,7 +149,7 @@ void check_ota_updates_task(void *pvParameter) {
 			break;
 
 		case OTA_UPDATES:
-
+			ESP_LOGI( TAG,  "stop_ble" );
 			stop_ble();
 
 			// free dram more, stop other tasks

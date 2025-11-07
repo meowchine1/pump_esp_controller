@@ -618,7 +618,7 @@ void bleprph_host_task(void *param) {
 volatile bool ble_stop_requested = false;
  
 void set_stop_ble_flag(void){
-	
+	ESP_LOGI(TAG, "set_stop_ble_flag" );
 	ble_stop_requested = true;
 }
  
@@ -636,7 +636,7 @@ void send_ble_task(void *arg) {
         vTaskDelay(pdMS_TO_TICKS(500));
     }
     
-    ESP_LOGI("wifi_match", "Delete ble task handle" );
+    ESP_LOGI(TAG, "Delete ble task handle" );
     vTaskDelete(NULL); // безопасно удалить задачу самой себя
 }
 
