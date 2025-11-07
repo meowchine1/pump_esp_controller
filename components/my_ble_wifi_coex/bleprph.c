@@ -637,34 +637,37 @@ void set_stop_ble_flag(void) {
 	ble_stop_requested = true;
 }
 
-void stop_ble_procedure() {
-	set_stop_ble_flag();
+void stop_ble_procedure(void) {
+    set_stop_ble_flag();
 
-	// Ждём, пока задача реально завершится
-	while (ble_TaskHandle != NULL) {
-		vTaskDelay(10);
-		ESP_LOGI(TAG, "ble_TaskHandle exist");
-	}
-	ESP_LOGI(TAG, "Delete ble task handle2");
+    // Ждём завершения задачи
+    while (ble_TaskHandle != NULL) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+        ESP_LOGI(TAG, "Waiting BLE task to finish...");
+    }
 
-	// Теперь безопасно остановить BLE
-	ble_stop();
+    ESP_LOGI(TAG, "BLE task terminated, stopping BLE");
+    ble_stop();
 }
 
 void send_ble_task(void *arg) {
 
-	while (!ble_stop_requested) {
-		if (send_ble_package) {
-			// Многоклиентский Notify
-			send_pumpData_bleNotify();
-			// Отправка на чтение (если есть такая функция)
-			send_pumpData_bleRead();
-			send_ble_package = false;
-		}
-		vTaskDelay(pdMS_TO_TICKS(500));
-	}
+    while (!ble_stop_requested) {
+        if (send_ble_package) {
+            send_pumpData_bleNotify();
+            send_pumpData_bleRead();
+            send_ble_package = false;
+        }
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
 
-	vTaskDelete(ble_TaskHandle); // безопасно удалить задачу самой себя
+    ESP_LOGI(TAG, "BLE task exiting...");
+
+    // Перед уничтожением — сбрасываем handle
+    ble_TaskHandle = NULL;
+
+    // Задача удаляет сама себя
+    vTaskDelete(NULL);
 }
 
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count) {
