@@ -118,9 +118,10 @@ void stop_ble() {
 
 	// Ждём, пока задача реально завершится
 	while (ble_TaskHandle != NULL) {
-		vTaskDelay(pdMS_TO_TICKS(10));
+		ESP_LOGI( TAG,  " ble task handle ");
+		vTaskDelay(10);
 	}
-	 ESP_LOGI( TAG,  "Delete ble task handle" );
+	 ESP_LOGI( TAG,  "Delete ble task handle2" );
 
 	// Теперь безопасно остановить BLE
 	ble_stop();
