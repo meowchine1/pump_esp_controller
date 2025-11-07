@@ -91,7 +91,6 @@ static const char *TAG = "wifi_prph_coex";
 static int s_retry_num = 0;
 
 bool wifi_connected = false;
-void ble_stop(void);
 void set_stop_ble_flag(void);
 
 bool create_ble_task(void) {
@@ -637,37 +636,38 @@ void set_stop_ble_flag(void) {
 	ble_stop_requested = true;
 }
 
-void stop_ble_procedure(void) {
-    set_stop_ble_flag();
+void stop_ble_procedure() {
+	set_stop_ble_flag();
 
-    // Ждём завершения задачи
-    while (ble_TaskHandle != NULL) {
-        vTaskDelay(pdMS_TO_TICKS(10));
-        ESP_LOGI(TAG, "Waiting BLE task to finish...");
-    }
+	while (ble_TaskHandle != NULL) {
+		vTaskDelay(pdMS_TO_TICKS(10));
+		ESP_LOGI(TAG, "Waiting BLE task to finish...");
+	}
 
-    ESP_LOGI(TAG, "BLE task terminated, stopping BLE");
-    ble_stop();
+	ESP_LOGI(TAG, "BLE task terminated, stopping BLE");
+
+	nimble_port_stop();	  // попросит host остановиться
+	nimble_port_deinit(); // удалит host-слой
+	esp_nimble_disable(); // delete host_task_h
 }
 
 void send_ble_task(void *arg) {
 
-    while (!ble_stop_requested) {
-        if (send_ble_package) {
-            send_pumpData_bleNotify();
-            send_pumpData_bleRead();
-            send_ble_package = false;
-        }
-        vTaskDelay(pdMS_TO_TICKS(500));
-    }
+	while (!ble_stop_requested) {
+		if (send_ble_package) {
+			send_pumpData_bleNotify();
+			send_pumpData_bleRead();
+			send_ble_package = false;
+		}
+		vTaskDelay(pdMS_TO_TICKS(500));
+	}
 
-    ESP_LOGI(TAG, "BLE task exiting...");
+	ESP_LOGI(TAG, "BLE task exiting...");
 
-    // Перед уничтожением — сбрасываем handle
-    ble_TaskHandle = NULL;
+	// Перед выходом — обнулить handle
+	ble_TaskHandle = NULL;
 
-    // Задача удаляет сама себя
-    vTaskDelete(NULL);
+	return; // <-- ВАЖНО: НЕ vTaskDelete()
 }
 
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count) {
@@ -816,12 +816,4 @@ bool ble_wifi_coex_init() {
 #ifdef TEST_NVS
 	test_nvs_write_ONLY_FOR_TEST();
 #endif
-}
-
-void ble_stop(void) {
-	// Остановить NimBLE задачи
-	ESP_LOGI(TAG, "Stop ble process ... ");
-	nimble_port_stop();	  // попросит host остановиться
-	nimble_port_deinit(); // удалит host-слой
-	esp_nimble_disable(); // delete host_task_h
 }
