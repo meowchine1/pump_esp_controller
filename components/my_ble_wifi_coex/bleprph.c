@@ -634,11 +634,7 @@ void send_ble_task(void *arg) {
             send_ble_package = false;
         }
         vTaskDelay(pdMS_TO_TICKS(500));
-    }
-
-    // Здесь можно почистить локальные ресурсы задачи, если нужно
-    ble_stop();
-
+    } 
     vTaskDelete(NULL); // безопасно удалить задачу самой себя
 }
 
