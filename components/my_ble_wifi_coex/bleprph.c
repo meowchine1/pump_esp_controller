@@ -634,7 +634,9 @@ void send_ble_task(void *arg) {
             send_ble_package = false;
         }
         vTaskDelay(pdMS_TO_TICKS(500));
-    } 
+    }
+    
+    ESP_LOGI("wifi_match", "Delete ble task handle" );
     vTaskDelete(NULL); // безопасно удалить задачу самой себя
 }
 

@@ -120,6 +120,7 @@ void stop_ble() {
 	while (ble_TaskHandle != NULL) {
 		vTaskDelay(pdMS_TO_TICKS(10));
 	}
+	 ESP_LOGI("wifi_match", "Delete ble task handle" );
 
 	// Теперь безопасно остановить BLE
 	ble_stop();
