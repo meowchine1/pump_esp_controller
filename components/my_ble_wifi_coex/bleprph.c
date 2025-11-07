@@ -78,7 +78,7 @@ static uint8_t own_addr_type;
 wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list, uint16_t ap_count);
 extern bool send_ble_package;
 
-// TaskHandle_t ble_TaskHandle = NULL;
+TaskHandle_t ble_TaskHandle = NULL;
 
 // esp_err_t connect_to_wifi(const char *ssid, const char *password);
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
@@ -94,8 +94,8 @@ bool wifi_connected = false;
 void set_stop_ble_flag(void);
 
 bool create_ble_task(void) {
-	BaseType_t xReturned =
-		xTaskCreate(send_ble_task, "ble_sender_task", 6200, NULL, 5, NULL);
+	BaseType_t xReturned = xTaskCreate(send_ble_task, "ble_sender_task", 6200,
+									   NULL, 5, &ble_TaskHandle);
 
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create send_ble_task");
@@ -637,15 +637,8 @@ void set_stop_ble_flag(void) {
 }
 
 void stop_ble_procedure() {
-	set_stop_ble_flag();
-
-	/*while (ble_TaskHandle != NULL) {
-		vTaskDelay(pdMS_TO_TICKS(10));
-		ESP_LOGI(TAG, "Waiting BLE task to finish...");
-	}*/
-
-	ESP_LOGI(TAG, "BLE task terminated, stopping BLE");
-
+	// set_stop_ble_flag();
+	vTaskDelete(ble_TaskHandle);
 	nimble_port_stop();	  // попросит host остановиться
 	nimble_port_deinit(); // удалит host-слой
 	esp_nimble_disable(); // delete host_task_h
@@ -654,15 +647,12 @@ void stop_ble_procedure() {
 void send_ble_task(void *arg) {
 
 	while (1) {
-		while (!ble_stop_requested) {
 
-			if (send_ble_package) {
-				send_pumpData_bleNotify();
-				send_pumpData_bleRead();
-				send_ble_package = false;
-			}
-			vTaskDelay(pdMS_TO_TICKS(500));
-		}
+		send_pumpData_bleNotify();
+		send_pumpData_bleRead();
+		send_ble_package = false;
+
+		vTaskDelay(pdMS_TO_TICKS(500));
 	}
 
 	vTaskDelete(NULL);
