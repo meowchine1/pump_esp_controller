@@ -638,7 +638,7 @@ void set_stop_ble_flag(void) {
 
 void stop_ble_procedure() {
 	// set_stop_ble_flag();
-	vTaskDelete(ble_TaskHandle);
+	//vTaskDelete(ble_TaskHandle);
 	nimble_port_stop(); // попросит host остановиться
 						// nimble_port_deinit(); // удалит host-слой
 						// esp_nimble_disable(); // delete host_task_h
