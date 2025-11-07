@@ -647,6 +647,7 @@ void stop_ble_procedure() {
 	ESP_LOGI(TAG, "BLE task terminated, stopping BLE");
 
 	nimble_port_stop();	  // попросит host остановиться
+	 
 	nimble_port_deinit(); // удалит host-слой
 	esp_nimble_disable(); // delete host_task_h
 }
@@ -654,6 +655,7 @@ void stop_ble_procedure() {
 void send_ble_task(void *arg) {
 
 	while (!ble_stop_requested) {
+
 		if (send_ble_package) {
 			send_pumpData_bleNotify();
 			send_pumpData_bleRead();
@@ -667,7 +669,7 @@ void send_ble_task(void *arg) {
 	// Перед выходом — обнулить handle
 	ble_TaskHandle = NULL;
 
-	return; // <-- ВАЖНО: НЕ vTaskDelete()
+	vTaskDelete(NULL);
 }
 
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count) {
