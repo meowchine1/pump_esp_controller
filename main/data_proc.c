@@ -31,6 +31,7 @@ REGISTERS → COMMAND_REQUESTED → COMMAND_PREPARED → WAS_SENT → RECIVED �
  
 
 #define DATA_POINTS 120
+bool Data_CRC_Valid = false;
 extern uint16_t PressCalib;
 extern aspep_t aspep_packet;
 extern request_status_t Requested;
@@ -302,6 +303,9 @@ void dataProc(void) {
  	static uint16_t temp_state = 0;
  	switch (Requested.type) {
 	case REGISTERS:
+		if(!Data_CRC_Valid){
+			return;
+		}
 		temp.pressure_threshold = aspep_packet.regs[0].value;
 		if (temp.pressure_threshold ==
 			PressCalib) { 
@@ -309,6 +313,8 @@ void dataProc(void) {
 		} else {
 			CalibAlarm = 1;
 		}
+		
+		
 		if ((CalibInit == 0) && (CalibAlarm == 1)) {
 			CalibInit = 1;
 			send_command(MC_REG_OIL_PRESSURE, PressCalib);
@@ -441,6 +447,7 @@ void create_data(void) { //ToDataProc
     aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER; // 32 bit//7001 motor power
     aspep_packet.regs[len++].id = MC_REG_FAULTS_FLAGS; // 32 bit
     aspep_packet.regs[len++].id = MC_REG_UNIX_TIME; // 32 bit 
+    aspep_packet.regs[len++].id = MC_REG_PUMP_DATA_CRC;
     //    arrangement required 
     aspep_packet.regs_nums = len;
     //ESP_LOGD(LOG_TAG, "REGISTERS");

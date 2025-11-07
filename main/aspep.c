@@ -24,6 +24,7 @@
 #define portTICK_RATE_MS 30*/
 
 #include "data_proc.h"
+#include <stdbool.h>
 
 #define INVERT_BYTE(a)                                                         \
   ((a & 1) << 7) | ((a & 2) << 5) | ((a & 4) << 3) | ((a & 8) << 1) |          \
@@ -76,14 +77,14 @@ static inline uint32_t __bswap_32(uint32_t x) {
            ((x << 8) & 0xff0000) |
            ((x << 24) & 0xff000000);
 }
-
+uint8_t crc = 0;
 static QueueHandle_t uart_evt_queue;
 //SemaphoreHandle_t response_sem;
 
 request_status_t Requested = {
     .type = REGISTERS, .status = RECIVED, .command = 0};
     
-int32_t CtoF(uint32_t *C);
+//int32_t CtoF(uint32_t *C);
 /*
 void mcp_init(void) {
     const uart_config_t uart_config = {
@@ -184,7 +185,17 @@ uint32_t compute_header_crc(uint32_t headerPtr) {
   headerPtr |= (uint32_t)crc << 28;
   return headerPtr;
 }
+static uint8_t ASPEP_ComputeCRC4(const uint8_t * pBuffer, uint16_t length)
+{
+  uint8_t crc = 0;
 
+  while (length--)
+  {
+    crc = CRC4_Lookup8[crc ^ *pBuffer++];
+  }
+
+  return crc;
+}
 /*static bool check_header_crc(uint32_t header) {
   uint8_t crc = 0;
   crc = CRC4_Lookup8[crc ^ (uint8_t)(header         & 0xffU)];
@@ -194,7 +205,56 @@ uint32_t compute_header_crc(uint32_t headerPtr) {
   return (crc == 0U);
 }
 */
+static inline uint32_t htole32(uint32_t x)
+{
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+    return x;
+#else
+    return ((x >> 24) & 0xff) |
+           ((x >> 8)  & 0xff00) |
+           ((x << 8)  & 0xff0000) |
+           ((x << 24) & 0xff000000);
+#endif
+}
 
+uint32_t ASPEP_computeCRCH(uint32_t beacon)
+{
+    // Очистка 3 бит CRCH
+    beacon &= ~(0x7 << 29);
+
+    // Суммируем байты (независимо от эндийности)
+    uint32_t sum = (beacon & 0xFF) +
+                   ((beacon >> 8) & 0xFF) +
+                   ((beacon >> 16) & 0xFF) +
+                   ((beacon >> 24) & 0xFF);
+
+    // CRCH = младшие 3 бита суммы
+    uint32_t crch = sum & 0x7;
+
+    beacon |= (crch << 29);
+    return beacon;
+}
+
+#define DATA_CRC  1
+void create_beacon_(void) 
+{
+	uint32_t beacon =
+      (4)         // type BEACON
+    | (5<<4)      // version 5
+    | (DATA_CRC<<7)
+    | (4<<8)      // RXS code = 4 (128 bytes)
+    | (4<<14)     // TXS code = 4
+    | (8<<21);    // TXA code = 8 (2048 bytes)
+
+	beacon = ASPEP_computeCRCH(beacon); 
+
+	uint32_t le = htole32(beacon);
+	memcpy(aspep_packet.tx_data, &le, 4);
+	aspep_packet.tx_data_type = BEACON;
+  	aspep_packet.tx_data_length = 4;
+  
+}
+	
 void create_beacon(void) {
   //     0x05,
   //     0xc3,
@@ -283,17 +343,23 @@ uint8_t send_mcp_packet(void) {
 }
 
 uint8_t decode_reg_values(void) { 
-  //uint8_t el = 0;
   uint8_t ind = 4;
-  //uint8_t len_str;
   for (int i = 0; i < aspep_packet.regs_nums; i++) {
-    if ((aspep_packet.regs[i].id & TYPE_POS_MASK) == TYPE_DATA_8BIT) { //.type
+    if ((aspep_packet.regs[i].id & TYPE_POS_MASK) == TYPE_DATA_8BIT) { 
       aspep_packet.regs[i].value = aspep_packet.rx_data[ind++];
       ESP_LOGD(LOG_TAG, "REGID %d 8BIT %02X %d",
                (int)aspep_packet.regs[i].id | MOTOR_ID,
                (unsigned int)aspep_packet.regs[i].value,
                (int)aspep_packet.regs[i].value);
     } else if ((aspep_packet.regs[i].id & TYPE_POS_MASK) == TYPE_DATA_16BIT) {
+		if (aspep_packet.regs[i].id == MC_REG_PUMP_DATA_CRC){
+		  if(aspep_packet.rx_data[ind + 1] == crc){
+			  Data_CRC_Valid = true;
+		  } else {
+			  Data_CRC_Valid = false;
+			  ESP_LOGD(LOG_TAG, "REG %d CRC %d", (unsigned int) aspep_packet.rx_data[ind + 1], (unsigned int)crc);
+			}
+	  }
       aspep_packet.regs[i].value =
           aspep_packet.rx_data[ind] | (aspep_packet.rx_data[ind + 1] << 8U);
       ind = ind + 2;
@@ -317,6 +383,7 @@ uint8_t decode_reg_values(void) {
     size_t max_len = sizeof(aspep_packet.regs[i].str) - 1; // резервируем место под \0
 
     while ((el != 0x00) && (str_len < max_len)) {
+		crc = CRC4_Lookup8[crc ^ aspep_packet.rx_data[ind]];
         aspep_packet.regs[i].str[str_len++] = (char)el;
         el = aspep_packet.rx_data[ind++];
     }
@@ -361,6 +428,7 @@ void mcp_transaction_task(void *arg) {
                     aspep_packet.rx_data_type = (uint32_t)(rx_buffer[0] & 0x0F);
                     wait_response = true;
                     ESP_LOGI(LOG_TAG, "Response received: %d bytes", len);
+                    crc = ASPEP_ComputeCRC4(rx_buffer + 4, len - 6);
                 } else {
                     ESP_LOGW(LOG_TAG, "UART_DATA event but no bytes read");
                 }
@@ -389,6 +457,7 @@ uint8_t mcp_stm_loop(void) {
     sprintf(&hexstring[i * 2], "%02x", aspep_packet.rx_data[i]);
   }
   hexstring[aspep_packet.rx_data_length * 2] = 0;
+  ESP_LOGD(LOG_TAG, "rx_data %s", hexstring);
   // ESP_LOGI(LOG_TAG, "before switch state - %d", aspep_packet.state);
   switch (aspep_packet.state) {
   case ASPEP_IDLE: {

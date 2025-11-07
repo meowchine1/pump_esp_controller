@@ -2,6 +2,8 @@
 #include "ui.h"
 #include <stdint.h>
 
+extern bool Data_CRC_Valid;
+
 void dataProc(void);
 void check_command(void);
 void create_data(void);

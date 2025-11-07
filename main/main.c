@@ -120,7 +120,7 @@ void app_main() {
 	/*dimerm logs*/
 	//esp_log_level_set("ble_cent", ESP_LOG_DEBUG); 
 	 
-//	esp_log_level_set("aspep", ESP_LOG_DEBUG);
+	esp_log_level_set("aspep", ESP_LOG_DEBUG);
 	esp_log_level_set("DATA", ESP_LOG_DEBUG);
 //	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
 //	esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
