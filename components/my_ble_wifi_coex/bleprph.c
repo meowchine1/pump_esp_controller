@@ -639,10 +639,10 @@ void set_stop_ble_flag(void) {
 void stop_ble_procedure() {
 	set_stop_ble_flag();
 
-	while (ble_TaskHandle != NULL) {
+	/*while (ble_TaskHandle != NULL) {
 		vTaskDelay(pdMS_TO_TICKS(10));
 		ESP_LOGI(TAG, "Waiting BLE task to finish...");
-	}
+	}*/
 
 	ESP_LOGI(TAG, "BLE task terminated, stopping BLE");
 
