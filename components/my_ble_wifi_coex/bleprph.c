@@ -41,6 +41,8 @@
 #include "gatt_svr.h"
 #include "my_nvs.h"
 #include "pump_type_removeIt.h"
+
+#include "freertos/FreeRTOS.h"
 /*
 You should define in sdkconfig this parameters:
 
@@ -76,7 +78,7 @@ static uint8_t own_addr_type;
 wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list, uint16_t ap_count);
 extern bool send_ble_package;
 
- 
+TaskHandle_t ble_TaskHandle = NULL;
 
 // esp_err_t connect_to_wifi(const char *ssid, const char *password);
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
@@ -89,6 +91,19 @@ static const char *TAG = "wifi_prph_coex";
 static int s_retry_num = 0;
 
 bool wifi_connected = false;
+void ble_stop(void);
+void set_stop_ble_flag(void);
+
+bool create_ble_task(void) {
+	BaseType_t xReturned = xTaskCreate(send_ble_task, "ble_sender_task", 6200,
+									   NULL, 5, &ble_TaskHandle);
+
+	if (xReturned != pdPASS) {
+		ESP_LOGE(TAG, "Failed to create send_ble_task");
+		return false;
+	}
+	return true;
+}
 
 void call_update_wifi_credentials(/* void *arg */) {
 	server_data_t *server_data = calloc(1, sizeof(server_data_t));
@@ -616,28 +631,40 @@ void bleprph_host_task(void *param) {
 }
 
 volatile bool ble_stop_requested = false;
- 
-void set_stop_ble_flag(void){
-	ESP_LOGI(TAG, "set_stop_ble_flag" );
+
+void set_stop_ble_flag(void) {
+	ESP_LOGI(TAG, "set_stop_ble_flag");
 	ble_stop_requested = true;
 }
- 
-void send_ble_task(void *arg) {
-	 
 
-    while (!ble_stop_requested) {
-        if (send_ble_package) {
-            // Многоклиентский Notify
-            send_pumpData_bleNotify();
-            // Отправка на чтение (если есть такая функция)
-            send_pumpData_bleRead();
-            send_ble_package = false;
-        }
-        vTaskDelay(pdMS_TO_TICKS(500));
-    }
-    
-    ESP_LOGI(TAG, "Delete ble task handle" );
-    vTaskDelete(NULL); // безопасно удалить задачу самой себя
+void stop_ble_procedure() {
+	set_stop_ble_flag();
+
+	// Ждём, пока задача реально завершится
+	while (ble_TaskHandle != NULL) {
+		vTaskDelay(10);
+		ESP_LOGI(TAG, "ble_TaskHandle exist");
+	}
+	ESP_LOGI(TAG, "Delete ble task handle2");
+
+	// Теперь безопасно остановить BLE
+	ble_stop();
+}
+
+void send_ble_task(void *arg) {
+
+	while (!ble_stop_requested) {
+		if (send_ble_package) {
+			// Многоклиентский Notify
+			send_pumpData_bleNotify();
+			// Отправка на чтение (если есть такая функция)
+			send_pumpData_bleRead();
+			send_ble_package = false;
+		}
+		vTaskDelay(pdMS_TO_TICKS(500));
+	}
+
+	vTaskDelete(ble_TaskHandle); // безопасно удалить задачу самой себя
 }
 
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count) {
@@ -788,13 +815,10 @@ bool ble_wifi_coex_init() {
 #endif
 }
 
-
- 
-void ble_stop(void) { 
+void ble_stop(void) {
 	// Остановить NimBLE задачи
-	ESP_LOGI(TAG, "Stop ble process ... " );
+	ESP_LOGI(TAG, "Stop ble process ... ");
 	nimble_port_stop();	  // попросит host остановиться
 	nimble_port_deinit(); // удалит host-слой
-	esp_nimble_disable(); // delete host_task_h 
- 
+	esp_nimble_disable(); // delete host_task_h
 }

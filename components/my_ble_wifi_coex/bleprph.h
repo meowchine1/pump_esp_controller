@@ -12,8 +12,8 @@
 #include "stdbool.h"
 
 bool ble_wifi_coex_init(void); 
-void ble_stop(void);
 void call_update_wifi_credentials( /* void *arg */);
 void send_ble_task(void *arg);
-void set_stop_ble_flag(void); 
+void stop_ble_procedure(void);
+bool create_ble_task(void);
 #endif /* MAIN_BLEPRPH_H_ */

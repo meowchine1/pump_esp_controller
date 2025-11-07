@@ -62,8 +62,6 @@
 // #define fwef CONFIG_LV_HOR_RES_MAX
 #define TAG_LVGL "LVGL:"
 
-TaskHandle_t ble_TaskHandle = NULL;
-
 // extern request_status_t Requested;
 uint32_t *user_data;
 extern uint16_t ZeroL;
@@ -113,20 +111,6 @@ void uart_write(const char *data) {
 // extern char version_from_nvs[15];
 // char server_version[15];
 
-void stop_ble() {
-	set_stop_ble_flag();
-
-	// Ждём, пока задача реально завершится
-	while (ble_TaskHandle != NULL) {
-		ESP_LOGI( TAG,  " ble task handle ");
-		vTaskDelay(10);
-	}
-	 ESP_LOGI( TAG,  "Delete ble task handle2" );
-
-	// Теперь безопасно остановить BLE
-	ble_stop();
-}
-
 void check_ota_updates_task(void *pvParameter) {
 	uint8_t *respBuf = NULL;
 	size_t firmware_size = 0;
@@ -150,8 +134,8 @@ void check_ota_updates_task(void *pvParameter) {
 			break;
 
 		case OTA_UPDATES:
-			ESP_LOGI( TAG,  "stop_ble" );
-			stop_ble();
+			ESP_LOGI(TAG, "stop_ble");
+			stop_ble_procedure();
 
 			// free dram more, stop other tasks
 
@@ -215,7 +199,7 @@ void app_main() {
 
 	/*meowchine1 allowed log*/
 	esp_log_level_set("*", ESP_LOG_ERROR); // По умолчанию только ошибки
-	 
+
 	esp_log_level_set("MAIN:", ESP_LOG_INFO);
 	esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG);
 	esp_log_level_set("wifi_prph_coex", ESP_LOG_INFO);
@@ -284,8 +268,9 @@ void app_main() {
 		ESP_LOGE(TAG, "Failed to create check_ota_updates_task");
 	}
 
-	xReturned = xTaskCreate(send_ble_task, "ble_sender_task", 6200, NULL, 5,
-							&ble_TaskHandle);
+	if (!create_ble_task()) {
+		esp_restart();
+	}
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create send_ble_task");
 	}
