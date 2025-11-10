@@ -442,7 +442,7 @@ bool download_firmware(uint8_t **respBuf, size_t *firmware_size) {
 						 WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1, nullptr,
 						 rsp)) {
 							//незащищенное скачивание может отклоняться?
-		ESP_LOGE(TAG, "HTTP GET failed %d", rsp->data.httpResponse.httpStatus );
+		ESP_LOGE(TAG, "HTTP GET failed %d  len = %d", rsp->data.httpResponse.httpStatus , rsp->data.httpResponse.contentLength);
 		delete rsp;
 		return false;
 	} 
