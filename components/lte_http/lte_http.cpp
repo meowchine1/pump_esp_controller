@@ -434,99 +434,98 @@ bool verify_partition_sha256(const esp_partition_t *partition) {
 #define FIRMWARE_FILENAME_SUFFIX "_firmware.bin"
 
 bool download_firmware(uint8_t **respBuf, size_t *firmware_size) {
-    if (!respBuf || !firmware_size)
-        return false;
+	if (!respBuf || !firmware_size)
+		return false;
 
-    *respBuf = (uint8_t *)malloc(OTA_ZIP_MAX_SIZE);
-    if (!*respBuf) {
-        ESP_LOGE(TAG, "Failed to allocate buffer");
-        return false;
-    }
-    *firmware_size = 0;
+	*firmware_size = 0;
 
-    size_t downloaded = 0;
+	size_t downloaded = 0;
 
-    WalterModemRsp *rsp = new WalterModemRsp; // создаём один раз
+	WalterModemRsp *rsp = new WalterModemRsp; // создаём один раз
 
-    while (true) {
-        bool got_chunk = false;
+	while (true) {
+		bool got_chunk = false;
 
-        for (int attempt = 0; attempt < 3; attempt++) {
-            char range_header[64] = {0};
-            if (downloaded > 0) {
-                snprintf(range_header, sizeof(range_header), "bytes=%u-", (unsigned)downloaded);
-            }
+		for (int attempt = 0; attempt < 3; attempt++) {
+			char range_header[64] = {0};
+			if (downloaded > 0) {
+				snprintf(range_header, sizeof(range_header), "bytes=%u-",
+						 (unsigned)downloaded);
+			}
 
-            bool ret = modem.httpQuery(
-                PYTHON_SERVER_PROFILE,
-                DOWNLOAD_FIRMWARE,
-                WALTER_MODEM_HTTP_QUERY_CMD_GET,
-                nullptr, 0,
-                (downloaded > 0) ? range_header : nullptr,
-                rsp,
-                nullptr, nullptr
-            );
+			bool ret =
+				modem.httpQuery(PYTHON_SERVER_PROFILE, DOWNLOAD_FIRMWARE,
+								WALTER_MODEM_HTTP_QUERY_CMD_GET, nullptr, 0,
+								(downloaded > 0) ? range_header : nullptr, rsp,
+								nullptr, nullptr);
 
-            uint16_t status = rsp->data.httpResponse.httpStatus;
-            uint16_t clen = rsp->data.httpResponse.contentLength;
+			uint16_t status = rsp->data.httpResponse.httpStatus;
+			uint16_t clen = rsp->data.httpResponse.contentLength;
 
-            if (!ret && status != 206) {
-                ESP_LOGW(TAG, "GET failed st=%u attempt=%d", status, attempt + 1);
-                vTaskDelay(pdMS_TO_TICKS(200));
-                continue;
-            }
+			if (!ret && status != 206) {
+				ESP_LOGW(TAG, "GET failed st=%u attempt=%d", status,
+						 attempt + 1);
+				vTaskDelay(pdMS_TO_TICKS(200));
+				continue;
+			}
 
-            int timeout = 120;
-            size_t chunk_bytes = 0;
+			*respBuf = (uint8_t *)malloc(OTA_ZIP_MAX_SIZE);
+			if (!*respBuf) {
+				ESP_LOGE(TAG, "Failed to allocate buffer");
+				return false;
+			}
 
-            while (timeout--) {
-                bool ring = modem.httpDidRing(
-                    PYTHON_SERVER_PROFILE,
-                    *respBuf + downloaded,
-                    OTA_ZIP_MAX_SIZE - downloaded,
-                    rsp
-                );
+			int timeout = 120;
+			size_t chunk_bytes = 0;
 
-                if (ring) {
-                    uint16_t n = rsp->data.httpResponse.contentLength;
-                    if (n == 0) break; // конец данных
+			while (timeout--) {
+				bool ring = modem.httpDidRing(
+					PYTHON_SERVER_PROFILE, *respBuf + downloaded,
+					OTA_ZIP_MAX_SIZE - downloaded, rsp);
 
-                    if (downloaded + n > OTA_ZIP_MAX_SIZE) {
-                        ESP_LOGE(TAG, "Buffer overflow prevented");
-                        free(*respBuf);
-                        *respBuf = nullptr;
-                        delete rsp;
-                        return false;
-                    }
+				if (ring) {
+					uint16_t n = rsp->data.httpResponse.contentLength;
+					if (n == 0)
+						break; // конец данных
 
-                    downloaded += n;
-                    chunk_bytes += n;
-                    got_chunk = true;
+					if (downloaded + n > OTA_ZIP_MAX_SIZE) {
+						ESP_LOGE(TAG, "Buffer overflow prevented");
+						free(*respBuf);
+						*respBuf = nullptr;
+						delete rsp;
+						return false;
+					}
 
-                    ESP_LOGI(TAG, "Received %u bytes, total=%u", (unsigned)n, (unsigned)downloaded);
-                } else {
-                    vTaskDelay(pdMS_TO_TICKS(50));
-                }
-            }
+					downloaded += n;
+					chunk_bytes += n;
+					got_chunk = true;
 
-            if (got_chunk) break; // получили данные, выходим из попыток
-        }
+					ESP_LOGI(TAG, "Received %u bytes, total=%u", (unsigned)n,
+							 (unsigned)downloaded);
+				} else {
+					vTaskDelay(pdMS_TO_TICKS(50));
+				}
+			}
 
-        if (!got_chunk) {
-            ESP_LOGI(TAG, "No more data from server, download complete");
-            break; // данные закончились
-        }
+			if (got_chunk)
+				break; // получили данные, выходим из попыток
+		}
 
-        if (downloaded >= OTA_ZIP_MAX_SIZE) {
-            ESP_LOGW(TAG, "Reached maximum buffer size, stopping download");
-            break; // защита от переполнения
-        }
-    }
+		if (!got_chunk) {
+			ESP_LOGI(TAG, "No more data from server, download complete");
+			break; // данные закончились
+		}
 
-    *firmware_size = downloaded;
-    ESP_LOGI(TAG, "Download completed total=%u", (unsigned)*firmware_size);
-    delete rsp;
-    return true;
+		if (downloaded >= OTA_ZIP_MAX_SIZE) {
+			ESP_LOGW(TAG, "Reached maximum buffer size, stopping download");
+			break; // защита от переполнения
+		}
+	}
+
+	*firmware_size = downloaded;
+	ESP_LOGI(TAG, "Download completed total=%u", (unsigned)*firmware_size);
+	delete rsp;
+	return true;
 }
 
 bool install_firmware(uint8_t *zip_buf, size_t zip_size) {
