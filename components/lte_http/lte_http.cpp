@@ -441,7 +441,8 @@ bool download_firmware(uint8_t **respBuf, size_t *firmware_size) {
 	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, DOWNLOAD_FIRMWARE,
 						 WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1, nullptr,
 						 rsp)) {
-		ESP_LOGE(TAG, "HTTP GET failed");
+							//незащищенное скачивание может отклоняться?
+		ESP_LOGE(TAG, "HTTP GET failed %d", rsp->data.httpResponse.httpStatus );
 		delete rsp;
 		return false;
 	} 

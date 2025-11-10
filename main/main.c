@@ -115,66 +115,70 @@ void check_ota_updates_task(void *pvParameter) {
 	uint8_t *respBuf = NULL;
 	size_t firmware_size = 0;
 	bool ret = false;
-	uint8_t attempts = 3;
-	while (true) {
+
+	for (;;) {
 
 		switch (ota_state) {
 
-		case OTA_NO_UPDATES: // correct
+		case OTA_NO_UPDATES:
 			ret = check_server_for_update();
-
 			if (ret) {
 				ota_state = OTA_UPDATES;
-
 			} else {
-				vTaskDelay(
-					pdMS_TO_TICKS(10000)); // if no updates, 10 second pause
+				vTaskDelay(pdMS_TO_TICKS(10000));
 			}
-
 			break;
 
 		case OTA_UPDATES:
-			ESP_LOGI(TAG, "stop_ble");
 			stop_ble_procedure();
 
-			// free dram more, stop other tasks
+			if (respBuf != NULL) {
+				free(respBuf);
+				respBuf = NULL;
+				firmware_size = 0;
+			}
+			{
+				bool ok = false;
+				for (uint8_t attempt = 0; attempt < 3; attempt++) {
+					ret = download_firmware(&respBuf, &firmware_size);
+					if (ret && respBuf != NULL && firmware_size > 0) {
+						ok = true;
+						break;
+					}
+					vTaskDelay(pdMS_TO_TICKS(500));
+				}
 
-			while (attempts--) {
-				ret = download_firmware(&respBuf, &firmware_size);
-				if (ret) {
-					ota_state = OTA_DOWNLOAD;
-					attempts = 3;
+				if (!ok) {
+					ESP_LOGE(TAG, "download_firmware failed after 3 attempts");
+					ota_state = FAILED_RECOVERY;
 					break;
 				}
-			}
-			if (attempts == 0) {
-				attempts = 3;
-				ota_state = FAILED_RECOVERY;
-			}
 
+				ota_state = OTA_DOWNLOAD;
+			}
 			break;
 
 		case OTA_DOWNLOAD:
 			ESP_LOGI(TAG, "OTA_DOWNLOAD");
 
-			/*while (attempts--) {
+			/*for (uint8_t attempt = 0; attempt < 3; attempt++) {
 				ret = install_firmware(respBuf, firmware_size);
 				if (ret) {
-					ESP_LOGI(TAG,
-							 "OTA update completed successfully. Rebooting...");
-					free(respBuf);
-					respBuf = NULL;
-					// free respBuf ?
-					attempts = 3;
-					ota_state = OTA_SETUP_DONE;
 					break;
 				}
+				vTaskDelay(pdMS_TO_TICKS(500));
 			}
-			if (attempts == 0) {
-				attempts = 3;
+
+			free(respBuf);
+			respBuf = NULL;
+			firmware_size = 0;
+
+			if (!ret) {
+				ESP_LOGE(TAG, "install_firmware failed after 3 attempts");
 				ota_state = FAILED_RECOVERY;
+				break;
 			}
-*/
+			ota_state = OTA_SETUP_DONE;*/
 			break;
 
 		case OTA_SETUP_DONE:
@@ -182,15 +186,13 @@ void check_ota_updates_task(void *pvParameter) {
 			break;
 
 		case FAILED_RECOVERY:
-
-			//
 			esp_restart();
-
 			break;
+		}
 
-		} // end switch
 		vTaskDelay(pdMS_TO_TICKS(1000));
 	}
+
 	vTaskDelete(NULL);
 }
 
