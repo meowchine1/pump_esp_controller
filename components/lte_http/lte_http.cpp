@@ -451,7 +451,7 @@ bool download_firmware(uint8_t **respBuf, size_t *firmware_size) {
 	// как читать SHA-256 ключ проверки целостности
 
 	if (total_size == 0 || total_size > OTA_ZIP_MAX_SIZE) {
-		ESP_LOGE(TAG, "Invalid content length: %u bytes", (unsigned)total_size);
+		ESP_LOGE(TAG, "Invalid content length: %u bytes  HTTP GET status %d", (unsigned)total_size, rsp->data.httpResponse.httpStatus );
 		delete rsp;
 		return false;
 	}
