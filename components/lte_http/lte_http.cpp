@@ -66,6 +66,9 @@
 #include "my_nvs.h"
 #include "pump_data.h"
 
+#include "esp_spiffs.h"
+#include "esp_vfs.h"
+
 /**
  * @brief Cellular APN for SIM card. Leave empty to autodetect APN.
  */
@@ -433,15 +436,33 @@ bool verify_partition_sha256(const esp_partition_t *partition) {
 #define OTA_UNZIP_MAX_SIZE (6 * 1024 * 1024) // 3 MB (распакованный объём)
 #define FIRMWARE_FILENAME_SUFFIX "_firmware.bin"
 
-bool download_firmware(uint8_t **respBuf, size_t *firmware_size) {
-	if (!respBuf || !firmware_size)
+bool download_firmware_to_spiffs(size_t *firmware_size) {
+	
+	const char *file_path = "/spiffs/firmware.bin";
+	if (!file_path || !firmware_size)
 		return false;
 
 	*firmware_size = 0;
-
 	size_t downloaded = 0;
 
-	WalterModemRsp *rsp = new WalterModemRsp; // создаём один раз
+	// --- Инициализация SPIFFS ---
+	esp_vfs_spiffs_conf_t conf = {.base_path = "/spiffs",
+								  .partition_label = NULL,
+								  .max_files = 3,
+								  .format_if_mount_failed = true};
+	esp_err_t ret = esp_vfs_spiffs_register(&conf);
+	if (ret != ESP_OK) {
+		ESP_LOGE("OTA", "Failed to mount SPIFFS");
+		return false;
+	}
+
+	FILE *fw_file = fopen(file_path, "wb");
+	if (!fw_file) {
+		ESP_LOGE("OTA", "Failed to open SPIFFS file for writing");
+		return false;
+	}
+
+	WalterModemRsp *rsp = new WalterModemRsp;
 
 	while (true) {
 		bool got_chunk = false;
@@ -453,54 +474,42 @@ bool download_firmware(uint8_t **respBuf, size_t *firmware_size) {
 						 (unsigned)downloaded);
 			}
 
-			bool ret =
+			bool query_ok =
 				modem.httpQuery(PYTHON_SERVER_PROFILE, DOWNLOAD_FIRMWARE,
 								WALTER_MODEM_HTTP_QUERY_CMD_GET, nullptr, 0,
 								(downloaded > 0) ? range_header : nullptr, rsp,
 								nullptr, nullptr);
 
 			uint16_t status = rsp->data.httpResponse.httpStatus;
-			uint16_t clen = rsp->data.httpResponse.contentLength;
-
-			if (!ret && status != 206) {
-				ESP_LOGW(TAG, "GET failed st=%u attempt=%d", status,
+			if (!query_ok && status != 206) {
+				ESP_LOGW("OTA", "GET failed st=%u attempt=%d", status,
 						 attempt + 1);
 				vTaskDelay(pdMS_TO_TICKS(200));
 				continue;
 			}
-
-			*respBuf = (uint8_t *)malloc(OTA_ZIP_MAX_SIZE);
-			if (!*respBuf) {
-				ESP_LOGE(TAG, "Failed to allocate buffer");
-				return false;
-			}
-
-			int timeout = 120;
-			size_t chunk_bytes = 0;
-
+			 
+			int timeout = 120; 
 			while (timeout--) {
-				bool ring = modem.httpDidRing(
-					PYTHON_SERVER_PROFILE, *respBuf + downloaded,
-					OTA_ZIP_MAX_SIZE - downloaded, rsp);
+				uint8_t chunk[512]; // временный буфер для части данных
+				bool ring = modem.httpDidRing(PYTHON_SERVER_PROFILE, chunk,
+											  sizeof(chunk), rsp);
 
 				if (ring) {
 					uint16_t n = rsp->data.httpResponse.contentLength;
 					if (n == 0)
 						break; // конец данных
 
-					if (downloaded + n > OTA_ZIP_MAX_SIZE) {
-						ESP_LOGE(TAG, "Buffer overflow prevented");
-						free(*respBuf);
-						*respBuf = nullptr;
+					if (fwrite(chunk, 1, n, fw_file) != n) {
+						ESP_LOGE("OTA", "Failed to write to SPIFFS");
+						fclose(fw_file);
 						delete rsp;
 						return false;
 					}
 
 					downloaded += n;
-					chunk_bytes += n;
 					got_chunk = true;
 
-					ESP_LOGI(TAG, "Received %u bytes, total=%u", (unsigned)n,
+					ESP_LOGI("OTA", "Received %u bytes, total=%u", (unsigned)n,
 							 (unsigned)downloaded);
 				} else {
 					vTaskDelay(pdMS_TO_TICKS(50));
@@ -512,18 +521,15 @@ bool download_firmware(uint8_t **respBuf, size_t *firmware_size) {
 		}
 
 		if (!got_chunk) {
-			ESP_LOGI(TAG, "No more data from server, download complete");
+			ESP_LOGI("OTA", "No more data from server, download complete");
 			break; // данные закончились
-		}
-
-		if (downloaded >= OTA_ZIP_MAX_SIZE) {
-			ESP_LOGW(TAG, "Reached maximum buffer size, stopping download");
-			break; // защита от переполнения
 		}
 	}
 
 	*firmware_size = downloaded;
-	ESP_LOGI(TAG, "Download completed total=%u", (unsigned)*firmware_size);
+	ESP_LOGI("OTA", "Download completed total=%u", (unsigned)*firmware_size);
+
+	fclose(fw_file);
 	delete rsp;
 	return true;
 }

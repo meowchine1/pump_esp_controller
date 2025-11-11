@@ -6,6 +6,7 @@ file(GLOB_RECURSE SRC_UI "ui/*.c")
 
 
 set(requires
+ 
 	my_ble_wifi_coex
 	my_http
 	lte_http 

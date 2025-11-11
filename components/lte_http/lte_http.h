@@ -15,7 +15,7 @@ bool lte_main(void);
 bool lte_http_rest_with_url(void);
 bool lte_http_get_all_server_data(server_data_t *server_data);
 int  run_lte_http_task(void);
-bool download_firmware(uint8_t **respBuf, size_t *firmware_size);
+bool download_firmware_to_spiffs( size_t *firmware_size);
 bool install_firmware(uint8_t *zip_buf, size_t zip_size);
 bool check_server_for_update( );
 

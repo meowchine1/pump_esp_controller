@@ -112,7 +112,7 @@ void uart_write(const char *data) {
 // char server_version[15];
 
 void check_ota_updates_task(void *pvParameter) {
-	uint8_t *respBuf = NULL;
+	// uint8_t *respBuf = NULL;
 	size_t firmware_size = 0;
 	bool ret = false;
 
@@ -131,17 +131,13 @@ void check_ota_updates_task(void *pvParameter) {
 
 		case OTA_UPDATES:
 			stop_ble_procedure();
+			// Освободить все ненужные динамические объекты
 
-			if (respBuf != NULL) {
-				free(respBuf);
-				respBuf = NULL;
-				firmware_size = 0;
-			}
 			{
 				bool ok = false;
 				for (uint8_t attempt = 0; attempt < 3; attempt++) {
-					ret = download_firmware(&respBuf, &firmware_size);
-					if (ret && respBuf != NULL && firmware_size > 0) {
+					ret = download_firmware_to_spiffs(&firmware_size);
+					if (ret && firmware_size > 0) {
 						ok = true;
 						break;
 					}
