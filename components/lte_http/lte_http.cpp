@@ -530,13 +530,13 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 								  .format_if_mount_failed = true};
 	esp_err_t ret = esp_vfs_spiffs_register(&conf);
 	if (ret != ESP_OK) {
-		ESP_LOGE(TAG, "Failed to mount SPIFFS");
+		ESP_LOGE("OTA", "Failed to mount SPIFFS");
 		return false;
 	}
 
 	FILE *fw_file = fopen(file_path, "wb");
 	if (!fw_file) {
-		ESP_LOGE(TAG, "Failed to open SPIFFS file for writing");
+		ESP_LOGE("OTA", "Failed to open SPIFFS file for writing");
 		return false;
 	}
 
@@ -560,7 +560,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 
 			uint16_t status = rsp->data.httpResponse.httpStatus;
 			if (!query_ok && status != 206) {
-				ESP_LOGW(TAG, "GET failed st=%u attempt=%d", status,
+				ESP_LOGW("OTA", "GET failed st=%u attempt=%d", status,
 						 attempt + 1);
 				vTaskDelay(pdMS_TO_TICKS(200));
 				continue;
@@ -587,7 +587,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 					downloaded += n;
 					got_chunk = true;
 
-					ESP_LOGI(TAG, "Received %u bytes, total=%u", (unsigned)n,
+					ESP_LOGI("OTA", "Received %u bytes, total=%u", (unsigned)n,
 							 (unsigned)downloaded);
 				} else {
 					vTaskDelay(pdMS_TO_TICKS(50));
@@ -599,22 +599,22 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 		}
 
 		if (!got_chunk) {
-			ESP_LOGI(TAG, "No more data from server, download complete");
+			ESP_LOGI("OTA", "No more data from server, download complete");
 			break; // данные закончились
 		}
 	}
 
 	*firmware_size = downloaded;
-	ESP_LOGI(TAG, "Download completed total=%u", (unsigned)*firmware_size);
+	ESP_LOGI("OTA", "Download completed total=%u", (unsigned)*firmware_size);
 
-/*	// validate firmwre
+	// validate firmwre
 	char out_sha[100];
 	size_t sha_len = 100;
 	bool result = false;
 	result = get_server_firmware_sha256(out_sha, sha_len);
 
 	if (!result) {
-		ESP_LOGE(TAG, "Failed to get_server_firmware_sha256");
+		ESP_LOGE("OTA", "Failed to get_server_firmware_sha256");
 		return false;
 	}
 
@@ -622,18 +622,19 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 	size_t out_len = 100;
 	result = calc_file_sha256(out_sha_hex, out_len);
 	if (!result) {
-		ESP_LOGE(TAG, "Failed to calc_file_sha256");
+		ESP_LOGE("OTA", "Failed to calc_file_sha256");
 		return false;
 	}
 
 	//  compare
 
 	if (strcasecmp(out_sha, out_sha_hex) != 0) {
-		ESP_LOGE(TAG, "SHA mismatch: server=%s local=%s", out_sha, out_sha_hex);
+		ESP_LOGE("OTA", "SHA mismatch: server=%s local=%s", out_sha,
+				 out_sha_hex);
 		return false;
 	}
 
-	ESP_LOGI(TAG, "SHA256 match OK");*/
+	ESP_LOGI("OTA", "SHA256 match OK");
 
 	fclose(fw_file);
 	delete rsp;
