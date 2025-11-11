@@ -130,7 +130,7 @@ void check_ota_updates_task(void *pvParameter) {
 			break;
 
 		case OTA_UPDATES:
-			stop_ble_procedure();
+			//stop_ble_procedure();
 			// Освободить все ненужные динамические объекты
 
 			{
