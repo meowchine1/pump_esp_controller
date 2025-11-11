@@ -515,6 +515,7 @@ bool calc_file_sha256(char *out_sha_hex, size_t out_len) {
 }
 
 bool download_firmware_to_spiffs(size_t *firmware_size) {
+	ESP_LOGI("OTA", "START");
 
 	const char *file_path = FIRMWARE_FIRE_PATH_SPIFFS;
 	if (!file_path || !firmware_size)
@@ -618,7 +619,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 		return false;
 	}
 
-	char out_sha_hex[100];
+/*	char out_sha_hex[100];
 	size_t out_len = 100;
 	result = calc_file_sha256(out_sha_hex, out_len);
 	if (!result) {
@@ -634,7 +635,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 		return false;
 	}
 
-	ESP_LOGI("OTA", "SHA256 match OK");
+	ESP_LOGI("OTA", "SHA256 match OK");*/
 
 	fclose(fw_file);
 	delete rsp;
