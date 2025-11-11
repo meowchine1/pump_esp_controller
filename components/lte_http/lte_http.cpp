@@ -539,7 +539,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 		ESP_LOGE("OTA", "Failed to open SPIFFS file for writing");
 		return false;
 	}
-
+	ESP_LOGI(TAG, "SPIFFS INITTED");
 	WalterModemRsp *rsp = new WalterModemRsp;
 
 	while (true) {
@@ -559,30 +559,33 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 								nullptr, nullptr);
 
 			uint16_t status = rsp->data.httpResponse.httpStatus;
+			ESP_LOGI("OTA", "GET  status=%u attempt=%d", status,attempt );
 			if (!query_ok && status != 206) {
-				ESP_LOGW("OTA", "GET failed st=%u attempt=%d", status,
-						 attempt + 1);
+				 
 				vTaskDelay(pdMS_TO_TICKS(200));
 				continue;
 			}
 
 			int timeout = 120;
+			ESP_LOGI(TAG, "httpQuery PASSED, start ring");
 			while (timeout--) {
 				uint8_t chunk[512]; // временный буфер для части данных
 				bool ring = modem.httpDidRing(PYTHON_SERVER_PROFILE, chunk,
 											  sizeof(chunk), rsp);
-
+				ESP_LOGI(TAG, "downloaded size=%d", downloaded);
 				if (ring) {
 					uint16_t n = rsp->data.httpResponse.contentLength;
-					if (n == 0)
-						break; // конец данных
+					if (n == 0){
+												break; // конец данных
 
-					if (fwrite(chunk, 1, n, fw_file) != n) {
+					}
+
+					/*if (fwrite(chunk, 1, n, fw_file) != n) {
 						ESP_LOGE(TAG, "Failed to write to SPIFFS");
 						fclose(fw_file);
 						delete rsp;
 						return false;
-					}
+					}*/
 
 					downloaded += n;
 					got_chunk = true;
@@ -778,6 +781,7 @@ bool check_server_for_update() {
 				break;
 			}
 			cJSON *need_update = cJSON_GetObjectItem(root, "updates");
+			ESP_LOGE(TAG, "");
 			if (!need_update || !cJSON_IsBool(need_update)) {
 				ESP_LOGE(TAG, "No 'update' field in JSON");
 				cJSON_Delete(root);
