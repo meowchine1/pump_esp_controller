@@ -436,9 +436,87 @@ bool verify_partition_sha256(const esp_partition_t *partition) {
 #define OTA_UNZIP_MAX_SIZE (6 * 1024 * 1024) // 3 MB (распакованный объём)
 #define FIRMWARE_FILENAME_SUFFIX "_firmware.bin"
 
+bool get_server_firmware_sha256(char *out_sha, size_t sha_len) {
+	if (!out_sha || sha_len < 65)
+		return false;
+
+	WalterModemRsp *rsp = new WalterModemRsp;
+	bool ok = modem.httpQuery(PYTHON_SERVER_PROFILE, GET_SHA256_FIRMWARE,
+							  WALTER_MODEM_HTTP_QUERY_CMD_GET, nullptr, 0,
+							  nullptr, rsp);
+
+	if (!ok) {
+		ESP_LOGE("OTA", "Failed HTTP request for SHA256, modem result=%d",
+				 rsp->result);
+		delete rsp;
+		return false;
+	}
+
+	uint8_t buf[128] = {0};
+	int timeout = 60;
+	bool got = false;
+
+	while (timeout--) {
+		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, buf, sizeof(buf), rsp)) {
+			uint16_t n = rsp->data.httpResponse.contentLength;
+			if (n > 0 && n < sha_len) {
+				buf[n] = 0; // safety
+				// Убираем \r и \n
+				for (int i = 0; i < n; i++) {
+					if (buf[i] == '\r' || buf[i] == '\n') {
+						buf[i] = 0;
+						break;
+					}
+				}
+				strncpy(out_sha, (char *)buf, sha_len);
+				got = true;
+			}
+			break;
+		}
+		vTaskDelay(pdMS_TO_TICKS(50));
+	}
+
+	delete rsp;
+	return got;
+}
+
+bool calc_file_sha256(char *out_sha_hex, size_t out_len) {
+	if (!out_sha_hex || out_len < 65)
+		return false;
+
+	FILE *f = fopen(FIRMWARE_FIRE_PATH_SPIFFS, "rb");
+	if (!f) {
+		ESP_LOGE("OTA", "Failed to open file for SHA256");
+		return false;
+	}
+
+	mbedtls_sha256_context ctx;
+	mbedtls_sha256_init(&ctx);
+	mbedtls_sha256_starts(&ctx, 0); // 0 = SHA-256, 1 = SHA-224
+
+	uint8_t buf[512];
+	size_t r;
+
+	while ((r = fread(buf, 1, sizeof(buf), f)) > 0) {
+		mbedtls_sha256_update(&ctx, buf, r);
+	}
+
+	fclose(f);
+
+	uint8_t hash[32];
+	mbedtls_sha256_finish(&ctx, hash);
+
+	for (int i = 0; i < 32; i++) {
+		snprintf(out_sha_hex + (i * 2), 3, "%02x", hash[i]);
+	}
+
+	out_sha_hex[64] = '\0';
+	return true;
+}
+
 bool download_firmware_to_spiffs(size_t *firmware_size) {
-	
-	const char *file_path = "/spiffs/firmware.bin";
+
+	const char *file_path = FIRMWARE_FIRE_PATH_SPIFFS;
 	if (!file_path || !firmware_size)
 		return false;
 
@@ -487,8 +565,8 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 				vTaskDelay(pdMS_TO_TICKS(200));
 				continue;
 			}
-			 
-			int timeout = 120; 
+
+			int timeout = 120;
 			while (timeout--) {
 				uint8_t chunk[512]; // временный буфер для части данных
 				bool ring = modem.httpDidRing(PYTHON_SERVER_PROFILE, chunk,
@@ -528,6 +606,35 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 
 	*firmware_size = downloaded;
 	ESP_LOGI("OTA", "Download completed total=%u", (unsigned)*firmware_size);
+
+	// validate firmwre
+	char out_sha[100];
+	size_t sha_len = 100;
+	bool result = false;
+	result = get_server_firmware_sha256(out_sha, sha_len);
+
+	if (!result) {
+		ESP_LOGE("OTA", "Failed to get_server_firmware_sha256");
+		return false;
+	}
+
+	char out_sha_hex[100];
+	size_t out_len = 100;
+	result = calc_file_sha256(out_sha_hex, out_len);
+	if (!result) {
+		ESP_LOGE("OTA", "Failed to calc_file_sha256");
+		return false;
+	}
+
+	//  compare
+
+	if (strcasecmp(out_sha, out_sha_hex) != 0) {
+		ESP_LOGE("OTA", "SHA mismatch: server=%s local=%s", out_sha,
+				 out_sha_hex);
+		return false;
+	}
+
+	ESP_LOGI("OTA", "SHA256 match OK");
 
 	fclose(fw_file);
 	delete rsp;
