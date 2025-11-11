@@ -194,17 +194,19 @@ void check_ota_updates_task(void *pvParameter) {
 
 void app_main() {
 	ESP_LOGI(TAG, "START MAIN");
-
+ 
 	/*meowchine1 allowed log*/
 	esp_log_level_set("*", ESP_LOG_ERROR); // По умолчанию только ошибки
 
 	esp_log_level_set("MAIN:", ESP_LOG_INFO);
-	esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG);
-	esp_log_level_set("wifi_prph_coex", ESP_LOG_INFO);
+	//esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG);
+	//esp_log_level_set("wifi_prph_coex", ESP_LOG_INFO);
+	
+	esp_log_level_set("OTA", ESP_LOG_INFO);
 	// esp_log_level_set("GATT", ESP_LOG_INFO);
 	esp_log_level_set("HTTP", ESP_LOG_DEBUG);
 	esp_log_level_set("DISP", ESP_LOG_DEBUG);
-	esp_log_level_set("GATT", ESP_LOG_DEBUG);
+	//esp_log_level_set("GATT", ESP_LOG_DEBUG);
 	// esp_log_level_set("WALTER", ESP_LOG_DEBUG);
 	esp_log_level_set("WalterModem", ESP_LOG_DEBUG);
 	/*dimerm logs*/
@@ -212,7 +214,7 @@ void app_main() {
 
 	//	esp_log_level_set("aspep", ESP_LOG_DEBUG);
 	esp_log_level_set("DATA", ESP_LOG_DEBUG);
-	esp_log_level_set("LTE", ESP_LOG_DEBUG);
+	//esp_log_level_set("LTE", ESP_LOG_DEBUG);
 	esp_log_level_set("NETWORK", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
 	//	esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
