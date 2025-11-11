@@ -208,7 +208,7 @@ void app_main() {
 	esp_log_level_set("DISP", ESP_LOG_DEBUG);
 	//esp_log_level_set("GATT", ESP_LOG_DEBUG);
 	// esp_log_level_set("WALTER", ESP_LOG_DEBUG);
-	esp_log_level_set("WalterModem", ESP_LOG_DEBUG);
+	//esp_log_level_set("WalterModem", ESP_LOG_DEBUG);
 	/*dimerm logs*/
 	// esp_log_level_set("ble_cent", ESP_LOG_DEBUG);
 
