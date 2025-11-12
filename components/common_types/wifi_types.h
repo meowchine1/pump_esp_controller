@@ -31,7 +31,7 @@ extern "C" {
 #define CHECK_OTA_UPDATES "/updates_check"
 #define DOWNLOAD_FIRMWARE "/download_firmware"
 #define GET_SHA256_FIRMWARE "/firmware_sha"
-#define FIRMWARE_FIRE_PATH_SPIFFS "/spiffs/firmware.bin"
+#define FIRMWARE_FILE_PATH_SPIFFS "/spiffs/firmware.bin"
 
 #define FIRMWARE_VERSION_CTBUF_SIZE 64
 #define FIRMWARE_VERSION_RESPBUF_SIZE 512

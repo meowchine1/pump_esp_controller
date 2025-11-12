@@ -68,6 +68,7 @@
 
 #include "esp_spiffs.h"
 #include "esp_vfs.h"
+#include <stdio.h>
 
 /**
  * @brief Cellular APN for SIM card. Leave empty to autodetect APN.
@@ -484,7 +485,7 @@ bool calc_file_sha256(char *out_sha_hex, size_t out_len) {
 	if (!out_sha_hex || out_len < 65)
 		return false;
 
-	FILE *f = fopen(FIRMWARE_FIRE_PATH_SPIFFS, "rb");
+	FILE *f = fopen(FIRMWARE_FILE_PATH_SPIFFS, "rb");
 	if (!f) {
 		ESP_LOGE("OTA", "Failed to open file for SHA256");
 		return false;
@@ -514,15 +515,16 @@ bool calc_file_sha256(char *out_sha_hex, size_t out_len) {
 	return true;
 }
 
+
 bool download_firmware_to_spiffs(size_t *firmware_size) {
 	ESP_LOGI("OTA", "START");
 
-	const char *file_path = FIRMWARE_FIRE_PATH_SPIFFS;
-	if (!file_path || !firmware_size)
+	if (!firmware_size)
 		return false;
-
 	*firmware_size = 0;
 	size_t downloaded = 0;
+
+	const char *file_path = FIRMWARE_FILE_PATH_SPIFFS;
 
 	// --- Инициализация SPIFFS ---
 	esp_vfs_spiffs_conf_t conf = {.base_path = "/spiffs",
@@ -531,117 +533,120 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 								  .format_if_mount_failed = true};
 	esp_err_t ret = esp_vfs_spiffs_register(&conf);
 	if (ret != ESP_OK) {
-		ESP_LOGE("OTA", "Failed to mount SPIFFS");
+		ESP_LOGE("OTA", "Failed to mount SPIFFS (%s)", esp_err_to_name(ret));
 		return false;
 	}
 
 	FILE *fw_file = fopen(file_path, "wb");
 	if (!fw_file) {
 		ESP_LOGE("OTA", "Failed to open SPIFFS file for writing");
+		esp_vfs_spiffs_unregister(NULL);
 		return false;
 	}
-	ESP_LOGI(TAG, "SPIFFS INITTED");
+
+	ESP_LOGI("OTA", "SPIFFS ready, starting HTTP GET via Walter");
+
 	WalterModemRsp *rsp = new WalterModemRsp;
+	bool success = false;
 
-	while (true) {
-		bool got_chunk = false;
+	// --- Попытка 3 раза ---
+	for (int attempt = 0; attempt < 5; attempt++) {
+		bool query_ok =
+			modem.httpQuery(PYTHON_SERVER_PROFILE, DOWNLOAD_FIRMWARE,
+							WALTER_MODEM_HTTP_QUERY_CMD_GET, nullptr, 0,
+							nullptr, rsp, nullptr, nullptr);
 
-		for (int attempt = 0; attempt < 3; attempt++) {
-			char range_header[64] = {0};
-			if (downloaded > 0) {
-				snprintf(range_header, sizeof(range_header), "bytes=%u-",
-						 (unsigned)downloaded);
-			}
+		uint16_t status = rsp->data.httpResponse.httpStatus;
+		ESP_LOGI("OTA", "GET status=%u attempt=%d ok=%d", status, attempt,
+				 query_ok);
 
-			bool query_ok =
-				modem.httpQuery(PYTHON_SERVER_PROFILE, DOWNLOAD_FIRMWARE,
-								WALTER_MODEM_HTTP_QUERY_CMD_GET, nullptr, 0,
-								(downloaded > 0) ? range_header : nullptr, rsp,
-								nullptr, nullptr);
-
-			uint16_t status = rsp->data.httpResponse.httpStatus;
-			ESP_LOGI("OTA", "GET  status=%u attempt=%d", status,attempt );
-			if (!query_ok && status != 206) {
-				 
-				vTaskDelay(pdMS_TO_TICKS(200));
-				continue;
-			}
-
-			int timeout = 120;
-			ESP_LOGI(TAG, "httpQuery PASSED, start ring");
-			while (timeout--) {
-				uint8_t chunk[512]; // временный буфер для части данных
-				bool ring = modem.httpDidRing(PYTHON_SERVER_PROFILE, chunk,
-											  sizeof(chunk), rsp);
-				ESP_LOGI(TAG, "downloaded size=%d", downloaded);
-				if (ring) {
-					uint16_t n = rsp->data.httpResponse.contentLength;
-					if (n == 0){
-												break; // конец данных
-
-					}
-
-					/*if (fwrite(chunk, 1, n, fw_file) != n) {
-						ESP_LOGE(TAG, "Failed to write to SPIFFS");
-						fclose(fw_file);
-						delete rsp;
-						return false;
-					}*/
-
-					downloaded += n;
-					got_chunk = true;
-
-					ESP_LOGI("OTA", "Received %u bytes, total=%u", (unsigned)n,
-							 (unsigned)downloaded);
-				} else {
-					vTaskDelay(pdMS_TO_TICKS(50));
-				}
-			}
-
-			if (got_chunk)
-				break; // получили данные, выходим из попыток
+		if (query_ok ) { // || status == 206
+			success = true;
+			break;
 		}
+		vTaskDelay(pdMS_TO_TICKS(200));
+	}
 
-		if (!got_chunk) {
-			ESP_LOGI("OTA", "No more data from server, download complete");
-			break; // данные закончились
+	if (!success) {
+		ESP_LOGE("OTA", "HTTP query failed after retries");
+		fclose(fw_file);
+		esp_vfs_spiffs_unregister(NULL);
+		delete rsp;
+		return false;
+	}
+
+	// --- Основной цикл чтения   ---
+	ESP_LOGI("OTA", "Start receiving chunks");
+	uint8_t chunk[512];
+	int timeout = 10000; 
+	
+	bool ring = true;
+
+	while (timeout-- > 0) {
+		bool ring =
+			modem.httpDidRing(PYTHON_SERVER_PROFILE, chunk, sizeof(chunk), rsp);
+
+		if (ring) {
+			uint16_t n = rsp->data.httpResponse.contentLength;
+			if (n == 0) {
+				ESP_LOGI("OTA", "End of data stream");
+				break;
+			}
+			// файловая позиция уже в конце предыдущей записи 
+			size_t written = fwrite(chunk, 1, n, fw_file);
+			if (written != n) {
+				ESP_LOGE("OTA", "Write error to SPIFFS");
+				fclose(fw_file);
+				esp_vfs_spiffs_unregister(NULL);
+				delete rsp;
+				return false;
+			}
+
+			downloaded += n;
+			ESP_LOGI("OTA", "Received %u bytes (total=%u)", n,
+					 (unsigned)downloaded);
+		} else {
+			vTaskDelay(pdMS_TO_TICKS(50));
 		}
 	}
-
-	*firmware_size = downloaded;
-	ESP_LOGI("OTA", "Download completed total=%u", (unsigned)*firmware_size);
-
-	// validate firmwre
-	char out_sha[100];
-	size_t sha_len = 100;
-	bool result = false;
-	result = get_server_firmware_sha256(out_sha, sha_len);
-
-	if (!result) {
-		ESP_LOGE("OTA", "Failed to get_server_firmware_sha256");
-		return false;
-	}
-
-/*	char out_sha_hex[100];
-	size_t out_len = 100;
-	result = calc_file_sha256(out_sha_hex, out_len);
-	if (!result) {
-		ESP_LOGE("OTA", "Failed to calc_file_sha256");
-		return false;
-	}
-
-	//  compare
-
-	if (strcasecmp(out_sha, out_sha_hex) != 0) {
-		ESP_LOGE("OTA", "SHA mismatch: server=%s local=%s", out_sha,
-				 out_sha_hex);
-		return false;
-	}
-
-	ESP_LOGI("OTA", "SHA256 match OK");*/
 
 	fclose(fw_file);
+	esp_vfs_spiffs_unregister(NULL);
 	delete rsp;
+
+	*firmware_size = downloaded;
+	ESP_LOGI("OTA", "Download completed total=%u bytes",
+			 (unsigned)*firmware_size);
+
+	// validate firmwre
+	/*	char out_sha[100];
+		size_t sha_len = 100;
+		bool result = false;
+		result = get_server_firmware_sha256(out_sha, sha_len);
+
+		if (!result) {
+			ESP_LOGE("OTA", "Failed to get_server_firmware_sha256");
+			return false;
+		}*/
+
+	/*	char out_sha_hex[100];
+		size_t out_len = 100;
+		result = calc_file_sha256(out_sha_hex, out_len);
+		if (!result) {
+			ESP_LOGE("OTA", "Failed to calc_file_sha256");
+			return false;
+		}
+
+		//  compare
+
+		if (strcasecmp(out_sha, out_sha_hex) != 0) {
+			ESP_LOGE("OTA", "SHA mismatch: server=%s local=%s", out_sha,
+					 out_sha_hex);
+			return false;
+		}
+
+		ESP_LOGI("OTA", "SHA256 match OK");*/
+
 	return true;
 }
 
@@ -744,8 +749,7 @@ bool check_server_for_update() {
 	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, CHECK_OTA_UPDATES,
 						 WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1, nullptr,
 						 rsp)) {
-		ESP_LOGE(TAG, "GET_LAST_FIRMWARE_VERSION HTTP query failed %d",
-				 rsp->result);
+		ESP_LOGE(TAG, "CHECK_OTA_UPDATES HTTP-query failed %d", rsp->result);
 
 		delete rsp;
 		return false;
