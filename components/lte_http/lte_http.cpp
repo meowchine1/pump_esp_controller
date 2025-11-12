@@ -515,7 +515,6 @@ bool calc_file_sha256(char *out_sha_hex, size_t out_len) {
 	return true;
 }
 
-
 bool download_firmware_to_spiffs(size_t *firmware_size) {
 	ESP_LOGI("OTA", "START");
 
@@ -550,7 +549,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 	bool success = false;
 
 	// --- Попытка 3 раза ---
-	for (int attempt = 0; attempt < 5; attempt++) {
+	for (int attempt = 0; attempt < 10; attempt++) {
 		bool query_ok =
 			modem.httpQuery(PYTHON_SERVER_PROFILE, DOWNLOAD_FIRMWARE,
 							WALTER_MODEM_HTTP_QUERY_CMD_GET, nullptr, 0,
@@ -560,7 +559,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 		ESP_LOGI("OTA", "GET status=%u attempt=%d ok=%d", status, attempt,
 				 query_ok);
 
-		if (query_ok & (status !=0)) { // || status == 206
+		if ((status == 200) || (status == 206)) {  
 			success = true;
 			break;
 		}
@@ -578,8 +577,8 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 	// --- Основной цикл чтения   ---
 	ESP_LOGI("OTA", "Start receiving chunks");
 	uint8_t chunk[512];
-	int timeout = 10000; 
-	
+	int timeout = 10000;
+
 	bool ring = true;
 
 	while (timeout-- > 0) {
@@ -592,7 +591,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 				ESP_LOGI("OTA", "End of data stream");
 				break;
 			}
-			// файловая позиция уже в конце предыдущей записи 
+			// файловая позиция уже в конце предыдущей записи
 			size_t written = fwrite(chunk, 1, n, fw_file);
 			if (written != n) {
 				ESP_LOGE("OTA", "Write error to SPIFFS");
