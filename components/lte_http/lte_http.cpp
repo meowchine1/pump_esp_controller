@@ -560,7 +560,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 		ESP_LOGI("OTA", "GET status=%u attempt=%d ok=%d", status, attempt,
 				 query_ok);
 
-		if (query_ok ) { // || status == 206
+		if (query_ok & (status !=0)) { // || status == 206
 			success = true;
 			break;
 		}
