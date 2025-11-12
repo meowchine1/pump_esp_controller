@@ -577,6 +577,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 	// --- Основной цикл чтения   ---
 	ESP_LOGI("OTA", "Start receiving chunks");
 	uint8_t* chunk = new uint8_t[512];
+	ESP_LOGI("OTA", "chunk created");
 	int timeout = 1000; 
 
 	while (timeout-- > 0) {
@@ -584,6 +585,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 			modem.httpDidRing(PYTHON_SERVER_PROFILE, chunk, sizeof(chunk), rsp);
 
 		if (ring) {
+			ESP_LOGI("OTA", "ring true");
 			uint16_t n = rsp->data.httpResponse.contentLength;
 			if (n == 0) {
 				ESP_LOGI("OTA", "End of data stream");
@@ -604,7 +606,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 			ESP_LOGI("OTA", "Received %u bytes (total=%u)", n,
 					 (unsigned)downloaded);
 		} else {
-			vTaskDelay(pdMS_TO_TICKS(50));
+			vTaskDelay(pdMS_TO_TICKS(200));
 		}
 	}
 
