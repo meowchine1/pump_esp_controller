@@ -581,9 +581,10 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 	int timeout = 1000; 
 
 	while (timeout-- > 0) {
+		ESP_LOGI("OTA", "before did ring");
 		bool ring =
 			modem.httpDidRing(PYTHON_SERVER_PROFILE, chunk, sizeof(chunk), rsp);
-
+		ESP_LOGI("OTA", "after did ring");
 		if (ring) {
 			ESP_LOGI("OTA", "ring true");
 			uint16_t n = rsp->data.httpResponse.contentLength;

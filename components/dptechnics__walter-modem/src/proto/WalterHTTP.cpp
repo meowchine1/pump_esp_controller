@@ -77,10 +77,13 @@ bool WalterModem::httpConfigProfile(
     walterModemCb cb,
     void *args)
 {
-	ESP_LOGE(TAG, "Check esp log in walter file");
+    ESP_LOGE(TAG, "Check esp log in walter file");
     if (profileId >= WALTER_MODEM_MAX_HTTP_PROFILES) {
-		
-		ESP_LOGE(TAG, "WALTER_MODEM_STATE_NO_SUCH_PROFILE profileId=%u WALTER_MODEM_MAX_HTTP_PROFILES=%u", profileId, WALTER_MODEM_MAX_HTTP_PROFILES);
+        ESP_LOGE(
+            TAG,
+            "WALTER_MODEM_STATE_NO_SUCH_PROFILE profileId=%u WALTER_MODEM_MAX_HTTP_PROFILES=%u",
+            profileId,
+            WALTER_MODEM_MAX_HTTP_PROFILES);
         _returnState(WALTER_MODEM_STATE_NO_SUCH_PROFILE);
     }
 
@@ -109,7 +112,7 @@ bool WalterModem::httpConfigProfile(
      * cnxTimeout needs to be larger then maxTimout, otherwise modem will return error.
      */
     if (cnxTimeout > maxTimeout) {
-		ESP_LOGE(TAG, "cnxTimeout > maxTimeout WALTER_MODEM_STATE_ERROR");
+        ESP_LOGE(TAG, "cnxTimeout > maxTimeout WALTER_MODEM_STATE_ERROR");
         _returnState(WALTER_MODEM_STATE_ERROR);
     }
 
@@ -191,7 +194,7 @@ bool WalterModem::httpQuery(
     WalterModemHttpQueryCmd httpQueryCmd,
     char *contentTypeBuf,
     uint16_t contentTypeBufSize,
-    const char* extraHeaderLine,
+    const char *extraHeaderLine,
     WalterModemRsp *rsp,
     walterModemCb cb,
     void *args)
@@ -219,8 +222,9 @@ bool WalterModem::httpQuery(
     stringsBuffer->size += sprintf(
         (char *)stringsBuffer->data, "AT+SQNHTTPQRY=%d,%d,\"%s\"", profileId, httpQueryCmd, uri);
 
-    if(extraHeaderLine != NULL && strlen(extraHeaderLine) > 0) {
-        stringsBuffer->size += sprintf((char *)stringsBuffer->data + stringsBuffer->size, ",\"%s\"", extraHeaderLine);
+    if (extraHeaderLine != NULL && strlen(extraHeaderLine) > 0) {
+        stringsBuffer->size +=
+            sprintf((char *)stringsBuffer->data + stringsBuffer->size, ",\"%s\"", extraHeaderLine);
     }
 
     _runCmd(
@@ -310,10 +314,60 @@ bool WalterModem::httpSend(
 bool WalterModem::httpDidRing(
     uint8_t profileId, uint8_t *targetBuf, uint16_t targetBufSize, WalterModemRsp *rsp)
 {
-    /* this is by definition a blocking call without callback.
+    if (profileId >= WALTER_MODEM_MAX_HTTP_PROFILES) {
+        _returnState(WALTER_MODEM_STATE_NO_SUCH_PROFILE);
+    }
+
+    auto &ctx = _httpContextSet[profileId];
+
+    if (ctx.state == WALTER_MODEM_HTTP_CONTEXT_STATE_IDLE) {
+        _returnState(WALTER_MODEM_STATE_NOT_EXPECTING_RING);
+    }
+
+    if (ctx.state == WALTER_MODEM_HTTP_CONTEXT_STATE_EXPECT_RING) {
+        _returnState(WALTER_MODEM_STATE_AWAITING_RING);
+    }
+
+    if (ctx.state != WALTER_MODEM_HTTP_CONTEXT_STATE_GOT_RING) {
+        _returnState(WALTER_MODEM_STATE_ERROR);
+    }
+
+    if (ctx.httpStatus == 0) { // timeout или disconnected
+        ctx.state = WALTER_MODEM_HTTP_CONTEXT_STATE_IDLE;
+        _returnState(WALTER_MODEM_STATE_ERROR);
+    }
+
+    _httpCurrentProfile = profileId;
+
+    // Захватываем this, чтобы безопасно использовать члены класса
+    auto completeHandler = [this, profileId](WalterModemCmd *cmd, WalterModemState result) {
+        _httpContextSet[profileId].state = WALTER_MODEM_HTTP_CONTEXT_STATE_IDLE;
+        _httpCurrentProfile = 0xff;
+    };
+
+    _runCmd(
+        arr("AT+SQNHTTPRCV=", _atNum(profileId)),
+        "OK",
+        rsp,
+        nullptr, // обычный callback не нужен
+        nullptr, // args
+        completeHandler,
+        nullptr,
+        WALTER_MODEM_CMD_TYPE_TX_WAIT,
+        targetBuf,
+        targetBufSize);
+
+    _returnAfterReply();
+    return true;
+}
+
+/*bool WalterModem::httpDidRing(
+    uint8_t profileId, uint8_t *targetBuf, uint16_t targetBufSize, WalterModemRsp *rsp)
+{
+     this is by definition a blocking call without callback.
      * it is only used when the arduino user is not taking advantage of
      * the (TBI) ring notification events.
-     */
+
     walterModemCb cb = NULL;
     void *args = NULL;
 
@@ -337,14 +391,14 @@ bool WalterModem::httpDidRing(
         _returnState(WALTER_MODEM_STATE_ERROR);
     }
 
-    /* ok, got ring. http context fields have been filled.
-     * http status 0 means: timeout (or also disconnected apparently) */
+     ok, got ring. http context fields have been filled.
+     * http status 0 means: timeout (or also disconnected apparently)
     if (_httpContextSet[profileId].httpStatus == 0) {
         _httpContextSet[profileId].state = WALTER_MODEM_HTTP_CONTEXT_STATE_IDLE;
         _returnState(WALTER_MODEM_STATE_ERROR);
     }
 
-    /* in the case of chunked data contentLenght can be zero! */
+     in the case of chunked data contentLenght can be zero!
 
 
     _httpCurrentProfile = profileId;
@@ -365,7 +419,7 @@ bool WalterModem::httpDidRing(
         targetBuf,
         targetBufSize);
     _returnAfterReply();
-}
+}*/
 
 void WalterModem::httpSetEventHandler(walterModemHttpEventHandler handler, void *args)
 {
