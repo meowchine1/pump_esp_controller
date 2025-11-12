@@ -556,7 +556,8 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 							nullptr, rsp, nullptr, nullptr);
 
 		uint16_t status = rsp->data.httpResponse.httpStatus;
-		ESP_LOGI("OTA", "GET status=%u attempt=%d ok=%d", status, attempt,
+		 
+		ESP_LOGI("OTA", "GET status=%u length=%d  attempt=%d ok=%d", status, rsp->data.httpResponse.contentLength, attempt,
 				 query_ok);
 
 		if ((status == 200) || (status == 206)) {  
