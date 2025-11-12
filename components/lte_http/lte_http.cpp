@@ -549,7 +549,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 	bool success = false;
 
 	// --- Попытка 3 раза ---
-	for (int attempt = 0; attempt < 10; attempt++) {
+	for (int attempt = 0; attempt < 3; attempt++) {
 		bool query_ok =
 			modem.httpQuery(PYTHON_SERVER_PROFILE, DOWNLOAD_FIRMWARE,
 							WALTER_MODEM_HTTP_QUERY_CMD_GET, nullptr, 0,
@@ -563,7 +563,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 			success = true;
 			break;
 		}
-		vTaskDelay(pdMS_TO_TICKS(200));
+		vTaskDelay(pdMS_TO_TICKS(2000));
 	}
 
 	if (!success) {
@@ -576,10 +576,8 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 
 	// --- Основной цикл чтения   ---
 	ESP_LOGI("OTA", "Start receiving chunks");
-	uint8_t chunk[512];
-	int timeout = 10000;
-
-	bool ring = true;
+	uint8_t* chunk = new uint8_t[512];
+	int timeout = 1000; 
 
 	while (timeout-- > 0) {
 		bool ring =
@@ -598,6 +596,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 				fclose(fw_file);
 				esp_vfs_spiffs_unregister(NULL);
 				delete rsp;
+				delete[] chunk;
 				return false;
 			}
 
@@ -612,6 +611,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 	fclose(fw_file);
 	esp_vfs_spiffs_unregister(NULL);
 	delete rsp;
+	delete[] chunk;
 
 	*firmware_size = downloaded;
 	ESP_LOGI("OTA", "Download completed total=%u bytes",
