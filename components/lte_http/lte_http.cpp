@@ -611,6 +611,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 			}
 		} else {
 			ESP_LOGW("OTA", "Unexpected HTTP status %u", status);
+			break;
 		}
 	}
 
