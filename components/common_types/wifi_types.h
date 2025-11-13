@@ -29,7 +29,9 @@ extern "C" {
 #define GET_LAST_FIRMWARE "/last_firmware"*/
 
 #define CHECK_OTA_UPDATES "/updates_check"
-#define DOWNLOAD_FIRMWARE "/download_firmware"
+#define DOWNLOAD_FIRMWARE "/download_firmware_esp/byte_number="
+#define FIRMWARE_CHUNK_SIZE  512 
+
 #define GET_SHA256_FIRMWARE "/firmware_sha"
 #define FIRMWARE_FILE_PATH_SPIFFS "/spiffs/firmware.bin"
 
