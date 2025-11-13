@@ -555,7 +555,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 
 	while (true) {
 		char url[128];
-		snprintf(url, sizeof(url), "%s%d", DOWNLOAD_FIRMWARE, byte_num);
+		snprintf(url, sizeof(url), "%s%d", DOWNLOAD_FIRMWARE_JSON, byte_num);
 		ESP_LOGI("OTA", "Requesting %s", url);
 
 		bool query_ok = modem.httpQuery(

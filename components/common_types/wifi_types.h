@@ -30,6 +30,7 @@ extern "C" {
 
 #define CHECK_OTA_UPDATES "/updates_check"
 #define DOWNLOAD_FIRMWARE "/download_firmware_esp?byte_number="
+#define DOWNLOAD_FIRMWARE_JSON "/download_firmware_json?byte_number="
 #define FIRMWARE_CHUNK_SIZE  512 
 
 #define GET_SHA256_FIRMWARE "/firmware_sha"
