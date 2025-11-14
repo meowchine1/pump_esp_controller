@@ -517,6 +517,39 @@ bool calc_file_sha256(char *out_sha_hex, size_t out_len) {
 
 bool download_firmware_to_spiffs(size_t *firmware_size) {
 
+	char url[100];
+	snprintf(url, sizeof(url), "%s%d", DOWNLOAD_FIRMWARE_JSON, 0);
+	ESP_LOGI(TAG, "Request URL: %s", url);
+
+	// === Выделение буферов в куче ===
+	WalterModemRsp *rsp = new WalterModemRsp();		// нули автоматически
+	char *ctbuf = new char[CTBUF_SIZE]();			// нули
+	uint8_t *respBuf = new uint8_t[RESPBUF_SIZE](); // нули
+
+	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
+						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, CTBUF_SIZE)) {
+		ESP_LOGE(TAG, "GET %s failed (query)", url);
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
+		return false;
+	}
+
+	ESP_LOGI(TAG, "GET %s sent, waiting response...", url);
+	short attempts = 50;
+	while (attempts--) {
+		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
+							  rsp)) {
+			ESP_LOGI(TAG, "status code: %d", rsp->data.httpResponse.httpStatus);
+			ESP_LOGI(TAG, "content type: %s", ctbuf);
+			return true;
+		}
+	}
+	return false;
+}
+/*
+bool download_firmware_to_spiffs(size_t *firmware_size) {
+
 	bool ret = false;
 
 	if (!firmware_size)
@@ -526,7 +559,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 	size_t downloaded = 0;
 	uint16_t byte_num = 0;
 
-	/*// === SPIFFS mount ===
+	// === SPIFFS mount ===
 	esp_vfs_spiffs_conf_t conf = {.base_path = "/spiffs",
 								  .partition_label = NULL,
 								  .max_files = 3,
@@ -542,7 +575,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 		esp_vfs_spiffs_unregister(NULL);
 		return false;
 	}
-*/
+
 	WalterModemRsp *rsp = new WalterModemRsp();
 	char *ctbuf = new char[CTBUF_SIZE]();
 	uint8_t *respBuf = new uint8_t[RESPBUF_SIZE]();
@@ -600,7 +633,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 		ret = true;
 		break; // test
 
-		/*// === Parse JSON ===
+		// === Parse JSON ===
 		cJSON *root = cJSON_Parse((char *)respBuf);
 		if (!root)
 			break;
@@ -666,16 +699,16 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 		downloaded += chunk_len;
 		byte_num++;
 
-		cJSON_Delete(root);*/
+		cJSON_Delete(root);
 	}
 
-	//fclose(fw);
-	//esp_vfs_spiffs_unregister(NULL);
+	// fclose(fw);
+	// esp_vfs_spiffs_unregister(NULL);
 	delete rsp;
 	delete[] ctbuf;
 	delete[] respBuf;
 	return ret;
-}
+}*/
 
 bool install_firmware(uint8_t *zip_buf, size_t zip_size) {
 
