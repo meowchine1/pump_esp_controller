@@ -526,7 +526,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 	size_t downloaded = 0;
 	uint16_t byte_num = 0;
 
-	// === SPIFFS mount ===
+	/*// === SPIFFS mount ===
 	esp_vfs_spiffs_conf_t conf = {.base_path = "/spiffs",
 								  .partition_label = NULL,
 								  .max_files = 3,
@@ -542,7 +542,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 		esp_vfs_spiffs_unregister(NULL);
 		return false;
 	}
-
+*/
 	WalterModemRsp *rsp = new WalterModemRsp();
 	char *ctbuf = new char[CTBUF_SIZE]();
 	uint8_t *respBuf = new uint8_t[RESPBUF_SIZE]();
@@ -559,6 +559,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 				frame_ok = true;
 				break;
 			}
+			vTaskDelay(pdMS_TO_TICKS(50));
 		}
 
 		if (!frame_ok) {
@@ -581,6 +582,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 				frame_ok = true;
 				break;
 			}
+			vTaskDelay(pdMS_TO_TICKS(50));
 		}
 
 		if (!frame_ok) {
@@ -667,8 +669,8 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 		cJSON_Delete(root);*/
 	}
 
-	fclose(fw);
-	esp_vfs_spiffs_unregister(NULL);
+	//fclose(fw);
+	//esp_vfs_spiffs_unregister(NULL);
 	delete rsp;
 	delete[] ctbuf;
 	delete[] respBuf;
