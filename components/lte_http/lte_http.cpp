@@ -544,6 +544,8 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 			ESP_LOGI(TAG, "content type: %s", ctbuf);
 			return true;
 		}
+		ESP_LOGI(TAG, "status code: %d", rsp->data.httpResponse.httpStatus);
+		ESP_LOGI(TAG, "content type: %s", ctbuf);
 	}
 	return false;
 }

@@ -146,7 +146,7 @@ void check_ota_updates_task(void *pvParameter) {
 
 				if (!ok) {
 					ESP_LOGE(TAG, "download_firmware failed after 3 attempts");
-					ota_state = FAILED_RECOVERY;
+					//ota_state = FAILED_RECOVERY;
 					break;
 				}
 
