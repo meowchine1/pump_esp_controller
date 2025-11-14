@@ -516,17 +516,17 @@ bool calc_file_sha256(char *out_sha_hex, size_t out_len) {
 }
 
 bool download_firmware_to_spiffs(size_t *firmware_size) {
-	ESP_LOGI("OTA", "START");
-	bool success = false;
+
+	bool ret = false;
 
 	if (!firmware_size)
 		return false;
-	*firmware_size = 0;
 
-	const char *file_path = FIRMWARE_FILE_PATH_SPIFFS;
+	*firmware_size = 0;
 	size_t downloaded = 0;
 	uint16_t byte_num = 0;
 
+	// === SPIFFS mount ===
 	esp_vfs_spiffs_conf_t conf = {.base_path = "/spiffs",
 								  .partition_label = NULL,
 								  .max_files = 3,
@@ -536,104 +536,143 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 		return false;
 	}
 
-	FILE *fw_file = fopen(file_path, "wb");
-	if (!fw_file) {
-		ESP_LOGE("OTA", "Failed to open SPIFFS file");
+	FILE *fw = fopen(FIRMWARE_FILE_PATH_SPIFFS, "wb");
+	if (!fw) {
+		ESP_LOGE("OTA", "SPIFFS file open fail");
 		esp_vfs_spiffs_unregister(NULL);
 		return false;
 	}
 
-	WalterModemRsp *rsp = new WalterModemRsp;
-	uint8_t *chunk = new uint8_t[FIRMWARE_CHUNK_SIZE];
-	if (!chunk) {
-		ESP_LOGE("OTA", "No memory for chunk buffer");
-		fclose(fw_file);
-		esp_vfs_spiffs_unregister(NULL);
-		delete rsp;
-		return false;
-	}
+	WalterModemRsp *rsp = new WalterModemRsp();
+	char *ctbuf = new char[CTBUF_SIZE]();
+	uint8_t *respBuf = new uint8_t[RESPBUF_SIZE]();
 
 	while (true) {
+		short attempts = 5;
+		bool frame_ok = false;
 		char url[128];
 		snprintf(url, sizeof(url), "%s%d", DOWNLOAD_FIRMWARE_JSON, byte_num);
-		ESP_LOGI("OTA", "Requesting %s", url);
+		while (attempts--) {
+			if (modem.httpQuery(PYTHON_SERVER_PROFILE, url,
+								WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf,
+								CTBUF_SIZE)) {
+				frame_ok = true;
+				break;
+			}
+		}
 
-		bool query_ok = modem.httpQuery(
-			PYTHON_SERVER_PROFILE, url, WALTER_MODEM_HTTP_QUERY_CMD_GET,
-			nullptr, 0, nullptr, rsp, nullptr, nullptr);
+		if (!frame_ok) {
+			ESP_LOGE(TAG, "GET %s failed (query)", url);
+			delete rsp;
+			delete[] ctbuf;
+			delete[] respBuf;
+			return false;
+		}
 
-		uint16_t status = rsp->data.httpResponse.httpStatus;
-		uint32_t content_len = rsp->data.httpResponse.contentLength;
+		ESP_LOGI(TAG, "GET %s sent, waiting response...", url);
 
-		ESP_LOGI("OTA", "GET status=%u len=%u ok=%d", status, content_len,
-				 query_ok);
+		attempts = 50;
+		frame_ok = false;
 
-		if (content_len > FIRMWARE_CHUNK_SIZE) {
-			ESP_LOGE("OTA", "Invalid content length: %u", content_len);
+		while (attempts--) {
+			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
+								  rsp)) {
+				respBuf[RESPBUF_SIZE - 1] = '\0'; // safety
+				frame_ok = true;
+				break;
+			}
+		}
+
+		if (!frame_ok) {
+			ESP_LOGE(TAG, "httpDidRing failed");
+			delete rsp;
+			delete[] ctbuf;
+			delete[] respBuf;
+			return false;
+		}
+
+		ESP_LOGI(TAG, "status code: %d  contentLength=%zu",
+				 rsp->data.httpResponse.httpStatus,
+				 rsp->data.httpResponse.contentLength);
+		ESP_LOGI(TAG, "content type: %s", ctbuf);
+		ret = true;
+		break; // test
+
+		/*// === Parse JSON ===
+		cJSON *root = cJSON_Parse((char *)respBuf);
+		if (!root)
+			break;
+
+		cJSON *js_status = cJSON_GetObjectItem(root, "status");
+		if (!js_status || !cJSON_IsString(js_status)) {
+			cJSON_Delete(root);
 			break;
 		}
 
-		if (status == 404) {
-			ESP_LOGE("OTA", "Firmware not found");
-			break;
-		} else if (status == 500) {
-			ESP_LOGE("OTA", "Server error");
-			break;
-		} else if (status == 200 && downloaded > 0) {
-			ESP_LOGI("OTA", "Transfer complete (status=200)");
-			success = true;
-			break;
-		} else if (status == 206) {
-			bool ring = modem.httpDidRing(PYTHON_SERVER_PROFILE, chunk,
-										  FIRMWARE_CHUNK_SIZE, rsp);
-			if (!ring) {
-				ESP_LOGW("OTA", "Ring timeout");
-				vTaskDelay(pdMS_TO_TICKS(200));
-				continue;
-			}
-
-			size_t written = fwrite(chunk, 1, content_len, fw_file);
-			if (written != content_len) {
-				ESP_LOGE("OTA", "Write error to SPIFFS");
-				break;
-			}
-
-			downloaded += content_len;
-			byte_num++;
-
-			ESP_LOGI("OTA", "Received %u bytes (total=%u)", content_len,
-					 (unsigned)downloaded);
-
-			if (content_len < FIRMWARE_CHUNK_SIZE) {
-				ESP_LOGI("OTA", "Last chunk received");
-				success = true; // последняя порция
-				break;
-			}
-		} else {
-			ESP_LOGW("OTA", "Unexpected HTTP status %u", status);
+		const char *status = js_status->valuestring;
+		// === DONE ===
+		if (strcmp(status, "done") == 0) {
+			// Файл закончился
+			ret = true;
+			cJSON_Delete(root);
 			break;
 		}
+
+		// === ERROR ===
+		if (strcmp(status, "error") == 0) {
+			cJSON *js_msg = cJSON_GetObjectItem(root, "message");
+			ESP_LOGE("OTA", "Server error: %s",
+					 js_msg && cJSON_IsString(js_msg) ? js_msg->valuestring
+													  : "unknown");
+			cJSON_Delete(root);
+		}
+
+		// === OK ===
+		if (strcmp(status, "ok") != 0) {
+			// Неизвестный статус
+			ESP_LOGE("OTA", "Unknown status: %s", status);
+			cJSON_Delete(root);
+		}
+
+		// status == "ok" → читаем chunk и len
+		cJSON *js_chunk = cJSON_GetObjectItem(root, "chunk");
+		cJSON *js_len = cJSON_GetObjectItem(root, "len");
+
+		if (!js_chunk || !js_len || !cJSON_IsNumber(js_len)) {
+			cJSON_Delete(root);
+			fclose(fw);
+			esp_vfs_spiffs_unregister(NULL);
+			return false;
+		}
+
+		uint chunk_len = js_len->valueint;
+		char *chunk_b64 = js_chunk->valuestring;
+
+		if (chunk_len < FIRMWARE_CHUNK_SIZE) {
+			cJSON_Delete(root);
+			ret = true;
+			break;
+		}
+
+		// === WRITE ===
+		size_t wr = fwrite(decoded, 1, decoded_len, fw);
+		if (wr != (size_t)decoded_len) {
+			cJSON_Delete(root);
+			break;
+		}
+
+		downloaded += chunk_len;
+		byte_num++;
+
+		cJSON_Delete(root);*/
 	}
 
-	fflush(fw_file);
-	fclose(fw_file);
+	fclose(fw);
 	esp_vfs_spiffs_unregister(NULL);
 	delete rsp;
-	delete[] chunk;
-
-	*firmware_size = downloaded;
-
-	if (success) {
-		ESP_LOGI("OTA", "Download completed successfully, total=%u bytes",
-				 (unsigned)*firmware_size);
-	} else {
-		ESP_LOGE("OTA", "Download failed, total=%u bytes",
-				 (unsigned)*firmware_size);
-	}
-
-	// sha256
-
-	return success;
+	delete[] ctbuf;
+	delete[] respBuf;
+	return ret;
 }
 
 bool install_firmware(uint8_t *zip_buf, size_t zip_size) {
