@@ -518,49 +518,50 @@ bool calc_file_sha256(char *out_sha_hex, size_t out_len) {
 // basic functionality works
 bool download_firmware_to_spiffs1(size_t *firmware_size) {
 
-	if (!firmware_size)
-		return false;
+    if (!firmware_size) return false;
 
-	char url[128];
+    char url[128];
 	snprintf(url, sizeof(url), "%s%d", DOWNLOAD_FIRMWARE_JSON, 0);
 
-	ESP_LOGI(TAG, "Request URL: %s", url);
+    ESP_LOGI(TAG, "Request URL: %s", url);
 
-	WalterModemRsp *rsp = new WalterModemRsp();
-	char *ctbuf = new char[CTBUF_SIZE]();
-	uint8_t *respBuf = new uint8_t[RESPBUF_SIZE]();
+    WalterModemRsp *rsp = new WalterModemRsp();
+    char *ctbuf = new char[CTBUF_SIZE]();
+    uint8_t *respBuf = new uint8_t[RESPBUF_SIZE]();
 
-	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
-						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, CTBUF_SIZE)) {
-		ESP_LOGE(TAG, "GET %s failed", url);
-		goto cleanup;
-	}
+    if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
+                         WALTER_MODEM_HTTP_QUERY_CMD_GET,
+                         ctbuf, CTBUF_SIZE)) {
+        ESP_LOGE(TAG, "GET %s failed", url);
+        goto cleanup;
+    }
 
-	ESP_LOGI(TAG, "Waiting for response...");
+    ESP_LOGI(TAG, "Waiting for response...");
 
-	for (int i = 0; i < 50; i++) {
-		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
-							  rsp)) {
+    for (int i = 0; i < 50; i++) {
+        if (modem.httpDidRing(PYTHON_SERVER_PROFILE,
+                              respBuf, RESPBUF_SIZE,
+                              rsp)) {
 
-			ESP_LOGI(TAG, "HTTP: %d", rsp->data.httpResponse.httpStatus);
-			ESP_LOGI(TAG, "CT: %s", ctbuf);
-			ESP_LOGI(TAG, "Payload: %s", respBuf);
+            ESP_LOGI(TAG, "HTTP: %d", rsp->data.httpResponse.httpStatus);
+            ESP_LOGI(TAG, "CT: %s", ctbuf);
+            ESP_LOGI(TAG, "Payload: %s", respBuf);
 
-			// тут JSON разбор chunk->len->status...
+            // тут JSON разбор chunk->len->status...
 
-			delete rsp;
-			delete[] ctbuf;
-			delete[] respBuf;
-			return true;
-		}
-		vTaskDelay(pdMS_TO_TICKS(100));
-	}
+            delete rsp;
+            delete[] ctbuf;
+            delete[] respBuf;
+            return true;
+        }
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
 
 cleanup:
-	delete rsp;
-	delete[] ctbuf;
-	delete[] respBuf;
-	return false;
+    delete rsp;
+    delete[] ctbuf;
+    delete[] respBuf;
+    return false;
 }
 
 bool download_firmware_to_spiffs(size_t *firmware_size) {
