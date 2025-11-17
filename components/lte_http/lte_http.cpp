@@ -515,7 +515,6 @@ bool calc_file_sha256(char *out_sha_hex, size_t out_len) {
 	return true;
 }
 
-
 // basic functionality works
 bool download_firmware_to_spiffs1(size_t *firmware_size) {
 
@@ -581,7 +580,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 		memset(respBuf, 0, RESPBUF_SIZE);
 		memset(ctbuf, 0, CTBUF_SIZE);
 
-		snprintf(url, sizeof(url), "%s%d", DOWNLOAD_FIRMWARE_JSON, byte_num);
+		snprintf(url, sizeof(url), "%s%lu", DOWNLOAD_FIRMWARE_JSON, byte_num);
 		ESP_LOGI(TAG, "Request URL: %s", url);
 		bool get_result = false;
 
@@ -606,7 +605,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 		for (int i = 0; i < 50; i++) {
 			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
 								  rsp)) {
-				uint16_t resp_len = rsp->data.httpResponse.data.contentLength;
+				uint16_t resp_len = rsp->data.httpResponse.contentLength;
 
 				ESP_LOGI(TAG, "HTTP: %d", rsp->data.httpResponse.httpStatus);
 				ESP_LOGI(TAG, "Content Length: %u", resp_len);
