@@ -614,8 +614,8 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 								  rsp)) {
 				uint16_t resp_len = rsp->data.httpResponse.contentLength;
 
-				// ESP_LOGI(TAG, "HTTP: %d", rsp->data.httpResponse.httpStatus);
-				// ESP_LOGI(TAG, "Content Length: %u", resp_len);
+				 ESP_LOGI(TAG, "HTTP: %d", rsp->data.httpResponse.httpStatus);
+				  ESP_LOGI(TAG, "Content Length: %u", resp_len);
 				//  ESP_LOGI(TAG, "CT: %s", ctbuf);
 				//  ESP_LOGI(TAG, "Payload: %s", respBuf);
 
