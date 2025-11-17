@@ -70,6 +70,8 @@
 #include "esp_vfs.h"
 #include <stdio.h>
 
+#include <inttypes.h>
+
 /**
  * @brief Cellular APN for SIM card. Leave empty to autodetect APN.
  */
@@ -518,50 +520,49 @@ bool calc_file_sha256(char *out_sha_hex, size_t out_len) {
 // basic functionality works
 bool download_firmware_to_spiffs1(size_t *firmware_size) {
 
-    if (!firmware_size) return false;
+	if (!firmware_size)
+		return false;
 
-    char url[128];
+	char url[128];
 	snprintf(url, sizeof(url), "%s%d", DOWNLOAD_FIRMWARE_JSON, 0);
 
-    ESP_LOGI(TAG, "Request URL: %s", url);
+	ESP_LOGI(TAG, "Request URL: %s", url);
 
-    WalterModemRsp *rsp = new WalterModemRsp();
-    char *ctbuf = new char[CTBUF_SIZE]();
-    uint8_t *respBuf = new uint8_t[RESPBUF_SIZE]();
+	WalterModemRsp *rsp = new WalterModemRsp();
+	char *ctbuf = new char[CTBUF_SIZE]();
+	uint8_t *respBuf = new uint8_t[RESPBUF_SIZE]();
 
-    if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
-                         WALTER_MODEM_HTTP_QUERY_CMD_GET,
-                         ctbuf, CTBUF_SIZE)) {
-        ESP_LOGE(TAG, "GET %s failed", url);
-        goto cleanup;
-    }
+	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
+						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, CTBUF_SIZE)) {
+		ESP_LOGE(TAG, "GET %s failed", url);
+		goto cleanup;
+	}
 
-    ESP_LOGI(TAG, "Waiting for response...");
+	ESP_LOGI(TAG, "Waiting for response...");
 
-    for (int i = 0; i < 50; i++) {
-        if (modem.httpDidRing(PYTHON_SERVER_PROFILE,
-                              respBuf, RESPBUF_SIZE,
-                              rsp)) {
+	for (int i = 0; i < 50; i++) {
+		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
+							  rsp)) {
 
-            ESP_LOGI(TAG, "HTTP: %d", rsp->data.httpResponse.httpStatus);
-            ESP_LOGI(TAG, "CT: %s", ctbuf);
-            ESP_LOGI(TAG, "Payload: %s", respBuf);
+			ESP_LOGI(TAG, "HTTP: %d", rsp->data.httpResponse.httpStatus);
+			ESP_LOGI(TAG, "CT: %s", ctbuf);
+			ESP_LOGI(TAG, "Payload: %s", respBuf);
 
-            // тут JSON разбор chunk->len->status...
+			// тут JSON разбор chunk->len->status...
 
-            delete rsp;
-            delete[] ctbuf;
-            delete[] respBuf;
-            return true;
-        }
-        vTaskDelay(pdMS_TO_TICKS(100));
-    }
+			delete rsp;
+			delete[] ctbuf;
+			delete[] respBuf;
+			return true;
+		}
+		vTaskDelay(pdMS_TO_TICKS(100));
+	}
 
 cleanup:
-    delete rsp;
-    delete[] ctbuf;
-    delete[] respBuf;
-    return false;
+	delete rsp;
+	delete[] ctbuf;
+	delete[] respBuf;
+	return false;
 }
 
 bool download_firmware_to_spiffs(size_t *firmware_size) {
@@ -576,13 +577,17 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 	WalterModemRsp *rsp = new WalterModemRsp();
 	char *ctbuf = new char[CTBUF_SIZE]();
 	uint8_t *respBuf = new uint8_t[RESPBUF_SIZE]();
+	ESP_LOGI(TAG, "Start downloading...");
 
 	while (true) {
 		memset(respBuf, 0, RESPBUF_SIZE);
 		memset(ctbuf, 0, CTBUF_SIZE);
 
-		snprintf(url, sizeof(url), "%s%lu", DOWNLOAD_FIRMWARE_JSON, byte_num);
-		ESP_LOGI(TAG, "Request URL: %s", url);
+		// snprintf(url, sizeof(url), "%s%lu", DOWNLOAD_FIRMWARE_JSON,
+		// byte_num);
+		snprintf(url, sizeof(url), "%s%" PRIu32, DOWNLOAD_FIRMWARE_JSON,
+				 byte_num);
+		// ESP_LOGI(TAG, "Request URL: %s", url);
 		bool get_result = false;
 
 		for (int i = 0; i < 5; i++) {
@@ -591,72 +596,121 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 								WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf,
 								CTBUF_SIZE)) {
 				get_result = true;
-				ESP_LOGI(TAG, "GET %s successed", url);
+				// ESP_LOGI(TAG, "GET %s successed", url);
 				break;
 			}
 			vTaskDelay(pdMS_TO_TICKS(100));
 		}
 		if (!get_result) {
-			ESP_LOGE(TAG, "GET %s failed", url);
+			ESP_LOGE("OTA", "GET %s failed", url);
 			goto cleanup;
 		}
 
-		ESP_LOGI(TAG, "Waiting for response...");
+		// ESP_LOGI(TAG, "Waiting for response...");
+		get_result = false;
 
 		for (int i = 0; i < 50; i++) {
 			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
 								  rsp)) {
 				uint16_t resp_len = rsp->data.httpResponse.contentLength;
 
-				ESP_LOGI(TAG, "HTTP: %d", rsp->data.httpResponse.httpStatus);
-				ESP_LOGI(TAG, "Content Length: %u", resp_len);
-				ESP_LOGI(TAG, "CT: %s", ctbuf);
-				ESP_LOGI(TAG, "Payload: %s", respBuf);
+				// ESP_LOGI(TAG, "HTTP: %d", rsp->data.httpResponse.httpStatus);
+				// ESP_LOGI(TAG, "Content Length: %u", resp_len);
+				//  ESP_LOGI(TAG, "CT: %s", ctbuf);
+				//  ESP_LOGI(TAG, "Payload: %s", respBuf);
 
 				if (resp_len == 0) {
 					continue;
 				}
 
-				// нуль терминировать
-
+				// ====== Нуль терминировать буфер =====
 				size_t len =
 					(resp_len >= RESPBUF_SIZE) ? RESPBUF_SIZE - 1 : resp_len;
 				respBuf[len] = '\0';
 
-				// тут JSON разбор chunk->len->status...
+				// ===== JSON разбор chunk =====
 
 				cJSON *root = cJSON_Parse((char *)respBuf);
 				if (!root) {
 					goto cleanup;
 				}
-
+				// ===== Parse status =====
 				cJSON *js_status = cJSON_GetObjectItem(root, "status");
 				if (!js_status || !cJSON_IsString(js_status)) {
-					ESP_LOGI(TAG, "JSON parse error: no status field");
+					ESP_LOGI("OTA", "JSON parse error: no status field");
 					cJSON_Delete(root);
 					goto cleanup;
 				}
 
 				const char *status = js_status->valuestring;
-				// === DONE ===
+				// === DONE STATE ===
 				if (strcmp(status, "done") == 0) {
 					// Файл закончился
 					ret = true;
 					cJSON_Delete(root);
 					goto cleanup;
-				}
-				byte_num++;
-				cJSON_Delete(root);
-				break; // один кусок получен, выходим из цикла
+
+				} else
+					// === OK STATE ===
+					if (strcmp(status, "ok") == 0) {
+						get_result = true;
+
+						// status == "ok" → читаем chunk и len
+						cJSON *js_chunk = cJSON_GetObjectItem(root, "chunk");
+						cJSON *js_len = cJSON_GetObjectItem(root, "len");
+
+						if (!js_chunk || !js_len || !cJSON_IsNumber(js_len)) {
+							ESP_LOGE("OTA", "JSON parse error");
+							cJSON_Delete(root);
+
+							goto cleanup;
+						}
+
+						uint chunk_len = js_len->valueint;
+						char *chunk_b64 = js_chunk->valuestring;
+
+						downloaded += chunk_len;
+  
+						byte_num++;
+						cJSON_Delete(root);
+						break; // один кусок получен, выходим из цикла
+
+					} else
+						// === ERROR STATE ===
+						if (strcmp(status, "error") == 0) {
+							cJSON *js_msg =
+								cJSON_GetObjectItem(root, "message");
+							ESP_LOGE("OTA", "Server error: %s",
+									 js_msg && cJSON_IsString(js_msg)
+										 ? js_msg->valuestring
+										 : "unknown");
+							cJSON_Delete(root);
+							goto cleanup;
+
+						} else
+						// === UNKNOWN STATE ===
+						{
+							ESP_LOGE("OTA", "Unknown status: %s", status);
+							cJSON_Delete(root);
+						}
 			}
-			vTaskDelay(pdMS_TO_TICKS(100));
+
+			vTaskDelay(pdMS_TO_TICKS(15));
+		}
+		if (!get_result) {
+			goto cleanup;
 		}
 	}
 
 cleanup:
+	if (ret) {
+		ESP_LOGI("OTA", "Download complete total size: %d", downloaded);
+	}
 	delete rsp;
 	delete[] ctbuf;
 	delete[] respBuf;
+	// fclose(fw);
+	// esp_vfs_spiffs_unregister(NULL);
 	return ret;
 }
 
