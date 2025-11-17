@@ -514,41 +514,54 @@ bool calc_file_sha256(char *out_sha_hex, size_t out_len) {
 	out_sha_hex[64] = '\0';
 	return true;
 }
+bool download_firmware_to_spiffs1(size_t *firmware_size) {
 
-bool download_firmware_to_spiffs(size_t *firmware_size) {
+    if (!firmware_size) return false;
 
-	char url[100];
+    char url[128];
 	snprintf(url, sizeof(url), "%s%d", DOWNLOAD_FIRMWARE_JSON, 0);
-	ESP_LOGI(TAG, "Request URL: %s", url);
 
-	// === Выделение буферов в куче ===
-	WalterModemRsp *rsp = new WalterModemRsp();		// нули автоматически
-	char *ctbuf = new char[CTBUF_SIZE]();			// нули
-	uint8_t *respBuf = new uint8_t[RESPBUF_SIZE](); // нули
+    ESP_LOGI(TAG, "Request URL: %s", url);
 
-	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
-						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, CTBUF_SIZE)) {
-		ESP_LOGE(TAG, "GET %s failed (query)", url);
-		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
-		return false;
-	}
+    WalterModemRsp *rsp = new WalterModemRsp();
+    char *ctbuf = new char[CTBUF_SIZE]();
+    uint8_t *respBuf = new uint8_t[RESPBUF_SIZE]();
 
-	ESP_LOGI(TAG, "GET %s sent, waiting response...", url);
-	short attempts = 50;
-	while (attempts--) {
-		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
-							  rsp)) {
-			ESP_LOGI(TAG, "status code: %d", rsp->data.httpResponse.httpStatus);
-			ESP_LOGI(TAG, "content type: %s", ctbuf);
-			return true;
-		}
-		ESP_LOGI(TAG, "status code: %d", rsp->data.httpResponse.httpStatus);
-		ESP_LOGI(TAG, "content type: %s", ctbuf);
-	}
-	return false;
+    if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
+                         WALTER_MODEM_HTTP_QUERY_CMD_GET,
+                         ctbuf, CTBUF_SIZE)) {
+        ESP_LOGE(TAG, "GET %s failed", url);
+        goto cleanup;
+    }
+
+    ESP_LOGI(TAG, "Waiting for response...");
+
+    for (int i = 0; i < 50; i++) {
+        if (modem.httpDidRing(PYTHON_SERVER_PROFILE,
+                              respBuf, RESPBUF_SIZE,
+                              rsp)) {
+
+            ESP_LOGI(TAG, "HTTP: %d", rsp->data.httpResponse.httpStatus);
+            ESP_LOGI(TAG, "CT: %s", ctbuf);
+            ESP_LOGI(TAG, "Payload: %s", respBuf);
+
+            // тут JSON разбор chunk->len->status...
+
+            delete rsp;
+            delete[] ctbuf;
+            delete[] respBuf;
+            return true;
+        }
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+
+cleanup:
+    delete rsp;
+    delete[] ctbuf;
+    delete[] respBuf;
+    return false;
 }
+ 
 /*
 bool download_firmware_to_spiffs(size_t *firmware_size) {
 
