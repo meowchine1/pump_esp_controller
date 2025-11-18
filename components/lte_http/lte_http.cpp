@@ -553,7 +553,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 
 			// тут JSON разбор chunk->len->status...
 
-			cJSON *root = cJSON_Parse((char *)respBuf);
+		/*	cJSON *root = cJSON_Parse((char *)respBuf);
 			if (!root) {
 				ESP_LOGE("OTA", "JSON parse error: cJSON_Parse  root");
 				goto cleanup;
@@ -567,7 +567,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 			}
 
 			const char *status = js_status->valuestring;
-			ESP_LOGE("OTA", " status = %s ", *status);
+			ESP_LOGE("OTA", " status = %s ", *status);*/
 
 			delete rsp;
 			delete[] ctbuf;
