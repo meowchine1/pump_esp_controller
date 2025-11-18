@@ -583,10 +583,9 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 		memset(respBuf, 0, RESPBUF_SIZE);
 		memset(ctbuf, 0, CTBUF_SIZE);
 
-		// snprintf(url, sizeof(url), "%s%lu", DOWNLOAD_FIRMWARE_JSON,
+		snprintf(url, sizeof(url), "%s%lu", DOWNLOAD_FIRMWARE_JSON, byte_num);
+		// snprintf(url, sizeof(url), "%s%" PRIu32, DOWNLOAD_FIRMWARE_JSON,
 		// byte_num);
-		snprintf(url, sizeof(url), "%s%" PRIu32, DOWNLOAD_FIRMWARE_JSON,
-				 byte_num);
 		// ESP_LOGI(TAG, "Request URL: %s", url);
 		bool get_result = false;
 
@@ -609,13 +608,13 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 		// ESP_LOGI(TAG, "Waiting for response...");
 		get_result = false;
 
-		for (int i = 0; i < 50; i++) {
+		for (int i = 0; i < 150; i++) {
 			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
 								  rsp)) {
 				uint16_t resp_len = rsp->data.httpResponse.contentLength;
 
-				 ESP_LOGI(TAG, "HTTP: %d", rsp->data.httpResponse.httpStatus);
-				  ESP_LOGI(TAG, "Content Length: %u", resp_len);
+				ESP_LOGI(TAG, "HTTP: %d", rsp->data.httpResponse.httpStatus);
+				ESP_LOGI(TAG, "Content Length: %u", resp_len);
 				//  ESP_LOGI(TAG, "CT: %s", ctbuf);
 				//  ESP_LOGI(TAG, "Payload: %s", respBuf);
 
@@ -659,18 +658,18 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 						cJSON *js_chunk = cJSON_GetObjectItem(root, "chunk");
 						cJSON *js_len = cJSON_GetObjectItem(root, "len");
 
-						if (!js_chunk || !js_len || !cJSON_IsNumber(js_len)) {
+						if (!js_chunk || !js_len || !cJSON_IsNumber(js_len) || !cJSON_IsString(js_chunk)) {
 							ESP_LOGE("OTA", "JSON parse error");
 							cJSON_Delete(root);
 
 							goto cleanup;
 						}
-
+ 
 						uint chunk_len = js_len->valueint;
 						char *chunk_b64 = js_chunk->valuestring;
 
 						downloaded += chunk_len;
-  
+
 						byte_num++;
 						cJSON_Delete(root);
 						break; // один кусок получен, выходим из цикла
@@ -695,7 +694,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 						}
 			}
 
-			vTaskDelay(pdMS_TO_TICKS(15));
+			vTaskDelay(pdMS_TO_TICKS(50));
 		}
 		if (!get_result) {
 			goto cleanup;
