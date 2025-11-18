@@ -562,8 +562,9 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 			// ===== Parse status =====
 			cJSON *js_status = cJSON_GetObjectItem(root, "status");
 			if (!js_status || !cJSON_IsString(js_status)) {
-							ESP_LOGE("OTA", "JSON parse error: no status
-			   field"); cJSON_Delete(root); goto cleanup;
+				ESP_LOGE("OTA", "JSON parse error: no status field");
+				cJSON_Delete(root);
+				goto cleanup;
 			}
 			/*
 
