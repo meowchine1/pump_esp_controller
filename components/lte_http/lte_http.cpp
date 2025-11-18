@@ -566,10 +566,9 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 				cJSON_Delete(root);
 				goto cleanup;
 			}
-			/*
 
-								const char *status = js_status->valuestring;
-								ESP_LOGE("OTA", " status = %s ", *status);*/
+			const char *status = js_status->valuestring;
+			ESP_LOGE("OTA", " status = %s ", status);
 
 			delete rsp;
 			delete[] ctbuf;
