@@ -517,14 +517,17 @@ bool calc_file_sha256(char *out_sha_hex, size_t out_len) {
 	return true;
 }
 
+#define LAST_BUTE_NUM 4020
+// EXPECTED DONE STATUS
+
 // basic functionality works
-bool download_firmware_to_spiffs1(size_t *firmware_size) {
+bool download_firmware_to_spiffs(size_t *firmware_size) {
 
 	if (!firmware_size)
 		return false;
 
 	char url[128];
-	snprintf(url, sizeof(url), "%s%d", DOWNLOAD_FIRMWARE_JSON, 0);
+	snprintf(url, sizeof(url), "%s%d", DOWNLOAD_FIRMWARE_JSON, LAST_BUTE_NUM);
 
 	ESP_LOGI(TAG, "Request URL: %s", url);
 
@@ -550,6 +553,22 @@ bool download_firmware_to_spiffs1(size_t *firmware_size) {
 
 			// тут JSON разбор chunk->len->status...
 
+			cJSON *root = cJSON_Parse((char *)respBuf);
+			if (!root) {
+				ESP_LOGE("OTA", "JSON parse error: cJSON_Parse  root");
+				goto cleanup;
+			}
+			// ===== Parse status =====
+			cJSON *js_status = cJSON_GetObjectItem(root, "status");
+			if (!js_status || !cJSON_IsString(js_status)) {
+				ESP_LOGE("OTA", "JSON parse error: no status field");
+				cJSON_Delete(root);
+				goto cleanup;
+			}
+
+			const char *status = js_status->valuestring;
+			ESP_LOGE("OTA", " status = %s ", *status);
+
 			delete rsp;
 			delete[] ctbuf;
 			delete[] respBuf;
@@ -565,7 +584,7 @@ cleanup:
 	return false;
 }
 
-bool download_firmware_to_spiffs(size_t *firmware_size) {
+bool download_firmware_to_spiffs1(size_t *firmware_size) {
 
 	if (!firmware_size)
 		return false;
@@ -613,10 +632,10 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 								  rsp)) {
 				uint16_t resp_len = rsp->data.httpResponse.contentLength;
 
-				//ESP_LOGI(TAG, "HTTP: %d", rsp->data.httpResponse.httpStatus);
-				//ESP_LOGI(TAG, "Content Length: %u", resp_len);
-				//  ESP_LOGI(TAG, "CT: %s", ctbuf);
-				//  ESP_LOGI(TAG, "Payload: %s", respBuf);
+				// ESP_LOGI(TAG, "HTTP: %d", rsp->data.httpResponse.httpStatus);
+				// ESP_LOGI(TAG, "Content Length: %u", resp_len);
+				//   ESP_LOGI(TAG, "CT: %s", ctbuf);
+				//   ESP_LOGI(TAG, "Payload: %s", respBuf);
 
 				if (resp_len == 0) {
 					continue;
@@ -658,13 +677,14 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 						cJSON *js_chunk = cJSON_GetObjectItem(root, "chunk");
 						cJSON *js_len = cJSON_GetObjectItem(root, "len");
 
-						if (!js_chunk || !js_len || !cJSON_IsNumber(js_len) || !cJSON_IsString(js_chunk)) {
+						if (!js_chunk || !js_len || !cJSON_IsNumber(js_len) ||
+							!cJSON_IsString(js_chunk)) {
 							ESP_LOGE("OTA", "JSON parse error");
 							cJSON_Delete(root);
 
 							goto cleanup;
 						}
- 
+
 						uint chunk_len = js_len->valueint;
 						char *chunk_b64 = js_chunk->valuestring;
 
