@@ -521,7 +521,7 @@ bool calc_file_sha256(char *out_sha_hex, size_t out_len) {
 // EXPECTED DONE STATUS
 
 // basic functionality works
-bool download_firmware_to_spiffs(size_t *firmware_size) {
+bool download_firmware_to_spiffs1(size_t *firmware_size) {
 
 	if (!firmware_size)
 		return false;
@@ -568,7 +568,7 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 			}
 
 			const char *status = js_status->valuestring;
-			ESP_LOGE("OTA", " status = %s ", status);
+			ESP_LOGI("OTA", " status = %s ", status);
 
 			delete rsp;
 			delete[] ctbuf;
@@ -585,7 +585,7 @@ cleanup:
 	return false;
 }
 
-bool download_firmware_to_spiffs1(size_t *firmware_size) {
+bool download_firmware_to_spiffs(size_t *firmware_size) {
 
 	if (!firmware_size)
 		return false;
@@ -715,7 +715,7 @@ bool download_firmware_to_spiffs1(size_t *firmware_size) {
 						}
 			}
 
-			vTaskDelay(pdMS_TO_TICKS(50));
+			vTaskDelay(pdMS_TO_TICKS(15));
 		}
 		if (!get_result) {
 			goto cleanup;
