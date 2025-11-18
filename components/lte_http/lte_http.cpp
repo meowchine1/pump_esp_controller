@@ -558,16 +558,17 @@ bool download_firmware_to_spiffs(size_t *firmware_size) {
 				ESP_LOGE("OTA", "JSON parse error: cJSON_Parse  root");
 				goto cleanup;
 			}
-			/*
-						// ===== Parse status =====
-						cJSON *js_status = cJSON_GetObjectItem(root, "status");
-						if (!js_status || !cJSON_IsString(js_status)) {
+
+			// ===== Parse status =====
+			cJSON *js_status = cJSON_GetObjectItem(root, "status");
+			if (!js_status || !cJSON_IsString(js_status)) {
 							ESP_LOGE("OTA", "JSON parse error: no status
 			   field"); cJSON_Delete(root); goto cleanup;
-						}
+			}
+			/*
 
-						const char *status = js_status->valuestring;
-						ESP_LOGE("OTA", " status = %s ", *status);*/
+								const char *status = js_status->valuestring;
+								ESP_LOGE("OTA", " status = %s ", *status);*/
 
 			delete rsp;
 			delete[] ctbuf;
