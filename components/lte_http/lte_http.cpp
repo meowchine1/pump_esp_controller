@@ -584,6 +584,8 @@ cleanup:
 	delete[] respBuf;
 	return false;
 }
+
+#define RESBUF_SIZE_OTA 2200
 bool download_firmware_ota(size_t *firmware_size) {
 	if (!firmware_size)
 		return false;
@@ -622,7 +624,7 @@ bool download_firmware_ota(size_t *firmware_size) {
 		return false;
 	}
 
-	uint8_t *buf = new uint8_t[2200]();
+	uint8_t *buf = new uint8_t[RESBUF_SIZE_OTA]();
 	if (!buf) {
 		ESP_LOGE(TAG, "Failed to allocate memory for buf");
 		delete[] ctbuf;
@@ -656,7 +658,7 @@ bool download_firmware_ota(size_t *firmware_size) {
 
 		bool rok = false;
 		for (int i = 0; i < 500; i++) {
-			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, buf, RESPBUF_SIZE,
+			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, buf, RESBUF_SIZE_OTA,
 								  rsp)) {
 				uint16_t resp_len = rsp->data.httpResponse.contentLength;
 				if (resp_len < 5) {
