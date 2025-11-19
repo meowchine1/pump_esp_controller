@@ -584,6 +584,7 @@ cleanup:
 	delete[] respBuf;
 	return false;
 }
+
 bool download_firmware_ota(size_t *firmware_size) {
 	if (!firmware_size)
 		return false;
@@ -615,25 +616,33 @@ bool download_firmware_ota(size_t *firmware_size) {
 	while (true) {
 		memset(ctbuf, 0, CTBUF_SIZE);
 		snprintf(url, sizeof(url), "/fw/%lu", chunk_id);
+		ESP_LOGI(TAG, "Requesting chunk %lu", (unsigned long)chunk_id);
 
 		bool qok = false;
-		for (int i = 0; i < 100; i++) {
+		for (int i = 0; i < 5; i++) {
 			if (modem.httpQuery(PYTHON_SERVER_PROFILE, url,
 								WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf,
 								CTBUF_SIZE)) {
 				qok = true;
+				ESP_LOGI(TAG, "Query succeeded for chunk %lu",
+						 (unsigned long)chunk_id);
 				break;
 			}
+			ESP_LOGW(TAG, "Query attempt %d failed for chunk %lu", i + 1,
+					 (unsigned long)chunk_id);
 			vTaskDelay(pdMS_TO_TICKS(100));
 		}
 		if (!qok) {
-			ESP_LOGE(TAG, "Query failed for %s", url);
+			ESP_LOGE(TAG, "Final query failed for %s", url);
 			break;
 		}
 
 		bool rok = false;
 		for (int i = 0; i < 500; i++) {
-			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, buf, RESPBUF_SIZE, rsp)) {
+			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, buf, RESPBUF_SIZE,
+								  rsp)) {
+				ESP_LOGI(TAG, "Ring received for chunk %lu",
+						 (unsigned long)chunk_id);
 
 				uint16_t resp_len = rsp->data.httpResponse.contentLength;
 				if (resp_len < 5) {
@@ -642,7 +651,8 @@ bool download_firmware_ota(size_t *firmware_size) {
 				}
 
 				uint8_t status = buf[0];
-				uint32_t chunk_len = buf[1] | (buf[2] << 8) | (buf[3] << 16) | (buf[4] << 24);
+				uint32_t chunk_len =
+					buf[1] | (buf[2] << 8) | (buf[3] << 16) | (buf[4] << 24);
 
 				if (chunk_len > resp_len - 5) {
 					ESP_LOGE(TAG, "chunk_len mismatch");
@@ -664,13 +674,15 @@ bool download_firmware_ota(size_t *firmware_size) {
 					goto cleanup;
 				}
 
-				// esp_ota_write(ota_handle, buf + 5, chunk_len) пока закомментировано
+				// esp_ota_write пока закомментировано
 				downloaded += chunk_len;
 				(*firmware_size) += chunk_len;
 
 				// Лог каждые 1/5
 				if (downloaded >= next_log) {
-					ESP_LOGI(TAG, "Downloaded %u%% (%u bytes)", (unsigned)(downloaded * 100 / total_size), (unsigned)downloaded);
+					ESP_LOGI(TAG, "Downloaded %u%% (%u bytes)",
+							 (unsigned)(downloaded * 100 / total_size),
+							 (unsigned)downloaded);
 					next_log += total_size / 5;
 				}
 
@@ -678,11 +690,15 @@ bool download_firmware_ota(size_t *firmware_size) {
 				rok = true;
 				break;
 			}
+			if (i % 50 == 0)
+				ESP_LOGI(TAG, "Waiting for ring, attempt %d for chunk %lu", i,
+						 (unsigned long)chunk_id);
 			vTaskDelay(pdMS_TO_TICKS(20));
 		}
 
 		if (!rok) {
-			ESP_LOGE(TAG, "Timeout waiting for chunk %lu", (unsigned long)chunk_id);
+			ESP_LOGE(TAG, "Timeout waiting for chunk %lu",
+					 (unsigned long)chunk_id);
 			break;
 		}
 	}
