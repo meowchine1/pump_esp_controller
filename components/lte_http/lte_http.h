@@ -18,6 +18,7 @@ int  run_lte_http_task(void);
 bool download_firmware_to_spiffs( size_t *firmware_size);
 bool install_firmware(uint8_t *zip_buf, size_t zip_size);
 bool check_server_for_update( );
+bool download_firmware_ota(size_t *firmware_size);
 
 #ifdef __cplusplus
 }

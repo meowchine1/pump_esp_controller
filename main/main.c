@@ -136,7 +136,7 @@ void check_ota_updates_task(void *pvParameter) {
 			{
 				bool ok = false;
 				for (uint8_t attempt = 0; attempt < 3; attempt++) {
-					ret = download_firmware_to_spiffs(&firmware_size);
+					ret = download_firmware_ota(&firmware_size);
 					if (ret && firmware_size > 0) {
 						ok = true;
 						break;
@@ -215,6 +215,7 @@ void app_main() {
 	//	esp_log_level_set("aspep", ESP_LOG_DEBUG);
 	esp_log_level_set("DATA", ESP_LOG_DEBUG);
 	esp_log_level_set("LTE", ESP_LOG_DEBUG);
+	esp_log_level_set("LTE", ESP_LOG_INFO);
 	esp_log_level_set("NETWORK", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
 	//	esp_log_level_set("COMMAND", ESP_LOG_DEBUG);

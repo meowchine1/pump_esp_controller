@@ -585,153 +585,140 @@ cleanup:
 	return false;
 }
 
-bool download_firmware_to_spiffs(size_t *firmware_size) {
-
+bool download_firmware_ota(size_t *firmware_size) {
 	if (!firmware_size)
 		return false;
+	*firmware_size = 0;
+
+	const esp_partition_t *ota_part = esp_ota_get_next_update_partition(NULL);
+	if (!ota_part) {
+		ESP_LOGE(TAG, "No OTA partition");
+		return false;
+	}
+
+	esp_ota_handle_t ota_handle = 0;
+	if (esp_ota_begin(ota_part, OTA_SIZE_UNKNOWN, &ota_handle) != ESP_OK) {
+		ESP_LOGE(TAG, "esp_ota_begin failed");
+		return false;
+	}
 
 	char url[128];
 	size_t downloaded = 0;
-	uint32_t byte_num = 0;
-	bool ret = false;
+	uint32_t chunk_id = 0;
+	bool ok = false;
+
 	WalterModemRsp *rsp = new WalterModemRsp();
 	char *ctbuf = new char[CTBUF_SIZE]();
-	uint8_t *respBuf = new uint8_t[RESPBUF_SIZE]();
-	ESP_LOGI(TAG, "Start downloading...");
+	uint8_t *buf = new uint8_t[RESPBUF_SIZE](); // 128–512 байт
 
 	while (true) {
-		memset(respBuf, 0, RESPBUF_SIZE);
 		memset(ctbuf, 0, CTBUF_SIZE);
+		snprintf(url, sizeof(url), "/fw/%lu", chunk_id);
 
-		snprintf(url, sizeof(url), "%s%lu", DOWNLOAD_FIRMWARE_JSON, byte_num);
-		// snprintf(url, sizeof(url), "%s%" PRIu32, DOWNLOAD_FIRMWARE_JSON,
-		// byte_num);
-		// ESP_LOGI(TAG, "Request URL: %s", url);
-		bool get_result = false;
-
+		// делаем GET
+		bool qok = false;
 		for (int i = 0; i < 5; i++) {
-
 			if (modem.httpQuery(PYTHON_SERVER_PROFILE, url,
 								WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf,
 								CTBUF_SIZE)) {
-				get_result = true;
-				// ESP_LOGI(TAG, "GET %s successed", url);
+				qok = true;
 				break;
 			}
 			vTaskDelay(pdMS_TO_TICKS(100));
 		}
-		if (!get_result) {
-			ESP_LOGE("OTA", "GET %s failed", url);
-			goto cleanup;
+		if (!qok) {
+			ESP_LOGE(TAG, "Query failed for %s", url);
+			break;
 		}
 
-		// ESP_LOGI(TAG, "Waiting for response...");
-		get_result = false;
-
-		for (int i = 0; i < 150; i++) {
-			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
+		// ждём ring
+		bool rok = false;
+		for (int i = 0; i < 200; i++) {
+			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, buf, RESPBUF_SIZE,
 								  rsp)) {
+
 				uint16_t resp_len = rsp->data.httpResponse.contentLength;
-
-				// ESP_LOGI(TAG, "HTTP: %d", rsp->data.httpResponse.httpStatus);
-				// ESP_LOGI(TAG, "Content Length: %u", resp_len);
-				//   ESP_LOGI(TAG, "CT: %s", ctbuf);
-				//   ESP_LOGI(TAG, "Payload: %s", respBuf);
-
-				if (resp_len == 0) {
-					continue;
-				}
-
-				// ====== Нуль терминировать буфер =====
-				size_t len =
-					(resp_len >= RESPBUF_SIZE) ? RESPBUF_SIZE - 1 : resp_len;
-				respBuf[len] = '\0';
-
-				// ===== JSON разбор chunk =====
-
-				cJSON *root = cJSON_Parse((char *)respBuf);
-				if (!root) {
-					goto cleanup;
-				}
-				// ===== Parse status =====
-				cJSON *js_status = cJSON_GetObjectItem(root, "status");
-				if (!js_status || !cJSON_IsString(js_status)) {
-					ESP_LOGI("OTA", "JSON parse error: no status field");
-					cJSON_Delete(root);
+				if (resp_len < 5) {
+					ESP_LOGE(TAG, "Invalid resp_len");
 					goto cleanup;
 				}
 
-				const char *status = js_status->valuestring;
-				// === DONE STATE ===
-				if (strcmp(status, "done") == 0) {
-					// Файл закончился
-					ret = true;
-					cJSON_Delete(root);
+				uint8_t status = buf[0];
+				uint32_t chunk_len =
+					buf[1] | (buf[2] << 8) | (buf[3] << 16) | (buf[4] << 24);
+
+				if (chunk_len > resp_len - 5) {
+					ESP_LOGE(TAG, "chunk_len mismatch");
 					goto cleanup;
+				}
 
-				} else
-					// === OK STATE ===
-					if (strcmp(status, "ok") == 0) {
-						get_result = true;
+				if (status == 2) { // DONE
+					ok = true;
+					goto cleanup;
+				}
 
-						// status == "ok" → читаем chunk и len
-						cJSON *js_chunk = cJSON_GetObjectItem(root, "chunk");
-						cJSON *js_len = cJSON_GetObjectItem(root, "len");
+				if (status == 3) { // ERROR
+					ESP_LOGE(TAG, "Server ERROR");
+					goto cleanup;
+				}
 
-						if (!js_chunk || !js_len || !cJSON_IsNumber(js_len) ||
-							!cJSON_IsString(js_chunk)) {
-							ESP_LOGE("OTA", "JSON parse error");
-							cJSON_Delete(root);
+				if (status != 1) {
+					ESP_LOGE(TAG, "Bad status %d", status);
+					goto cleanup;
+				}
 
-							goto cleanup;
-						}
+				// Пишем chunk в OTA (пока закомментировано)
+				/*
+				if (esp_ota_write(ota_handle, buf + 5, chunk_len) != ESP_OK) {
+					ESP_LOGE(TAG, "esp_ota_write failed");
+					goto cleanup;
+				}
+				*/
 
-						uint chunk_len = js_len->valueint;
-						char *chunk_b64 = js_chunk->valuestring;
+				downloaded += chunk_len;
+				(*firmware_size) += chunk_len;
 
-						downloaded += chunk_len;
-
-						byte_num++;
-						cJSON_Delete(root);
-						break; // один кусок получен, выходим из цикла
-
-					} else
-						// === ERROR STATE ===
-						if (strcmp(status, "error") == 0) {
-							cJSON *js_msg =
-								cJSON_GetObjectItem(root, "message");
-							ESP_LOGE("OTA", "Server error: %s",
-									 js_msg && cJSON_IsString(js_msg)
-										 ? js_msg->valuestring
-										 : "unknown");
-							cJSON_Delete(root);
-							goto cleanup;
-
-						} else
-						// === UNKNOWN STATE ===
-						{
-							ESP_LOGE("OTA", "Unknown status: %s", status);
-							cJSON_Delete(root);
-						}
+				chunk_id++;
+				rok = true;
+				break;
 			}
-
-			vTaskDelay(pdMS_TO_TICKS(15));
+			vTaskDelay(pdMS_TO_TICKS(20));
 		}
-		if (!get_result) {
-			goto cleanup;
+
+		if (!rok) {
+			ESP_LOGE(TAG, "Timeout waiting for chunk %lu",
+					 (unsigned long)chunk_id);
+			break;
 		}
 	}
 
 cleanup:
-	if (ret) {
-		ESP_LOGI("OTA", "Download complete total size: %d", downloaded);
+
+	ESP_LOGI(TAG, "OTA finished, %u bytes", (unsigned)downloaded);
+
+	// Блок с завершением OTA и перезагрузкой пока закомментирован
+	/*
+	if (ok) {
+		if (esp_ota_end(ota_handle) == ESP_OK) {
+			if (esp_ota_set_boot_partition(ota_part) == ESP_OK) {
+				ESP_LOGI(TAG, "OTA finished, %u bytes", (unsigned)downloaded);
+				delete[] buf;
+				delete[] ctbuf;
+				delete rsp;
+				esp_restart();
+			}
+		}
+	} else {
+		esp_ota_end(ota_handle);
+		ESP_LOGE(TAG, "OTA failed");
 	}
-	delete rsp;
+	*/
+
+	delete[] buf;
 	delete[] ctbuf;
-	delete[] respBuf;
-	// fclose(fw);
-	// esp_vfs_spiffs_unregister(NULL);
-	return ret;
+	delete rsp;
+
+	return ok;
 }
 
 /*
