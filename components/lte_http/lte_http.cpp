@@ -584,7 +584,6 @@ cleanup:
 	delete[] respBuf;
 	return false;
 }
-
 bool download_firmware_ota(size_t *firmware_size) {
 	if (!firmware_size)
 		return false;
@@ -606,6 +605,8 @@ bool download_firmware_ota(size_t *firmware_size) {
 	size_t downloaded = 0;
 	uint32_t chunk_id = 0;
 	bool ok = false;
+	const size_t total_size = 2 * 1024 * 1024; // пример: 2 МБ
+	size_t next_log = total_size / 5;
 
 	WalterModemRsp *rsp = new WalterModemRsp();
 	char *ctbuf = new char[CTBUF_SIZE]();
@@ -615,7 +616,6 @@ bool download_firmware_ota(size_t *firmware_size) {
 		memset(ctbuf, 0, CTBUF_SIZE);
 		snprintf(url, sizeof(url), "/fw/%lu", chunk_id);
 
-		// делаем GET
 		bool qok = false;
 		for (int i = 0; i < 100; i++) {
 			if (modem.httpQuery(PYTHON_SERVER_PROFILE, url,
@@ -631,11 +631,9 @@ bool download_firmware_ota(size_t *firmware_size) {
 			break;
 		}
 
-		// ждём ring
 		bool rok = false;
 		for (int i = 0; i < 500; i++) {
-			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, buf, RESPBUF_SIZE,
-								  rsp)) {
+			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, buf, RESPBUF_SIZE, rsp)) {
 
 				uint16_t resp_len = rsp->data.httpResponse.contentLength;
 				if (resp_len < 5) {
@@ -644,8 +642,7 @@ bool download_firmware_ota(size_t *firmware_size) {
 				}
 
 				uint8_t status = buf[0];
-				uint32_t chunk_len =
-					buf[1] | (buf[2] << 8) | (buf[3] << 16) | (buf[4] << 24);
+				uint32_t chunk_len = buf[1] | (buf[2] << 8) | (buf[3] << 16) | (buf[4] << 24);
 
 				if (chunk_len > resp_len - 5) {
 					ESP_LOGE(TAG, "chunk_len mismatch");
@@ -667,16 +664,15 @@ bool download_firmware_ota(size_t *firmware_size) {
 					goto cleanup;
 				}
 
-				// Пишем chunk в OTA (пока закомментировано)
-				/*
-				if (esp_ota_write(ota_handle, buf + 5, chunk_len) != ESP_OK) {
-					ESP_LOGE(TAG, "esp_ota_write failed");
-					goto cleanup;
-				}
-				*/
-
+				// esp_ota_write(ota_handle, buf + 5, chunk_len) пока закомментировано
 				downloaded += chunk_len;
 				(*firmware_size) += chunk_len;
+
+				// Лог каждые 1/5
+				if (downloaded >= next_log) {
+					ESP_LOGI(TAG, "Downloaded %u%% (%u bytes)", (unsigned)(downloaded * 100 / total_size), (unsigned)downloaded);
+					next_log += total_size / 5;
+				}
 
 				chunk_id++;
 				rok = true;
@@ -686,17 +682,15 @@ bool download_firmware_ota(size_t *firmware_size) {
 		}
 
 		if (!rok) {
-			ESP_LOGE(TAG, "Timeout waiting for chunk %lu",
-					 (unsigned long)chunk_id);
+			ESP_LOGE(TAG, "Timeout waiting for chunk %lu", (unsigned long)chunk_id);
 			break;
 		}
 	}
 
 cleanup:
-
 	ESP_LOGI(TAG, "OTA finished, %u bytes", (unsigned)downloaded);
 
-	// Блок с завершением OTA и перезагрузкой пока закомментирован
+	// Блок с завершением OTA и перезагрузкой закомментирован
 	/*
 	if (ok) {
 		if (esp_ota_end(ota_handle) == ESP_OK) {
