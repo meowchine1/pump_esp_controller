@@ -608,9 +608,27 @@ bool download_firmware_ota(size_t *firmware_size) {
 	const size_t total_size = 2 * 1024 * 1024; // пример: 2 МБ
 	size_t next_log = total_size / 5;
 
+	// Выделение памяти с проверкой
 	WalterModemRsp *rsp = new WalterModemRsp();
+	if (!rsp) {
+		ESP_LOGE(TAG, "Failed to allocate memory for rsp");
+		return false;
+	}
+
 	char *ctbuf = new char[CTBUF_SIZE]();
-	uint8_t *buf = new uint8_t[RESPBUF_SIZE * 2 + 500]();
+	if (!ctbuf) {
+		ESP_LOGE(TAG, "Failed to allocate memory for ctbuf");
+		delete rsp;
+		return false;
+	}
+
+	uint8_t *buf = new uint8_t[2200]();
+	if (!buf) {
+		ESP_LOGE(TAG, "Failed to allocate memory for buf");
+		delete[] ctbuf;
+		delete rsp;
+		return false;
+	}
 
 	while (true) {
 		memset(ctbuf, 0, CTBUF_SIZE);
