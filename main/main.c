@@ -263,7 +263,7 @@ void app_main() {
 	nvs_get_firmware_version();
 	call_update_wifi_credentials();
 	BaseType_t xReturned = xTaskCreate(
-		check_ota_updates_task, "check_ota_updates_task", 8192, NULL, 5, NULL);
+		check_ota_updates_task, "check_ota_updates_task", 12192, NULL, 5, NULL);
 
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create check_ota_updates_task");
