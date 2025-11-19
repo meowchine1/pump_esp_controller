@@ -585,7 +585,8 @@ cleanup:
 	return false;
 }
 
-#define RESBUF_SIZE_OTA 2200
+#define RESBUF_SIZE_OTA 1500
+uint32_t last_byte = 0;
 bool download_firmware_ota(size_t *firmware_size) {
 	if (!firmware_size)
 		return false;
@@ -610,12 +611,30 @@ bool download_firmware_ota(size_t *firmware_size) {
 	const size_t total_size = 2 * 1024 * 1024; // пример: 2 МБ
 	size_t next_log = total_size / 5;
 
-	// Выделение памяти с проверкой
-	WalterModemRsp *rsp = new WalterModemRsp();
+	WalterModemRsp *rsp = new (std::nothrow) WalterModemRsp();
+	if (!rsp) {
+		ESP_LOGE(TAG, "no memory for rsp");
+		return false;
+	}
 
-	char *ctbuf = new char[CTBUF_SIZE]();
+	char *ctbuf = new (std::nothrow) char[CTBUF_SIZE];
+	if (!ctbuf) {
+		ESP_LOGE(TAG, "no memory for ctbuf");
+		delete rsp;
+		return false;
+	}
 
-	uint8_t *buf = new uint8_t[RESBUF_SIZE_OTA]();
+	uint8_t *buf = new (std::nothrow) uint8_t[RESBUF_SIZE_OTA];
+	if (!buf) {
+		ESP_LOGE(TAG, "no memory for buf");
+		delete[] ctbuf;
+		delete rsp;
+		return false;
+	}
+
+	if (last_byte != 0) {
+		chunk_id = last_byte;
+	}
 
 	while (true) {
 		memset(ctbuf, 0, CTBUF_SIZE);
@@ -691,6 +710,7 @@ bool download_firmware_ota(size_t *firmware_size) {
 				}
 
 				chunk_id++;
+				last_byte = chunk_id;
 				rok = true;
 				break;
 			}
