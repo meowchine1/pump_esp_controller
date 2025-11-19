@@ -584,7 +584,6 @@ cleanup:
 	delete[] respBuf;
 	return false;
 }
-
 bool download_firmware_ota(size_t *firmware_size) {
 	if (!firmware_size)
 		return false;
@@ -641,9 +640,6 @@ bool download_firmware_ota(size_t *firmware_size) {
 		for (int i = 0; i < 500; i++) {
 			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, buf, RESPBUF_SIZE,
 								  rsp)) {
-				ESP_LOGI(TAG, "Ring received for chunk %lu",
-						 (unsigned long)chunk_id);
-
 				uint16_t resp_len = rsp->data.httpResponse.contentLength;
 				if (resp_len < 5) {
 					ESP_LOGE(TAG, "Invalid resp_len");
@@ -674,9 +670,12 @@ bool download_firmware_ota(size_t *firmware_size) {
 					goto cleanup;
 				}
 
-				// esp_ota_write пока закомментировано
 				downloaded += chunk_len;
 				(*firmware_size) += chunk_len;
+
+				// Лог с размером текущего чанка
+				ESP_LOGI(TAG, "Chunk %lu received, size %u bytes",
+						 (unsigned long)chunk_id, (unsigned)chunk_len);
 
 				// Лог каждые 1/5
 				if (downloaded >= next_log) {
@@ -705,24 +704,6 @@ bool download_firmware_ota(size_t *firmware_size) {
 
 cleanup:
 	ESP_LOGI(TAG, "OTA finished, %u bytes", (unsigned)downloaded);
-
-	// Блок с завершением OTA и перезагрузкой закомментирован
-	/*
-	if (ok) {
-		if (esp_ota_end(ota_handle) == ESP_OK) {
-			if (esp_ota_set_boot_partition(ota_part) == ESP_OK) {
-				ESP_LOGI(TAG, "OTA finished, %u bytes", (unsigned)downloaded);
-				delete[] buf;
-				delete[] ctbuf;
-				delete rsp;
-				esp_restart();
-			}
-		}
-	} else {
-		esp_ota_end(ota_handle);
-		ESP_LOGE(TAG, "OTA failed");
-	}
-	*/
 
 	delete[] buf;
 	delete[] ctbuf;
