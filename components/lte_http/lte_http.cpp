@@ -610,7 +610,7 @@ bool download_firmware_ota(size_t *firmware_size) {
 
 	WalterModemRsp *rsp = new WalterModemRsp();
 	char *ctbuf = new char[CTBUF_SIZE]();
-	uint8_t *buf = new uint8_t[RESPBUF_SIZE](); // 128–512 байт
+	uint8_t *buf = new uint8_t[RESPBUF_SIZE * 2 + 500]();
 
 	while (true) {
 		memset(ctbuf, 0, CTBUF_SIZE);
