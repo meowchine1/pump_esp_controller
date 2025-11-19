@@ -617,7 +617,7 @@ bool download_firmware_ota(size_t *firmware_size) {
 
 		// делаем GET
 		bool qok = false;
-		for (int i = 0; i < 5; i++) {
+		for (int i = 0; i < 100; i++) {
 			if (modem.httpQuery(PYTHON_SERVER_PROFILE, url,
 								WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf,
 								CTBUF_SIZE)) {
@@ -633,7 +633,7 @@ bool download_firmware_ota(size_t *firmware_size) {
 
 		// ждём ring
 		bool rok = false;
-		for (int i = 0; i < 200; i++) {
+		for (int i = 0; i < 500; i++) {
 			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, buf, RESPBUF_SIZE,
 								  rsp)) {
 
