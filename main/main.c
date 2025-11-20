@@ -115,27 +115,43 @@ void check_ota_updates_task(void *pvParameter) {
 	// uint8_t *respBuf = NULL;
 	size_t firmware_size = 0;
 	bool ret = false;
+	enum Check_server_status_t check_server_ret = UNDEFINED;
+	int8_t timeout = 50;
 
 	for (;;) {
 
 		switch (ota_state) {
 
 		case OTA_NO_UPDATES:
-			ret = check_server_for_update();
-			if (ret) {
+
+			vTaskDelay(pdMS_TO_TICKS(5000));
+
+			check_server_ret = check_server_for_update();
+
+			if (check_server_ret == UPDATES) {
+				timeout = 50;
 				ota_state = OTA_UPDATES;
-			} else {
-				vTaskDelay(pdMS_TO_TICKS(10000));
+				break;
+			}
+
+			if (check_server_ret == NO_UPDATES) {
+				timeout = 50;
+				break;
+			}
+
+			// ERROR
+			timeout--;
+			if (timeout <= 0) {
+				esp_restart();
 			}
 			break;
 
 		case OTA_UPDATES:
-			//stop_ble_procedure();
-			// Освободить все ненужные динамические объекты
+			//  Освободить что нибудь в памяти
 
 			{
 				bool ok = false;
-				for (uint8_t attempt = 0; attempt < 3; attempt++) {
+				for (uint8_t attempt = 0; attempt < 5; attempt++) {
 					ret = download_firmware_ota(&firmware_size);
 					if (ret && firmware_size > 0) {
 						ok = true;
@@ -145,48 +161,14 @@ void check_ota_updates_task(void *pvParameter) {
 				}
 
 				if (!ok) {
-					ESP_LOGE(TAG, "download_firmware failed after 3 attempts");
-					//ota_state = FAILED_RECOVERY;
+					ESP_LOGE(TAG,
+							 "download_firmware failed after some attempts");
+					ota_state = OTA_NO_UPDATES; // back to the initial state
 					break;
 				}
-
-				ota_state = OTA_DOWNLOAD;
 			}
-			break;
-
-		case OTA_DOWNLOAD:
-			ESP_LOGI(TAG, "OTA_DOWNLOAD");
-
-			/*for (uint8_t attempt = 0; attempt < 3; attempt++) {
-				ret = install_firmware(respBuf, firmware_size);
-				if (ret) {
-					break;
-				}
-				vTaskDelay(pdMS_TO_TICKS(500));
-			}
-
-			free(respBuf);
-			respBuf = NULL;
-			firmware_size = 0;
-
-			if (!ret) {
-				ESP_LOGE(TAG, "install_firmware failed after 3 attempts");
-				ota_state = FAILED_RECOVERY;
-				break;
-			}
-			ota_state = OTA_SETUP_DONE;*/
-			break;
-
-		case OTA_SETUP_DONE:
-			esp_restart();
-			break;
-
-		case FAILED_RECOVERY:
-			esp_restart();
 			break;
 		}
-
-		vTaskDelay(pdMS_TO_TICKS(1000));
 	}
 
 	vTaskDelete(NULL);
@@ -194,21 +176,21 @@ void check_ota_updates_task(void *pvParameter) {
 
 void app_main() {
 	ESP_LOGI(TAG, "START MAIN");
- 
+
 	/*meowchine1 allowed log*/
 	esp_log_level_set("*", ESP_LOG_ERROR); // По умолчанию только ошибки
 
 	esp_log_level_set("MAIN:", ESP_LOG_INFO);
-	//esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG);
-	//esp_log_level_set("wifi_prph_coex", ESP_LOG_INFO);
-	
+	// esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG);
+	// esp_log_level_set("wifi_prph_coex", ESP_LOG_INFO);
+
 	esp_log_level_set("OTA", ESP_LOG_INFO);
 	// esp_log_level_set("GATT", ESP_LOG_INFO);
 	esp_log_level_set("HTTP", ESP_LOG_DEBUG);
 	esp_log_level_set("DISP", ESP_LOG_DEBUG);
-	//esp_log_level_set("GATT", ESP_LOG_DEBUG);
-	// esp_log_level_set("WALTER", ESP_LOG_DEBUG);
-	//esp_log_level_set("WalterModem", ESP_LOG_DEBUG);
+	// esp_log_level_set("GATT", ESP_LOG_DEBUG);
+	//  esp_log_level_set("WALTER", ESP_LOG_DEBUG);
+	// esp_log_level_set("WalterModem", ESP_LOG_DEBUG);
 	/*dimerm logs*/
 	// esp_log_level_set("ble_cent", ESP_LOG_DEBUG);
 
