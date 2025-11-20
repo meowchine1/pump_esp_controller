@@ -419,9 +419,9 @@ void mcp_transaction_task(void *arg) {
             last_tx_time = xTaskGetTickCount();
         }
 
-        if (xQueueReceive(uart_evt_queue, &event, pdMS_TO_TICKS(50))) {
+        if (xQueueReceive(uart_evt_queue, &event, pdMS_TO_TICKS(20))) {
             if (event.type == UART_DATA) {
-                int len = uart_read_bytes(UART_NUM, rx_buffer, sizeof(rx_buffer), pdMS_TO_TICKS(500));
+                int len = uart_read_bytes(UART_NUM, rx_buffer, sizeof(rx_buffer), pdMS_TO_TICKS(250));
                 if (len > 0) {
                     aspep_packet.rx_data_length = len;
                     memcpy(aspep_packet.rx_data, rx_buffer, len);
@@ -436,7 +436,7 @@ void mcp_transaction_task(void *arg) {
         }
 
         // Таймаут: если слишком долго нет ответа — повтор
-        if (!wait_response && (xTaskGetTickCount() - last_tx_time > pdMS_TO_TICKS(1000))) {
+        if (!wait_response && (xTaskGetTickCount() - last_tx_time > pdMS_TO_TICKS(750))) {
             ESP_LOGW(LOG_TAG, "Timeout: No response, retrying...");
             wait_response = true;
             aspep_errors++;
