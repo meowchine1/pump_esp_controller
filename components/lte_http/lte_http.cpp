@@ -608,10 +608,12 @@ bool download_firmware_ota(size_t *firmware_size) {
 	}
 
 	char url[128];
+	uint32_t chunk_id = (last_byte != 0) ? last_byte : 0;
+	if (chunk_id == 0)
+		downloaded = 0;
 
-	uint32_t chunk_id = 0;
 	bool ok = false;
-	const size_t total_size = 2 * 1024 * 1024; // пример: 2 МБ
+	const size_t total_size = 2 * 1024 * 1024;
 	size_t next_log = total_size / 5;
 
 	WalterModemRsp *rsp = new (std::nothrow) WalterModemRsp();
@@ -633,12 +635,6 @@ bool download_firmware_ota(size_t *firmware_size) {
 		delete[] ctbuf;
 		delete rsp;
 		return false;
-	}
-
-	if (last_byte != 0) { // If it is not first attempt
-		chunk_id = last_byte;
-	} else { //
-		downloaded = 0;
 	}
 
 	while (true) {
@@ -679,7 +675,8 @@ bool download_firmware_ota(size_t *firmware_size) {
 				uint32_t chunk_len =
 					buf[1] | (buf[2] << 8) | (buf[3] << 16) | (buf[4] << 24);
 
-				if (chunk_len > resp_len - 5) {
+				if (chunk_len > resp_len - 5 ||
+					chunk_len > RESBUF_SIZE_OTA - 5) {
 					ESP_LOGE(TAG, "chunk_len mismatch");
 					goto cleanup;
 				}
@@ -688,38 +685,29 @@ bool download_firmware_ota(size_t *firmware_size) {
 					ok = true;
 					goto cleanup;
 				}
-
 				if (status == 3) { // ERROR
 					ESP_LOGE(TAG, "Server ERROR");
 					goto cleanup;
 				}
-
 				if (status != 1) {
 					ESP_LOGE(TAG, "Bad status %d", status);
 					goto cleanup;
 				}
 
-				(*firmware_size) += chunk_len;
-
-				uint8_t *data_ptr = buf + 5; // после заголовка
-
-				esp_err_t err = esp_ota_write(ota_handle, data_ptr, chunk_len);
-				if (err != ESP_OK) {
-					ESP_LOGE(TAG, "esp_ota_write failed: %d", err);
+				uint8_t *data_ptr = buf + 5;
+				if (esp_ota_write(ota_handle, data_ptr, chunk_len) != ESP_OK) {
+					ESP_LOGE(TAG, "esp_ota_write failed");
 					goto cleanup;
 				}
+
+				*firmware_size += chunk_len;
 				downloaded += chunk_len;
 
-				// Лог с размером текущего чанка
-				ESP_LOGI(TAG, "Chunk %lu received, size %u bytes",
-						 (unsigned long)chunk_id, (unsigned)chunk_len);
-
-				// Лог каждые 1/5
 				if (downloaded >= next_log) {
 					ESP_LOGI(TAG, "Downloaded %u%% (%u bytes)",
 							 (unsigned)(downloaded * 100 / total_size),
 							 (unsigned)downloaded);
-					next_log += total_size / 5;
+					next_log += total_size / 20;
 				}
 
 				chunk_id++;
@@ -732,7 +720,6 @@ bool download_firmware_ota(size_t *firmware_size) {
 						 (unsigned long)chunk_id);
 			vTaskDelay(pdMS_TO_TICKS(20));
 		}
-
 		if (!rok) {
 			ESP_LOGE(TAG, "Timeout waiting for chunk %lu",
 					 (unsigned long)chunk_id);
@@ -741,177 +728,18 @@ bool download_firmware_ota(size_t *firmware_size) {
 	}
 
 cleanup:
-	ESP_LOGI(TAG, "OTA finished, %u bytes", (unsigned)downloaded);
+	if (esp_ota_end(ota_handle) != ESP_OK) {
+		ESP_LOGE(TAG, "esp_ota_end failed");
+		ok = false;
+	}
 
+	ESP_LOGI(TAG, "OTA finished, %u bytes", (unsigned)downloaded);
 	delete[] buf;
 	delete[] ctbuf;
 	delete rsp;
 
 	return ok;
 }
-
-/*
-bool download_firmware_to_spiffs(size_t *firmware_size) {
-
-	bool ret = false;
-
-	if (!firmware_size)
-		return false;
-
-	*firmware_size = 0;
-	size_t downloaded = 0;
-	uint16_t byte_num = 0;
-
-	// === SPIFFS mount ===
-	esp_vfs_spiffs_conf_t conf = {.base_path = "/spiffs",
-								  .partition_label = NULL,
-								  .max_files = 3,
-								  .format_if_mount_failed = true};
-	if (esp_vfs_spiffs_register(&conf) != ESP_OK) {
-		ESP_LOGE("OTA", "SPIFFS mount failed");
-		return false;
-	}
-
-	FILE *fw = fopen(FIRMWARE_FILE_PATH_SPIFFS, "wb");
-	if (!fw) {
-		ESP_LOGE("OTA", "SPIFFS file open fail");
-		esp_vfs_spiffs_unregister(NULL);
-		return false;
-	}
-
-	WalterModemRsp *rsp = new WalterModemRsp();
-	char *ctbuf = new char[CTBUF_SIZE]();
-	uint8_t *respBuf = new uint8_t[RESPBUF_SIZE]();
-
-	while (true) {
-		short attempts = 5;
-		bool frame_ok = false;
-		char url[128];
-		snprintf(url, sizeof(url), "%s%d", DOWNLOAD_FIRMWARE_JSON, byte_num);
-		while (attempts--) {
-			if (modem.httpQuery(PYTHON_SERVER_PROFILE, url,
-								WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf,
-								CTBUF_SIZE)) {
-				frame_ok = true;
-				break;
-			}
-			vTaskDelay(pdMS_TO_TICKS(50));
-		}
-
-		if (!frame_ok) {
-			ESP_LOGE(TAG, "GET %s failed (query)", url);
-			delete rsp;
-			delete[] ctbuf;
-			delete[] respBuf;
-			return false;
-		}
-
-		ESP_LOGI(TAG, "GET %s sent, waiting response...", url);
-
-		attempts = 50;
-		frame_ok = false;
-
-		while (attempts--) {
-			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
-								  rsp)) {
-				respBuf[RESPBUF_SIZE - 1] = '\0'; // safety
-				frame_ok = true;
-				break;
-			}
-			vTaskDelay(pdMS_TO_TICKS(50));
-		}
-
-		if (!frame_ok) {
-			ESP_LOGE(TAG, "httpDidRing failed");
-			delete rsp;
-			delete[] ctbuf;
-			delete[] respBuf;
-			return false;
-		}
-
-		ESP_LOGI(TAG, "status code: %d  contentLength=%zu",
-				 rsp->data.httpResponse.httpStatus,
-				 rsp->data.httpResponse.contentLength);
-		ESP_LOGI(TAG, "content type: %s", ctbuf);
-		ret = true;
-		break; // test
-
-		// === Parse JSON ===
-		cJSON *root = cJSON_Parse((char *)respBuf);
-		if (!root)
-			break;
-
-		cJSON *js_status = cJSON_GetObjectItem(root, "status");
-		if (!js_status || !cJSON_IsString(js_status)) {
-			cJSON_Delete(root);
-			break;
-		}
-
-		const char *status = js_status->valuestring;
-		// === DONE ===
-		if (strcmp(status, "done") == 0) {
-			// Файл закончился
-			ret = true;
-			cJSON_Delete(root);
-			break;
-		}
-
-		// === ERROR ===
-		if (strcmp(status, "error") == 0) {
-			cJSON *js_msg = cJSON_GetObjectItem(root, "message");
-			ESP_LOGE("OTA", "Server error: %s",
-					 js_msg && cJSON_IsString(js_msg) ? js_msg->valuestring
-													  : "unknown");
-			cJSON_Delete(root);
-		}
-
-		// === OK ===
-		if (strcmp(status, "ok") != 0) {
-			// Неизвестный статус
-			ESP_LOGE("OTA", "Unknown status: %s", status);
-			cJSON_Delete(root);
-		}
-
-		// status == "ok" → читаем chunk и len
-		cJSON *js_chunk = cJSON_GetObjectItem(root, "chunk");
-		cJSON *js_len = cJSON_GetObjectItem(root, "len");
-
-		if (!js_chunk || !js_len || !cJSON_IsNumber(js_len)) {
-			cJSON_Delete(root);
-			fclose(fw);
-			esp_vfs_spiffs_unregister(NULL);
-			return false;
-		}
-
-		uint chunk_len = js_len->valueint;
-		char *chunk_b64 = js_chunk->valuestring;
-
-		if (chunk_len < FIRMWARE_CHUNK_SIZE) {
-			cJSON_Delete(root);
-			ret = true;
-			break;
-		}
-
-		// === WRITE ===
-		size_t wr = fwrite(decoded, 1, decoded_len, fw);
-		if (wr != (size_t)decoded_len) {
-			cJSON_Delete(root);
-			break;
-		}
-
-		downloaded += chunk_len;
-		byte_num++;
-
-		cJSON_Delete(root);
-	}
-
-	// fclose(fw);
-	// esp_vfs_spiffs_unregister(NULL);
-	delete rsp;
-	delete[] ctbuf;
-	delete[] respBuf;
-	return ret;
-}*/
 
 bool install_firmware(uint8_t *zip_buf, size_t zip_size) {
 
@@ -996,85 +824,78 @@ bool install_firmware(uint8_t *zip_buf, size_t zip_size) {
 	return true;
 }
 
-// Get updates
-/*
-JSON:
-	 update: [bool]
-*/
 #define UPDATES_FLAG_RESPONSE_BUF_SIZE 20
-
 enum Check_server_status_t check_server_for_update() {
 
-    enum Check_server_status_t ret = UNDEFINED;
-    ESP_LOGI(TAG, "Checking server for firmware update...");
+	enum Check_server_status_t ret = UNDEFINED;
+	ESP_LOGI(TAG, "Checking server for firmware update...");
 
-    WalterModemRsp *rsp = new WalterModemRsp;
-    char ct_dummy = 0; // content type буфер на 1 байт
+	WalterModemRsp *rsp = new WalterModemRsp;
+	char ct_dummy = 0; // content type буфер на 1 байт
 
-    if (!modem.httpQuery(PYTHON_SERVER_PROFILE, CHECK_OTA_UPDATES,
-                         WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1, nullptr,
-                         rsp)) {
-        ESP_LOGE(TAG, "CHECK_OTA_UPDATES HTTP-query failed %d", rsp->result);
-        ret = QUERY_ERROR;
-        delete rsp;
-        return ret;
-    }
+	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, CHECK_OTA_UPDATES,
+						 WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1, nullptr,
+						 rsp)) {
+		ESP_LOGE(TAG, "CHECK_OTA_UPDATES HTTP-query failed %d", rsp->result);
+		ret = QUERY_ERROR;
+		delete rsp;
+		return ret;
+	}
 
-    uint8_t *respBuf =
-        new uint8_t[UPDATES_FLAG_RESPONSE_BUF_SIZE]();
-    int attempts = 50;
+	uint8_t *respBuf = new uint8_t[UPDATES_FLAG_RESPONSE_BUF_SIZE]();
+	int attempts = 50;
 
-    bool got_response = false;
+	bool got_response = false;
 
-    while (attempts--) {
-        if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf,
-                              UPDATES_FLAG_RESPONSE_BUF_SIZE, rsp)) {
+	while (attempts--) {
+		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf,
+							  UPDATES_FLAG_RESPONSE_BUF_SIZE, rsp)) {
 
-            got_response = true;
+			got_response = true;
 
-            ESP_LOGI(TAG, "HTTP status: %d", rsp->data.httpResponse.httpStatus);
+			ESP_LOGI(TAG, "HTTP status: %d", rsp->data.httpResponse.httpStatus);
 
-            size_t len =
-                strnlen((char *)respBuf, UPDATES_FLAG_RESPONSE_BUF_SIZE);
-            if (len < UPDATES_FLAG_RESPONSE_BUF_SIZE) {
-                respBuf[len] = '\0';
-            } else {
-                respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE - 1] = '\0';
-            }
+			size_t len =
+				strnlen((char *)respBuf, UPDATES_FLAG_RESPONSE_BUF_SIZE);
+			if (len < UPDATES_FLAG_RESPONSE_BUF_SIZE) {
+				respBuf[len] = '\0';
+			} else {
+				respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE - 1] = '\0';
+			}
 
-            ESP_LOGI(TAG, "Response: %s", (char *)respBuf);
+			ESP_LOGI(TAG, "Response: %s", (char *)respBuf);
 
-            cJSON *root = cJSON_Parse((char *)respBuf);
-            if (!root) {
-                ESP_LOGE(TAG, "JSON parse failed");
-                ret = JSON_ERROR;
-                break;
-            }
+			cJSON *root = cJSON_Parse((char *)respBuf);
+			if (!root) {
+				ESP_LOGE(TAG, "JSON parse failed");
+				ret = JSON_ERROR;
+				break;
+			}
 
-            cJSON *need_update = cJSON_GetObjectItem(root, "updates");
-            if (!need_update || !cJSON_IsBool(need_update)) {
-                ESP_LOGE(TAG, "No 'updates' field in JSON");
-                ret = JSON_ERROR;
-                cJSON_Delete(root);
-                break;
-            }
+			cJSON *need_update = cJSON_GetObjectItem(root, "updates");
+			if (!need_update || !cJSON_IsBool(need_update)) {
+				ESP_LOGE(TAG, "No 'updates' field in JSON");
+				ret = JSON_ERROR;
+				cJSON_Delete(root);
+				break;
+			}
 
-            ret = cJSON_IsTrue(need_update) ? UPDATES : NO_UPDATES;
-            cJSON_Delete(root);
-            break;
-        }
+			ret = cJSON_IsTrue(need_update) ? UPDATES : NO_UPDATES;
+			cJSON_Delete(root);
+			break;
+		}
 
-        vTaskDelay(pdMS_TO_TICKS(50));
-    }
+		vTaskDelay(pdMS_TO_TICKS(50));
+	}
 
-    if (!got_response && ret == UNDEFINED) {
-        ret = RING_ERROR; // сервер не прислал данных
-    }
+	if (!got_response && ret == UNDEFINED) {
+		ret = RING_ERROR; // сервер не прислал данных
+	}
 
-    delete rsp;
-    delete[] respBuf;
+	delete rsp;
+	delete[] respBuf;
 
-    return ret;
+	return ret;
 }
 
 void lte_http_sender_task(void *arg) {
