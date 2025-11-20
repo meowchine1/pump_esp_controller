@@ -66,11 +66,11 @@
 #include "my_nvs.h"
 #include "pump_data.h"
 
+#include "esp_heap_caps.h"
 #include "esp_spiffs.h"
 #include "esp_vfs.h"
-#include <stdio.h>
-
 #include <inttypes.h>
+#include <stdio.h>
 
 /**
  * @brief Cellular APN for SIM card. Leave empty to autodetect APN.
@@ -585,7 +585,7 @@ cleanup:
 	return false;
 }
 
-#define RESBUF_SIZE_OTA 1500
+#define RESBUF_SIZE_OTA 16300
 uint32_t last_byte = 0;
 // uint32_t ota_offset = 0;
 size_t downloaded = 0;
@@ -629,10 +629,11 @@ bool download_firmware_ota(size_t *firmware_size) {
 		return false;
 	}
 
-	uint8_t *buf = new (std::nothrow) uint8_t[RESBUF_SIZE_OTA];
+	uint8_t *buf = (uint8_t *)heap_caps_malloc(
+		RESBUF_SIZE_OTA, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 	if (!buf) {
-		ESP_LOGE(TAG, "no memory for buf");
-		delete[] ctbuf;
+		ESP_LOGE(TAG, "no memory for OTA buffer in PSRAM");
+		delete[] ctbuf; // если у тебя есть старый буфер
 		delete rsp;
 		return false;
 	}
@@ -694,6 +695,10 @@ bool download_firmware_ota(size_t *firmware_size) {
 					goto cleanup;
 				}
 
+				// Лог с размером текущего чанка
+				ESP_LOGI(TAG, "Chunk %lu received, size %u bytes",
+						 (unsigned long)chunk_id, (unsigned)chunk_len);
+
 				uint8_t *data_ptr = buf + 5;
 				if (esp_ota_write(ota_handle, data_ptr, chunk_len) != ESP_OK) {
 					ESP_LOGE(TAG, "esp_ota_write failed");
@@ -740,6 +745,145 @@ cleanup:
 
 	return ok;
 }
+// #define GET_SHA256_FIRMWARE "/firmware_sha"
+/*bool verify_updates() {
+	// --- все объекты объявлены в начале ---
+	char sha_server[65]{};
+	char sha_calc_hex[65]{};
+	uint8_t sha_bin[32]{};
+	uint8_t *read_buf = nullptr;
+	WalterModemRsp *rsp = nullptr;
+	char *ctbuf = nullptr;
+	uint8_t *buf = nullptr;
+	mbedtls_sha256_context sha_ctx;
+	const esp_partition_t *ota_part = nullptr;
+	const size_t read_buf_size = 1024;
+	size_t offset = 0;
+	bool success = false;
+	uint16_t resp_len;
+
+	mbedtls_sha256_init(&sha_ctx);
+
+	// --- выделение памяти ---
+	rsp = (WalterModemRsp *)heap_caps_malloc(
+		sizeof(WalterModemRsp), MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+	if (!rsp) {
+		ESP_LOGE(TAG, "no memory for rsp");
+		goto fail;
+	}
+
+	ctbuf = (char *)heap_caps_malloc(CTBUF_SIZE,
+									 MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+	if (!ctbuf) {
+		ESP_LOGE(TAG, "no memory for ctbuf");
+		goto fail;
+	}
+
+	buf = (uint8_t *)heap_caps_malloc(RESBUF_SIZE_OTA,
+									  MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+	if (!buf) {
+		ESP_LOGE(TAG, "no memory for OTA buffer");
+		goto fail;
+	}
+
+	// --- получить SHA с сервера ---
+	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, GET_SHA256_FIRMWARE,
+						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, CTBUF_SIZE)) {
+		ESP_LOGE(TAG, "Failed to get SHA from server");
+		goto fail;
+	}
+
+	if (!modem.httpDidRing(PYTHON_SERVER_PROFILE, buf, RESBUF_SIZE_OTA, rsp)) {
+		ESP_LOGE(TAG, "Failed to receive SHA response");
+		goto fail;
+	}
+
+	resp_len = rsp->data.httpResponse.contentLength;
+	if (resp_len <= 0 || resp_len >= sizeof(sha_server)) {
+		ESP_LOGE(TAG, "Invalid SHA length");
+		goto fail;
+	}
+
+	memcpy(sha_server, buf, resp_len);
+	sha_server[resp_len] = '\0';
+	ESP_LOGI(TAG, "Server SHA: %s", sha_server);
+
+	// --- OTA partition ---
+	ota_part = esp_ota_get_next_update_partition(nullptr);
+	if (!ota_part) {
+		ESP_LOGE(TAG, "No OTA partition found");
+		goto fail;
+	}
+
+	if (mbedtls_sha256_starts(&sha_ctx, 0) != 0) {
+		ESP_LOGE(TAG, "SHA init failed");
+		goto fail;
+	}
+
+	read_buf = (uint8_t *)heap_caps_malloc(read_buf_size,
+										   MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+	if (!read_buf) {
+		ESP_LOGE(TAG, "no memory for read buffer");
+		goto fail;
+	}
+
+	// --- подсчет SHA ---
+	offset = 0;
+	while (offset < ota_part->size) {
+		size_t to_read = (ota_part->size - offset > read_buf_size)
+							 ? read_buf_size
+							 : (ota_part->size - offset);
+		if (esp_partition_read(ota_part, offset, read_buf, to_read) != ESP_OK) {
+			ESP_LOGE(TAG, "Failed to read OTA partition");
+			goto fail;
+		}
+		if (mbedtls_sha256_update(&sha_ctx, read_buf, to_read) != 0) {
+			ESP_LOGE(TAG, "SHA update failed");
+			goto fail;
+		}
+		offset += to_read;
+	}
+
+	if (mbedtls_sha256_finish(&sha_ctx, sha_bin) != 0) {
+		ESP_LOGE(TAG, "SHA finish failed");
+		goto fail;
+	}
+
+	// --- конвертация в hex ---
+	for (int i = 0; i < 32; i++) {
+		sprintf(sha_calc_hex + i * 2, "%02x", sha_bin[i]);
+	}
+	ESP_LOGI(TAG, "Calculated SHA: %s", sha_calc_hex);
+
+	// --- сравнение SHA ---
+	if (strcasecmp(sha_server, sha_calc_hex) != 0) {
+		ESP_LOGE(TAG, "SHA mismatch! Update rejected");
+		goto fail;
+	}
+
+	// --- установка новой прошивки ---
+	if (esp_ota_set_boot_partition(ota_part) != ESP_OK) {
+		ESP_LOGE(TAG, "Failed to set boot partition");
+		goto fail;
+	}
+
+	ESP_LOGI(TAG, "SHA verified, ready to reboot into new firmware");
+	success = true;
+	esp_restart();
+
+fail:
+	if (read_buf)
+		heap_caps_free(read_buf);
+	if (buf)
+		heap_caps_free(buf);
+	if (ctbuf)
+		heap_caps_free(ctbuf);
+	if (rsp)
+		heap_caps_free(rsp);
+	mbedtls_sha256_free(&sha_ctx);
+
+	return success;
+}*/
 
 bool install_firmware(uint8_t *zip_buf, size_t zip_size) {
 

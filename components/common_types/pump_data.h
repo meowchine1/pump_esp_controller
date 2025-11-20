@@ -64,7 +64,8 @@ extern char token[64];
 
 typedef enum {
 	OTA_NO_UPDATES,
-	OTA_UPDATES //,
+	OTA_UPDATES ,
+	VERIFY_UPDATES,
 	//OTA_DOWNLOAD,
 	//OTA_SETUP_DONE,
 	//FAILED_RECOVERY

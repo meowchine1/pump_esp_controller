@@ -155,6 +155,7 @@ void check_ota_updates_task(void *pvParameter) {
 					ret = download_firmware_ota(&firmware_size);
 					if (ret && firmware_size > 0) {
 						ok = true;
+						ota_state = VERIFY_UPDATES;
 						break;
 					}
 					vTaskDelay(pdMS_TO_TICKS(500));
@@ -167,6 +168,13 @@ void check_ota_updates_task(void *pvParameter) {
 					break;
 				}
 			}
+			break;
+
+		case VERIFY_UPDATES:
+			ESP_LOGI(TAG, "Verify updates");
+			// verify_updates();
+			vTaskDelay(pdMS_TO_TICKS(5000));
+
 			break;
 		}
 	}

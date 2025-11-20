@@ -22,7 +22,7 @@ bool lte_http_get_all_server_data(server_data_t *server_data);
 int run_lte_http_task(void);
 bool download_firmware_to_spiffs(size_t *firmware_size);
 bool install_firmware(uint8_t *zip_buf, size_t zip_size);
-
+//bool verify_updates(void);
 bool download_firmware_ota(size_t *firmware_size);
 
 #ifdef __cplusplus
