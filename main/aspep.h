@@ -231,7 +231,8 @@ extern "C" {
 #define MC_REG_PUMP_PARAM4            ((129U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 124 was empty
 
 #define MC_REG_MOTOR_TEMPERATURE      ((130U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 120 was in Pocket share
-#define MC_REG_PUMP_DATA_CRC          ((131U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT) //Must be last in the list
+#define MC_REG_PUMP_DATA_CRC          ((131U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT)   //Must be last in the list
+#define MC_REG_PUMP_DALLASKEY         ((132U << ELT_IDENTIFIER_POS)| TYPE_DATA_32BIT)
 
 
 // TYPE_DATA_32BIT registers definition

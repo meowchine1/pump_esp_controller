@@ -321,7 +321,7 @@ void dataProc(void) {
 			ESP_LOGD(LOG_TAG, "Sent calib %d", PressCalib);
 		}
 		temp.pressure_psi = aspep_packet.regs[1].value;
-		temp.oil_temp_c = aspep_packet.regs[2].value / 425 - 40;
+		temp.oil_temp_c = (aspep_packet.regs[2].value  / 400) - 39;
 		temp.oil_temp_f = temp.oil_temp_c * 9 / 5 + 32;
 		temp.battery_mv = aspep_packet.regs[3].value;
 		temp.speed_rpm = aspep_packet.regs[4].value / 8;
@@ -427,6 +427,7 @@ void create_data(void) { //ToDataProc
   switch (Requested.type) {
   case FW_NAME:
     aspep_packet.regs[len++].id = MC_REG_FW_NAME;
+    aspep_packet.regs[len++].id = MC_REG_PUMP_DALLASKEY;
     aspep_packet.regs_nums = len;
     ESP_LOGD(LOG_TAG, "FW_NAME");
     break;
