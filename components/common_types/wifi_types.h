@@ -12,7 +12,7 @@
 
 #include <stdint.h>
 
-#define MAX_SSID_LEN 64
+#define MAX_SSID_LEN 32
 #define MAX_PASSWORD_LEN 256
 #define MAX_WIFI 5
 typedef struct {

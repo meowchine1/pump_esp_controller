@@ -182,6 +182,11 @@ void wifi_init_sta(void) {
 	ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
 	ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
 	ESP_ERROR_CHECK(esp_wifi_start());
+	// Оптимизация параметров радио для устойчивой работы с BLE
+	esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
+	esp_wifi_set_max_tx_power(40);
+	esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW_HT20);
+
 
 	ESP_LOGI(TAG, "wifi_init_sta finished.");
 }
@@ -427,7 +432,14 @@ static void bleprph_advertise(void) {
 		return;
 	}
 }
+static void restart_adv()
+{
+    if (ble_gap_adv_active()) {
+        ble_gap_adv_stop();
+    }
 
+    bleprph_advertise();
+}
 /**
  * The nimble host executes this callback when a GAP event occurs.  The
  * application associates a GAP event callback with each connection that forms.
@@ -475,23 +487,36 @@ static int bleprph_gap_event(struct ble_gap_event *event, void *arg) {
 	int rc;
 
 	switch (event->type) {
-	case BLE_GAP_EVENT_LINK_ESTAB:
-		ESP_LOGI(TAG, "connection %s; status=%d",
-				 event->connect.status == 0 ? "established" : "failed",
-				 event->connect.status);
+case BLE_GAP_EVENT_LINK_ESTAB:
+    ESP_LOGI(TAG, "connection %s; status=%d",
+             event->connect.status == 0 ? "established" : "failed",
+             event->connect.status);
 
-		if (event->connect.status == 0) {
-			rc = ble_gap_conn_find(event->connect.conn_handle, &desc);
-			assert(rc == 0);
-			bleprph_print_conn_desc(&desc);
+    if (event->connect.status == 0) {
+        rc = ble_gap_conn_find(event->connect.conn_handle, &desc);
+        assert(rc == 0);
+        bleprph_print_conn_desc(&desc);
 
-			add_conn_handle(
-				event->connect.conn_handle); // сохраняем новый conn_handle
-		}
+        add_conn_handle(event->connect.conn_handle);
 
-		// ВСЕГДА продолжаем рекламу, чтобы новые клиенты могли подключаться
-		bleprph_advertise();
-		return 0;
+        // ★★★ ВАЖНО: обновляем параметры соединения ★★★
+        struct ble_gap_upd_params params = {
+            .itvl_min = 24,     // 30 ms
+            .itvl_max = 40,     // 50 ms
+            .latency = 0,
+            .supervision_timeout = 600,  // 6 sec (увеличиваем надёжность)
+        };
+
+        rc = ble_gap_update_params(event->connect.conn_handle, &params);
+        if (rc != 0) {
+            ESP_LOGW(TAG, "ble_gap_update_params failed; rc=%d", rc);
+        }
+    }
+
+    // ★★★ ВАЖНО: рекламу продолжать ТОЛЬКО если хотим многоподключения ★★★
+    restart_adv();
+
+    return 0;
 
 	case BLE_GAP_EVENT_DISCONNECT:
 		ESP_LOGI(TAG, "disconnect; reason=%d", event->disconnect.reason);
@@ -500,7 +525,7 @@ static int bleprph_gap_event(struct ble_gap_event *event, void *arg) {
 		remove_conn_handle(event->disconnect.conn.conn_handle);
 
 		// Возобновляем рекламу после разрыва соединения
-		bleprph_advertise();
+		restart_adv();
 		return 0;
 
 	case BLE_GAP_EVENT_CONN_UPDATE:
@@ -515,7 +540,9 @@ static int bleprph_gap_event(struct ble_gap_event *event, void *arg) {
 	case BLE_GAP_EVENT_ADV_COMPLETE:
 		ESP_LOGI(TAG, "advertise complete; reason=%d",
 				 event->adv_complete.reason);
-		bleprph_advertise();
+		if (event->adv_complete.reason != BLE_HS_EALREADY) {
+			restart_adv();
+			}
 		return 0;
 
 	case BLE_GAP_EVENT_ENC_CHANGE:
@@ -598,7 +625,7 @@ static void bleprph_on_sync(void) {
 	ESP_LOGI(TAG, "Device Address:%02x:%02x:%02x:%02x:%02x:%02x", addr_val[5],
 			 addr_val[4], addr_val[3], addr_val[2], addr_val[1], addr_val[0]);
 	/* Begin advertising. */
-	bleprph_advertise();
+	restart_adv();
 }
 
 void bleprph_host_task(void *param) {
