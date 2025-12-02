@@ -127,8 +127,8 @@ static void ui_update_callback(void *user_data) {
 	
 	}
 	//DALLAS
-	if(DALLASKEY != aspep_packet.regs[15].value){
-		DALLASKEY = aspep_packet.regs[15].value;
+	if(DALLASKEY != aspep_packet.regs[16].value){
+		DALLASKEY = aspep_packet.regs[16].value;
 		sprintf(str, "%08X", (int)DALLASKEY);
 		lv_label_set_text(ui_Label2, str);
 	}

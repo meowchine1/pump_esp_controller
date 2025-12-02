@@ -232,7 +232,6 @@ extern "C" {
 
 #define MC_REG_MOTOR_TEMPERATURE      ((130U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 120 was in Pocket share
 #define MC_REG_PUMP_DATA_CRC          ((131U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT)   //Must be last in the list
-#define MC_REG_PUMP_DALLASKEY         ((132U << ELT_IDENTIFIER_POS)| TYPE_DATA_32BIT)
 
 
 // TYPE_DATA_32BIT registers definition
@@ -265,6 +264,7 @@ extern "C" {
 #define MC_REG_SC_STARTUP_ACC         ((105U << ELT_IDENTIFIER_POS) | TYPE_DATA_32BIT )
 #define MC_REG_MOTOR_POWER            ((109U << ELT_IDENTIFIER_POS) | TYPE_DATA_32BIT )
 #define MC_REG_UNIX_TIME              ((110U << ELT_IDENTIFIER_POS) | TYPE_DATA_32BIT )
+#define MC_REG_PUMP_DALLASKEY         ((132U << ELT_IDENTIFIER_POS) | TYPE_DATA_32BIT )
 #define MC_REG_FW_NAME                ((0U << ELT_IDENTIFIER_POS) | TYPE_DATA_STRING )
 #define MC_REG_CTRL_STAGE_NAME        ((1U << ELT_IDENTIFIER_POS) | TYPE_DATA_STRING )
 #define MC_REG_PWR_STAGE_NAME         ((2U << ELT_IDENTIFIER_POS) | TYPE_DATA_STRING )
