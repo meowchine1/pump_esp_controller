@@ -142,6 +142,7 @@ void check_ota_updates_task(void *pvParameter) {
 	for (;;) {
 
 		switch (ota_state) {
+			 
 
 		case WAIT_UPDATES: {
 			// Ждём между проверками сервера
@@ -158,10 +159,12 @@ void check_ota_updates_task(void *pvParameter) {
 
 #ifdef WALTER
 			ota_ret = lte_check_ota_updates();
+			 
 #endif
 
 			// Если есть апдейт — сразу идём в состояние обновления
 			if (ota_ret == UPDATES) {
+				ESP_LOGI(TAG, "updates exist" );
 				ota_state = START_UPDATE;
 				timeout = 50;
 				break;
@@ -179,6 +182,7 @@ void check_ota_updates_task(void *pvParameter) {
 					esp_restart();
 				}
 			} else {
+				ESP_LOGI(TAG, "no updates" );
 				// Ничего нового — сбрасываем таймаут и ждём следующего цикла
 				timeout = 50;
 			}
@@ -287,6 +291,7 @@ void check_ota_updates_step(void) {
 #endif
 
 		if (ota_ret == UPDATES) {
+			ESP_LOGI(TAG, "Start downloading updates" );
 			ota_state = START_UPDATE;
 			timeout = 50;
 			break;
@@ -301,6 +306,7 @@ void check_ota_updates_step(void) {
 				esp_restart();
 			}
 		} else {
+			ESP_LOGI(TAG, "No updates" );
 			timeout = 50;
 		}
 		break;
@@ -378,6 +384,7 @@ void app_main() {
 	esp_log_level_set("*", ESP_LOG_ERROR); // По умолчанию только ошибки
 
 	esp_log_level_set("MAIN:", ESP_LOG_INFO);
+	esp_log_level_set("MAIN:", ESP_LOG_WARN);
 	// esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG);
 	// esp_log_level_set("wifi_prph_coex", ESP_LOG_INFO);
 
