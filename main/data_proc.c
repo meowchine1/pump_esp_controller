@@ -48,7 +48,7 @@ extern void ChangeButtonsStates(void);
 extern void digit_enter(uint16_t to_MC);
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
- 
+uint32_t DALLASKEY = 0; 
 bool MaxPressureFlag = 0;
 bool calib_pressure_editing;
 static bool CalibInit = 0;
@@ -126,7 +126,12 @@ static void ui_update_callback(void *user_data) {
 	lv_label_set_text(ui_Label4, str);
 	
 	}
-	
+	//DALLAS
+	if(DALLASKEY != aspep_packet.regs[15].value){
+		DALLASKEY = aspep_packet.regs[15].value;
+		sprintf(str, "%08X", (int)DALLASKEY);
+		lv_label_set_text(ui_Label2, str);
+	}
     // torque
     if (ui_data.torque != prev_data.torque) {
         sprintf(str, "%.2f", ui_data.torque);
@@ -345,10 +350,9 @@ void dataProc(void) {
 		// Fault Flags
 		temp.fault_flags = aspep_packet.regs[14].value;
 		// Time field
-		temp.unix_time =
-			aspep_packet.regs[15]
-				.value; // << 16) | (uint32_t)aspep_packet.regs[16].value;
-						//----------
+		temp.unix_time = aspep_packet.regs[15].value;
+			 // << 16) | (uint32_t)aspep_packet.regs[16].value;
+								
 		if ((READ_BIT(temp_state, ValveElongActiv) == 0) &&
 			(READ_BIT(temp.button_state, ValveElongActiv) == ValveElongActiv)) {
 			// EVENT Elongation Started
@@ -448,6 +452,7 @@ void create_data(void) { //ToDataProc
     aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER; // 32 bit//7001 motor power
     aspep_packet.regs[len++].id = MC_REG_FAULTS_FLAGS; // 32 bit
     aspep_packet.regs[len++].id = MC_REG_UNIX_TIME; // 32 bit 
+    aspep_packet.regs[len++].id = MC_REG_PUMP_DALLASKEY; //dallas ds2401 32 bit of 64
     aspep_packet.regs[len++].id = MC_REG_PUMP_DATA_CRC;
     //    arrangement required 
     aspep_packet.regs_nums = len;
