@@ -1,12 +1,11 @@
+name: dptechnics__walter-modem
+version: 1.4.2
 description: Walter Modem Driver
 discussion: https://discord.gg/RH7qCfRmkx
 documentation: https://www.quickspot.io/documentation.html#/esp_idf
 issues: https://github.com/QuickSpot/walter-esp-idf/issues
 license: LICENSE
 repository: git://github.com/QuickSpot/walter-esp-idf.git
-repository_info:
-  commit_sha: 07bab8dc0a756c3f5272e4e67d02f1645e459594
-  path: .
 tags:
 - IoT
 - cellular
@@ -14,4 +13,3 @@ tags:
 targets:
 - esp32s3
 url: https://github.com/QuickSpot/walter-esp-idf
-version: 1.4.2

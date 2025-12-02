@@ -50,6 +50,6 @@ direct_dependencies:
 - lvgl/lvgl
 - protocol_examples_common
 - vitoralho/lvgl_esp32_drivers
-manifest_hash: 74a058cd51fd2900313038cea1b16b0384ef8f70eed2f7f2e3104f92e7d24d7f
+manifest_hash: bcf08740d25f63d37b0b636dc9d894fcb414d9d98d130c4447755a6bb4940949
 target: esp32s3
 version: 2.0.0

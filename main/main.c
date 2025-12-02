@@ -133,7 +133,7 @@ enum OTA_status_t {
 
 // TASKS
 void check_ota_updates_task(void *pvParameter) {
-	(void)pvParameter; 
+	(void)pvParameter;
 	bool ret = false;
 	enum OTA_status_t ota_state = WAIT_UPDATES;
 	enum OTA_Server_return_t ota_ret = OTA_NO_UPDATES;
@@ -263,6 +263,114 @@ void check_ota_updates_task(void *pvParameter) {
 	vTaskDelete(NULL);
 }
 
+void check_ota_updates_step(void) {
+	static enum OTA_status_t ota_state = WAIT_UPDATES;
+	static int8_t timeout = 50;
+
+	bool ret = false;
+	enum OTA_Server_return_t ota_ret = OTA_NO_UPDATES;
+
+	switch (ota_state) {
+
+	case WAIT_UPDATES: {
+
+		vTaskDelay(pdMS_TO_TICKS(5000));
+
+		ota_ret = NO_UPDATES;
+
+#ifdef ORBIC
+		ota_ret = esp_wifi_check_ota_updates();
+#endif
+
+#ifdef WALTER
+		ota_ret = lte_check_ota_updates();
+#endif
+
+		if (ota_ret == UPDATES) {
+			ota_state = START_UPDATE;
+			timeout = 50;
+			break;
+		}
+
+		if (ota_ret != NO_UPDATES) {
+			timeout--;
+			ESP_LOGW(TAG, "check_ota_updates returned ERROR, timeout=%d",
+					 timeout);
+			if (timeout <= 0) {
+				ESP_LOGE(TAG, "check_ota_updates failed after few attempts");
+				esp_restart();
+			}
+		} else {
+			timeout = 50;
+		}
+		break;
+	}
+
+	case START_UPDATE: {
+
+#ifdef WALTER
+		esp_wifi_init_sta();
+		timeout = 50;
+
+		ESP_LOGI(TAG, "Wait starting esp wifi ... ");
+		while (!esp_wifi_get_wifi_state() && timeout-- > 0) {
+			vTaskDelay(pdMS_TO_TICKS(500));
+		}
+
+		if (timeout <= 0) {
+			ESP_LOGE(TAG, "WiFi start timeout");
+			ota_state = WAIT_UPDATES;
+			break;
+		}
+#endif
+
+		bool ok = false;
+		for (uint8_t attempt = 0; attempt < 5; attempt++) {
+			ret = download_firmware_to_spiffs();
+			if (ret) {
+				ok = true;
+				ota_state = APPLY_NEW_FIRMWARE;
+				break;
+			}
+			vTaskDelay(pdMS_TO_TICKS(500));
+		}
+
+		if (!ok) {
+			ESP_LOGE(TAG, "download_firmware failed");
+			ota_state = WAIT_UPDATES;
+		}
+		break;
+	}
+
+	case APPLY_NEW_FIRMWARE: {
+
+		ESP_LOGI(TAG, "SHA OK, applying update...");
+
+		const esp_partition_t *ota_part =
+			esp_ota_get_next_update_partition(NULL);
+
+		if (ota_part) {
+			if (esp_ota_set_boot_partition(ota_part) == ESP_OK) {
+				ESP_LOGW(TAG, "Rebooting into new firmware");
+				esp_restart();
+			} else {
+				ESP_LOGE(TAG, "esp_ota_set_boot_partition failed");
+				ota_state = WAIT_UPDATES;
+			}
+		} else {
+			ESP_LOGE(TAG, "No next OTA partition found");
+			ota_state = WAIT_UPDATES;
+		}
+		break;
+	}
+
+	default:
+		ESP_LOGW(TAG, "Unhandled ota_state=%d", ota_state);
+		ota_state = WAIT_UPDATES;
+		break;
+	}
+}
+
 void app_main() {
 	ESP_LOGI(TAG, "START MAIN");
 
@@ -328,14 +436,14 @@ void app_main() {
 
 #endif
 
-	BaseType_t xReturned = xTaskCreate(
+	/*BaseType_t xReturned = xTaskCreate(
 		check_ota_updates_task, "check_ota_updates_task", 8192, NULL, 5, NULL);
 
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create HTTP check_ota_updates_task %d",
 				 xReturned);
 	}
-
+*/
 	if (!ble_init()) {
 		ESP_LOGE(TAG, "BLE/WiFi coexist init failed ");
 		esp_restart();
@@ -352,6 +460,11 @@ void app_main() {
 
 	if (!create_ble_task()) {
 		esp_restart();
+	}
+
+	while (1) {
+		check_ota_updates_step();
+		vTaskDelay(500);
 	}
 }
 
