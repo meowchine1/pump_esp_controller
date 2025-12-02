@@ -13,9 +13,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../components/my_ble/bleprph.h"
+#include "../components/my_lte/my_lte.h"
 #include "core/lv_obj.h"
-#include "my_nvs.h"
-#include "pump_data.h"
+
 // #include "driver/gpio.h"
 // #include "driver/uart.h"
 // #include "esp_freertos_hooks.h"
@@ -29,14 +30,19 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
-#include "my_gpio.h"
-#include "ui/ui.h"
+
 // #include "lvgl.h"
-#include "bleprph.h"
 #include "data_proc.h"
 #include "disp_proc.h"
-#include "lte_http.h"
 #include "lvgl_helpers.h"
+
+#include "my_gpio.h"
+#include "my_lte.h"
+#include "my_nvs.h"
+#include "my_ota.h"
+#include "my_wifi.h"
+#include "pump_data.h"
+#include "ui/ui.h"
 
 #ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
 #if defined CONFIG_LV_USE_DEMO_WIDGETS
@@ -62,12 +68,19 @@
 // #define fwef CONFIG_LV_HOR_RES_MAX
 #define TAG_LVGL "LVGL:"
 
+// #define ORBIC
+#define WALTER
+
 // extern request_status_t Requested;
 uint32_t *user_data;
 extern uint16_t ZeroL;
 extern uint16_t AvLinear;
 extern void calib_init(void);
 
+/*
+extern "C" bool verify_updates(void);
+extern "C" bool download_firmware_ota(size_t *firmware_size);
+*/
 /**********************
  *  STATIC PROTOTYPES
  **********************/
@@ -111,73 +124,141 @@ void uart_write(const char *data) {
 // extern char version_from_nvs[15];
 // char server_version[15];
 
+enum OTA_status_t {
+	WAIT_UPDATES,
+	START_UPDATE,
+	APPLY_NEW_FIRMWARE
+
+};
+
+// TASKS
 void check_ota_updates_task(void *pvParameter) {
-	// uint8_t *respBuf = NULL;
-	size_t firmware_size = 0;
+	(void)pvParameter; 
 	bool ret = false;
-	enum Check_server_status_t check_server_ret = UNDEFINED;
+	enum OTA_status_t ota_state = WAIT_UPDATES;
+	enum OTA_Server_return_t ota_ret = OTA_NO_UPDATES;
 	int8_t timeout = 50;
 
 	for (;;) {
 
 		switch (ota_state) {
 
-		case OTA_NO_UPDATES:
-
+		case WAIT_UPDATES: {
+			// Ждём между проверками сервера
 			vTaskDelay(pdMS_TO_TICKS(5000));
 
-			check_server_ret = check_server_for_update();
+			// Обнулим результат по умолчанию — чтобы не полагаться на старое
+			// значение
+			ota_ret = NO_UPDATES;
 
-			if (check_server_ret == UPDATES) {
+#ifdef ORBIC
+			// esp_wifi_check_ota_updates должен возвращать OTA_Server_return_t
+			ota_ret = esp_wifi_check_ota_updates();
+#endif
+
+#ifdef WALTER
+			ota_ret = lte_check_ota_updates();
+#endif
+
+			// Если есть апдейт — сразу идём в состояние обновления
+			if (ota_ret == UPDATES) {
+				ota_state = START_UPDATE;
 				timeout = 50;
-				ota_state = OTA_UPDATES;
 				break;
 			}
 
-			if (check_server_ret == NO_UPDATES) {
+			// Ошибка — уменьшаем таймаут, если накопилось слишком много ошибок
+			// — перезагрузка
+			if (ota_ret != NO_UPDATES) {
+				timeout--;
+				ESP_LOGW(TAG, "check_ota_updates returned ERROR, timeout=%d",
+						 timeout);
+				if (timeout <= 0) {
+					ESP_LOGE(TAG,
+							 "check_ota_updates failed after few attempts");
+					esp_restart();
+				}
+			} else {
+				// Ничего нового — сбрасываем таймаут и ждём следующего цикла
 				timeout = 50;
-				break;
-			}
-
-			// ERROR
-			timeout--;
-			if (timeout <= 0) {
-				esp_restart();
 			}
 			break;
+		}
 
-		case OTA_UPDATES:
-			//  Освободить что нибудь в памяти
-
+		case START_UPDATE: {
+#ifdef WALTER
+			// Инициализируем Wi-Fi (если требуется) и ждём его готовности
+			esp_wifi_init_sta();
+			timeout = 50;
+			ESP_LOGI(TAG, "Wait starting esp wifi ... ");
+			while (!esp_wifi_get_wifi_state() && timeout-- > 0) {
+				vTaskDelay(pdMS_TO_TICKS(500));
+			}
+			if (timeout <= 0) {
+				ESP_LOGE(TAG, "WiFi start timeout");
+				ota_state = WAIT_UPDATES;
+				break;
+			}
+#endif
+			// Попытки скачать
 			{
 				bool ok = false;
 				for (uint8_t attempt = 0; attempt < 5; attempt++) {
-					ret = download_firmware_ota(&firmware_size);
-					if (ret && firmware_size > 0) {
+					ret = download_firmware_to_spiffs();
+					if (ret) {
 						ok = true;
-						ota_state = VERIFY_UPDATES;
+						ota_state = WAIT_UPDATES; // APPLY_NEW_FIRMWARE;
 						break;
 					}
 					vTaskDelay(pdMS_TO_TICKS(500));
 				}
 
 				if (!ok) {
-					ESP_LOGE(TAG,
-							 "download_firmware failed after some attempts");
-					ota_state = OTA_NO_UPDATES; // back to the initial state
-					break;
+					ESP_LOGE(TAG, "download_firmware failed");
+					ota_state = WAIT_UPDATES;
 				}
 			}
 			break;
+		}
 
-		case VERIFY_UPDATES:
-			ESP_LOGI(TAG, "Verify updates");
-			// verify_updates();
-			vTaskDelay(pdMS_TO_TICKS(5000));
+		case APPLY_NEW_FIRMWARE: {
+
+			ESP_LOGI(TAG, "SHA OK, applying update...");
+
+			const esp_partition_t *ota_part =
+				esp_ota_get_next_update_partition(NULL);
+			if (ota_part) {
+				// На всякий случай — убедиться, что OTA завершён корректно.
+				// Если esp_ota_end не вызывается внутри
+				// download_firmware_ota, его нужно вызвать здесь, имея
+				// доступ к ota_handle. Я предполагаю, что
+				// download_firmware_ota корректно завершил OTA.
+				if (esp_ota_set_boot_partition(ota_part) == ESP_OK) {
+					ESP_LOGW(TAG, "Rebooting into new firmware");
+					esp_restart();
+				} else {
+					ESP_LOGE(TAG, "esp_ota_set_boot_partition failed");
+					ota_state = WAIT_UPDATES;
+				}
+			} else {
+				ESP_LOGE(TAG, "No next OTA partition found");
+				ota_state = WAIT_UPDATES;
+			}
 
 			break;
 		}
-	}
+
+		default:
+			// На будущее — если добавятся состояния, чтобы компилятор не
+			// жаловался
+			ESP_LOGW(TAG, "Unhandled ota_state %d", ota_state);
+			ota_state = WAIT_UPDATES;
+			break;
+		} // switch
+
+		// Небольшая пауза между итерациями цикла (защита от busy-loop)
+		vTaskDelay(pdMS_TO_TICKS(500));
+	} // for
 
 	vTaskDelete(NULL);
 }
@@ -235,12 +316,27 @@ void app_main() {
 	xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3,
 				NULL);
 
-	if (!lte_main()) {
+#ifdef WALTER
+	if (!lte_init()) {
 		ESP_LOGE(TAG, "LTE init failed ");
 		esp_restart();
 	}
+#endif
 
-	if (!ble_wifi_coex_init()) {
+#ifdef ORBIC
+	esp_wifi_init_sta();
+
+#endif
+
+	BaseType_t xReturned = xTaskCreate(
+		check_ota_updates_task, "check_ota_updates_task", 8192, NULL, 5, NULL);
+
+	if (xReturned != pdPASS) {
+		ESP_LOGE(TAG, "Failed to create HTTP check_ota_updates_task %d",
+				 xReturned);
+	}
+
+	if (!ble_init()) {
 		ESP_LOGE(TAG, "BLE/WiFi coexist init failed ");
 		esp_restart();
 	}
@@ -251,19 +347,11 @@ void app_main() {
 	}
 
 	nvs_get_firmware_version();
-	call_update_wifi_credentials();
-	BaseType_t xReturned = xTaskCreate(
-		check_ota_updates_task, "check_ota_updates_task", 12192, NULL, 5, NULL);
 
-	if (xReturned != pdPASS) {
-		ESP_LOGE(TAG, "Failed to create check_ota_updates_task");
-	}
+	// update_wifi_credentials();
 
 	if (!create_ble_task()) {
 		esp_restart();
-	}
-	if (xReturned != pdPASS) {
-		ESP_LOGE(TAG, "Failed to create send_ble_task");
 	}
 }
 

@@ -17,6 +17,8 @@ extern "C" {
 
 #define MAX_HTTP_OUTPUT_BUFFER 2048
 
+#define  BASE_URL "http://162.214.96.65:8000"
+
 #define GET_URL "http://162.214.96.65:8000"
 // THINGSBOARD_PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 #define THINGSBOARD_HOST "thingsboard.cloud"
@@ -29,13 +31,13 @@ extern "C" {
 #define GET_LAST_FIRMWARE "/last_firmware"*/
 
 #define CHECK_OTA_UPDATES "/updates_check"
-#define DOWNLOAD_FIRMWARE "/download_firmware_esp?byte_number="
-#define DOWNLOAD_FIRMWARE_JSON "/download_firmware_json?byte_number="
-#define DOWNLOAD_FIRMWARE_BIN "/download_firmware_bin"
+#define DOWNLOAD_FIRMWARE "/download_firmware"
+#define FIRMWARE_FILE_PATH_SPIFFS "/spiffs/firmware.bin"
+//#define DOWNLOAD_FIRMWARE_BIN "http://162.214.96.65:8000/download_firmware_bin"
 #define FIRMWARE_CHUNK_SIZE  512 
 
 #define GET_SHA256_FIRMWARE "/firmware_sha"
-#define FIRMWARE_FILE_PATH_SPIFFS "/spiffs/firmware.bin"
+ 
 
 #define FIRMWARE_VERSION_CTBUF_SIZE 64
 #define FIRMWARE_VERSION_RESPBUF_SIZE 512
@@ -48,7 +50,7 @@ extern "C" {
 #define PYTHON_SERVER_HOST "162.214.96.65"
 #define PYTHON_SERVER_PORT 8000
 
-#define MAX_SSID_LEN 64
+#define MAX_SSID_LEN 32
 #define MAX_PASSWORD_LEN 256
 #define MAX_WIFI 5
 typedef struct {
@@ -66,6 +68,15 @@ typedef struct {
 	char token[64];
 	uint32_t utc;
 } server_data_t;
+
+enum OTA_Server_return_t {
+	UPDATES,
+	NO_UPDATES,
+	QUERY_ERROR,
+	RING_ERROR,
+	UNDEFINED,
+	JSON_ERROR
+};
 
 #ifdef __cplusplus
 }

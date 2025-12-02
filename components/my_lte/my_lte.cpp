@@ -51,27 +51,28 @@
 #include <driver/uart.h>
 #include <esp_log.h>
 #include <esp_mac.h>
+#include <inttypes.h>
+#include <stdio.h>
 
 #include "WalterModem.h"
 #include "cJSON.h"
 #include "esp_mac.h"
-#include "esp_ota_ops.h"
-#include "esp_partition.h"
+// #include "esp_wifi.h"
+#include "freertos/idf_additions.h"
 #include "hal/uart_types.h"
-#include "lte_http.h"
-#include "mbedtls/sha256.h"
-#include "miniz_zip.h"
-#include <memory>
 
-#include "my_nvs.h"
+#include "my_lte.h"
+// #include "my_nvs.h"
 #include "pump_data.h"
+ 
 
-#include "esp_heap_caps.h"
-#include "esp_spiffs.h"
-#include "esp_vfs.h"
-#include <inttypes.h>
-#include <stdio.h>
 
+enum OTA_Server_return_t lte_check_server_for_update(void);
+bool lte_send_pump_telemetry(void);
+bool lte_get_all_server_data(void);
+
+
+extern "C" void utc_update(uint32_t UnixTime);
 /**
  * @brief Cellular APN for SIM card. Leave empty to autodetect APN.
  */
@@ -218,7 +219,14 @@ bool lteConnect() {
 
 #define CTBUF_SIZE 32
 #define RESPBUF_SIZE 1024
-bool lte_http_get_all_server_data(server_data_t *server_data) {
+bool lte_get_all_server_data(void) {
+	server_data_t *server_data =
+		(server_data_t *)calloc(1, sizeof(server_data_t));
+	if (!server_data) {
+		ESP_LOGE(TAG, "No memory exist for server_data");
+		vTaskDelete(NULL);
+		return false;
+	}
 
 	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to get MAC");
@@ -358,7 +366,7 @@ bool lte_http_get_all_server_data(server_data_t *server_data) {
 	return false;
 }
 
-bool lte_http_rest_with_url(void) {
+bool lte_send_pump_telemetry(void) {
 	WalterModemRsp *rsp = new WalterModemRsp(); // нули автоматически
 	char *ctbuf = new char[32]();				// нули
 	uint8_t *respBuf = new uint8_t[MAX_HTTP_OUTPUT_BUFFER + 1](); // нули
@@ -410,568 +418,10 @@ bool lte_http_rest_with_url(void) {
 	return false;
 }
 
-const uint8_t expected_sha256[32] = {0x12, 0x34, 0x56, 0x78, /* … */ 0x90};
-bool verify_partition_sha256(const esp_partition_t *partition) {
-	mbedtls_sha256_context ctx;
-	mbedtls_sha256_init(&ctx);
-	mbedtls_sha256_starts(&ctx, 0);
-
-	uint8_t buf[OTA_BUFFER_SIZE];
-	size_t offset = 0;
-	esp_err_t err;
-
-	while (true) {
-		err = esp_partition_read(partition, offset, buf, sizeof(buf));
-		if (err != ESP_OK)
-			break;
-		mbedtls_sha256_update(&ctx, buf, sizeof(buf));
-		offset += sizeof(buf);
-	}
-
-	uint8_t calc[32];
-	mbedtls_sha256_finish(&ctx, calc);
-	mbedtls_sha256_free(&ctx);
-
-	return memcmp(calc, expected_sha256, 32) == 0;
-}
-
-#define OTA_ZIP_MAX_SIZE (3 * 1024 * 1024)	 // 1 MB (размер получаемого zip)
-#define OTA_UNZIP_MAX_SIZE (6 * 1024 * 1024) // 3 MB (распакованный объём)
-#define FIRMWARE_FILENAME_SUFFIX "_firmware.bin"
-
-bool get_server_firmware_sha256(char *out_sha, size_t sha_len) {
-	if (!out_sha || sha_len < 65)
-		return false;
-
-	WalterModemRsp *rsp = new WalterModemRsp;
-	bool ok = modem.httpQuery(PYTHON_SERVER_PROFILE, GET_SHA256_FIRMWARE,
-							  WALTER_MODEM_HTTP_QUERY_CMD_GET, nullptr, 0,
-							  nullptr, rsp);
-
-	if (!ok) {
-		ESP_LOGE("OTA", "Failed HTTP request for SHA256, modem result=%d",
-				 rsp->result);
-		delete rsp;
-		return false;
-	}
-
-	uint8_t buf[128] = {0};
-	int timeout = 60;
-	bool got = false;
-
-	while (timeout--) {
-		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, buf, sizeof(buf), rsp)) {
-			uint16_t n = rsp->data.httpResponse.contentLength;
-			if (n > 0 && n < sha_len) {
-				buf[n] = 0; // safety
-				// Убираем \r и \n
-				for (int i = 0; i < n; i++) {
-					if (buf[i] == '\r' || buf[i] == '\n') {
-						buf[i] = 0;
-						break;
-					}
-				}
-				strncpy(out_sha, (char *)buf, sha_len);
-				got = true;
-			}
-			break;
-		}
-		vTaskDelay(pdMS_TO_TICKS(50));
-	}
-
-	delete rsp;
-	return got;
-}
-
-bool calc_file_sha256(char *out_sha_hex, size_t out_len) {
-	if (!out_sha_hex || out_len < 65)
-		return false;
-
-	FILE *f = fopen(FIRMWARE_FILE_PATH_SPIFFS, "rb");
-	if (!f) {
-		ESP_LOGE("OTA", "Failed to open file for SHA256");
-		return false;
-	}
-
-	mbedtls_sha256_context ctx;
-	mbedtls_sha256_init(&ctx);
-	mbedtls_sha256_starts(&ctx, 0); // 0 = SHA-256, 1 = SHA-224
-
-	uint8_t buf[512];
-	size_t r;
-
-	while ((r = fread(buf, 1, sizeof(buf), f)) > 0) {
-		mbedtls_sha256_update(&ctx, buf, r);
-	}
-
-	fclose(f);
-
-	uint8_t hash[32];
-	mbedtls_sha256_finish(&ctx, hash);
-
-	for (int i = 0; i < 32; i++) {
-		snprintf(out_sha_hex + (i * 2), 3, "%02x", hash[i]);
-	}
-
-	out_sha_hex[64] = '\0';
-	return true;
-}
-
-#define LAST_BUTE_NUM 4020
-// EXPECTED DONE STATUS
-
-// basic functionality works
-bool download_firmware_to_spiffs1(size_t *firmware_size) {
-
-	if (!firmware_size)
-		return false;
-
-	char url[128];
-	snprintf(url, sizeof(url), "%s%d", DOWNLOAD_FIRMWARE_JSON, LAST_BUTE_NUM);
-
-	ESP_LOGI(TAG, "Request URL: %s", url);
-
-	WalterModemRsp *rsp = new WalterModemRsp();
-	char *ctbuf = new char[CTBUF_SIZE]();
-	uint8_t *respBuf = new uint8_t[RESPBUF_SIZE]();
-
-	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
-						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, CTBUF_SIZE)) {
-		ESP_LOGE(TAG, "GET %s failed", url);
-		goto cleanup;
-	}
-
-	ESP_LOGI(TAG, "Waiting for response...");
-
-	for (int i = 0; i < 50; i++) {
-		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
-							  rsp)) {
-
-			ESP_LOGI(TAG, "HTTP: %d", rsp->data.httpResponse.httpStatus);
-			ESP_LOGI(TAG, "CT: %s", ctbuf);
-			ESP_LOGI(TAG, "Payload: %s", respBuf);
-
-			// тут JSON разбор chunk->len->status...
-
-			cJSON *root = cJSON_Parse((char *)respBuf);
-			if (!root) {
-				ESP_LOGE("OTA", "JSON parse error: cJSON_Parse  root");
-				goto cleanup;
-			}
-
-			// ===== Parse status =====
-			cJSON *js_status = cJSON_GetObjectItem(root, "status");
-			if (!js_status || !cJSON_IsString(js_status)) {
-				ESP_LOGE("OTA", "JSON parse error: no status field");
-				cJSON_Delete(root);
-				goto cleanup;
-			}
-
-			const char *status = js_status->valuestring;
-			ESP_LOGI("OTA", " status = %s ", status);
-
-			delete rsp;
-			delete[] ctbuf;
-			delete[] respBuf;
-			return true;
-		}
-		vTaskDelay(pdMS_TO_TICKS(100));
-	}
-
-cleanup:
-	delete rsp;
-	delete[] ctbuf;
-	delete[] respBuf;
-	return false;
-}
-
-#define RESBUF_SIZE_OTA 16300
-uint32_t last_byte = 0;
-// uint32_t ota_offset = 0;
-size_t downloaded = 0;
-
-bool download_firmware_ota(size_t *firmware_size) {
-	if (!firmware_size)
-		return false;
-	*firmware_size = 0;
-
-	const esp_partition_t *ota_part = esp_ota_get_next_update_partition(NULL);
-	if (!ota_part) {
-		ESP_LOGE(TAG, "No OTA partition");
-		return false;
-	}
-
-	esp_ota_handle_t ota_handle = 0;
-	if (esp_ota_begin(ota_part, OTA_SIZE_UNKNOWN, &ota_handle) != ESP_OK) {
-		ESP_LOGE(TAG, "esp_ota_begin failed");
-		return false;
-	}
-
-	char url[128];
-	uint32_t chunk_id = (last_byte != 0) ? last_byte : 0;
-	if (chunk_id == 0)
-		downloaded = 0;
-
-	bool ok = false;
-	const size_t total_size = 2 * 1024 * 1024;
-	size_t next_log = total_size / 5;
-
-	WalterModemRsp *rsp = new (std::nothrow) WalterModemRsp();
-	if (!rsp) {
-		ESP_LOGE(TAG, "no memory for rsp");
-		return false;
-	}
-
-	char *ctbuf = new (std::nothrow) char[CTBUF_SIZE];
-	if (!ctbuf) {
-		ESP_LOGE(TAG, "no memory for ctbuf");
-		delete rsp;
-		return false;
-	}
-
-	uint8_t *buf = (uint8_t *)heap_caps_malloc(
-		RESBUF_SIZE_OTA, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-	if (!buf) {
-		ESP_LOGE(TAG, "no memory for OTA buffer in PSRAM");
-		delete[] ctbuf; // если у тебя есть старый буфер
-		delete rsp;
-		return false;
-	}
-
-	while (true) {
-		memset(ctbuf, 0, CTBUF_SIZE);
-		snprintf(url, sizeof(url), "/fw/%lu", chunk_id);
-		ESP_LOGI(TAG, "Requesting chunk %lu", (unsigned long)chunk_id);
-
-		bool qok = false;
-		for (int i = 0; i < 5; i++) {
-			if (modem.httpQuery(PYTHON_SERVER_PROFILE, url,
-								WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf,
-								CTBUF_SIZE)) {
-				qok = true;
-				ESP_LOGI(TAG, "Query succeeded for chunk %lu",
-						 (unsigned long)chunk_id);
-				break;
-			}
-			ESP_LOGW(TAG, "Query attempt %d failed for chunk %lu", i + 1,
-					 (unsigned long)chunk_id);
-			vTaskDelay(pdMS_TO_TICKS(100));
-		}
-		if (!qok) {
-			ESP_LOGE(TAG, "Final query failed for %s", url);
-			break;
-		}
-
-		bool rok = false;
-		for (int i = 0; i < 500; i++) {
-			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, buf, RESBUF_SIZE_OTA,
-								  rsp)) {
-				uint16_t resp_len = rsp->data.httpResponse.contentLength;
-				if (resp_len < 5) {
-					ESP_LOGE(TAG, "Invalid resp_len");
-					goto cleanup;
-				}
-
-				uint8_t status = buf[0];
-				uint32_t chunk_len =
-					buf[1] | (buf[2] << 8) | (buf[3] << 16) | (buf[4] << 24);
-
-				if (chunk_len > resp_len - 5 ||
-					chunk_len > RESBUF_SIZE_OTA - 5) {
-					ESP_LOGE(TAG, "chunk_len mismatch");
-					goto cleanup;
-				}
-
-				if (status == 2) { // DONE
-					ok = true;
-					goto cleanup;
-				}
-				if (status == 3) { // ERROR
-					ESP_LOGE(TAG, "Server ERROR");
-					goto cleanup;
-				}
-				if (status != 1) {
-					ESP_LOGE(TAG, "Bad status %d", status);
-					goto cleanup;
-				}
-
-				// Лог с размером текущего чанка
-				ESP_LOGI(TAG, "Chunk %lu received, size %u bytes",
-						 (unsigned long)chunk_id, (unsigned)chunk_len);
-
-				uint8_t *data_ptr = buf + 5;
-				if (esp_ota_write(ota_handle, data_ptr, chunk_len) != ESP_OK) {
-					ESP_LOGE(TAG, "esp_ota_write failed");
-					goto cleanup;
-				}
-
-				*firmware_size += chunk_len;
-				downloaded += chunk_len;
-
-				if (downloaded >= next_log) {
-					ESP_LOGI(TAG, "Downloaded %u%% (%u bytes)",
-							 (unsigned)(downloaded * 100 / total_size),
-							 (unsigned)downloaded);
-					next_log += total_size / 20;
-				}
-
-				chunk_id++;
-				last_byte = chunk_id;
-				rok = true;
-				break;
-			}
-			if (i % 50 == 0)
-				ESP_LOGI(TAG, "Waiting for ring, attempt %d for chunk %lu", i,
-						 (unsigned long)chunk_id);
-			vTaskDelay(pdMS_TO_TICKS(20));
-		}
-		if (!rok) {
-			ESP_LOGE(TAG, "Timeout waiting for chunk %lu",
-					 (unsigned long)chunk_id);
-			break;
-		}
-	}
-
-cleanup:
-	if (esp_ota_end(ota_handle) != ESP_OK) {
-		ESP_LOGE(TAG, "esp_ota_end failed");
-		ok = false;
-	}
-
-	ESP_LOGI(TAG, "OTA finished, %u bytes", (unsigned)downloaded);
-	delete[] buf;
-	delete[] ctbuf;
-	delete rsp;
-
-	return ok;
-}
-// #define GET_SHA256_FIRMWARE "/firmware_sha"
-/*bool verify_updates() {
-	// --- все объекты объявлены в начале ---
-	char sha_server[65]{};
-	char sha_calc_hex[65]{};
-	uint8_t sha_bin[32]{};
-	uint8_t *read_buf = nullptr;
-	WalterModemRsp *rsp = nullptr;
-	char *ctbuf = nullptr;
-	uint8_t *buf = nullptr;
-	mbedtls_sha256_context sha_ctx;
-	const esp_partition_t *ota_part = nullptr;
-	const size_t read_buf_size = 1024;
-	size_t offset = 0;
-	bool success = false;
-	uint16_t resp_len;
-
-	mbedtls_sha256_init(&sha_ctx);
-
-	// --- выделение памяти ---
-	rsp = (WalterModemRsp *)heap_caps_malloc(
-		sizeof(WalterModemRsp), MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
-	if (!rsp) {
-		ESP_LOGE(TAG, "no memory for rsp");
-		goto fail;
-	}
-
-	ctbuf = (char *)heap_caps_malloc(CTBUF_SIZE,
-									 MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
-	if (!ctbuf) {
-		ESP_LOGE(TAG, "no memory for ctbuf");
-		goto fail;
-	}
-
-	buf = (uint8_t *)heap_caps_malloc(RESBUF_SIZE_OTA,
-									  MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
-	if (!buf) {
-		ESP_LOGE(TAG, "no memory for OTA buffer");
-		goto fail;
-	}
-
-	// --- получить SHA с сервера ---
-	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, GET_SHA256_FIRMWARE,
-						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, CTBUF_SIZE)) {
-		ESP_LOGE(TAG, "Failed to get SHA from server");
-		goto fail;
-	}
-
-	if (!modem.httpDidRing(PYTHON_SERVER_PROFILE, buf, RESBUF_SIZE_OTA, rsp)) {
-		ESP_LOGE(TAG, "Failed to receive SHA response");
-		goto fail;
-	}
-
-	resp_len = rsp->data.httpResponse.contentLength;
-	if (resp_len <= 0 || resp_len >= sizeof(sha_server)) {
-		ESP_LOGE(TAG, "Invalid SHA length");
-		goto fail;
-	}
-
-	memcpy(sha_server, buf, resp_len);
-	sha_server[resp_len] = '\0';
-	ESP_LOGI(TAG, "Server SHA: %s", sha_server);
-
-	// --- OTA partition ---
-	ota_part = esp_ota_get_next_update_partition(nullptr);
-	if (!ota_part) {
-		ESP_LOGE(TAG, "No OTA partition found");
-		goto fail;
-	}
-
-	if (mbedtls_sha256_starts(&sha_ctx, 0) != 0) {
-		ESP_LOGE(TAG, "SHA init failed");
-		goto fail;
-	}
-
-	read_buf = (uint8_t *)heap_caps_malloc(read_buf_size,
-										   MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
-	if (!read_buf) {
-		ESP_LOGE(TAG, "no memory for read buffer");
-		goto fail;
-	}
-
-	// --- подсчет SHA ---
-	offset = 0;
-	while (offset < ota_part->size) {
-		size_t to_read = (ota_part->size - offset > read_buf_size)
-							 ? read_buf_size
-							 : (ota_part->size - offset);
-		if (esp_partition_read(ota_part, offset, read_buf, to_read) != ESP_OK) {
-			ESP_LOGE(TAG, "Failed to read OTA partition");
-			goto fail;
-		}
-		if (mbedtls_sha256_update(&sha_ctx, read_buf, to_read) != 0) {
-			ESP_LOGE(TAG, "SHA update failed");
-			goto fail;
-		}
-		offset += to_read;
-	}
-
-	if (mbedtls_sha256_finish(&sha_ctx, sha_bin) != 0) {
-		ESP_LOGE(TAG, "SHA finish failed");
-		goto fail;
-	}
-
-	// --- конвертация в hex ---
-	for (int i = 0; i < 32; i++) {
-		sprintf(sha_calc_hex + i * 2, "%02x", sha_bin[i]);
-	}
-	ESP_LOGI(TAG, "Calculated SHA: %s", sha_calc_hex);
-
-	// --- сравнение SHA ---
-	if (strcasecmp(sha_server, sha_calc_hex) != 0) {
-		ESP_LOGE(TAG, "SHA mismatch! Update rejected");
-		goto fail;
-	}
-
-	// --- установка новой прошивки ---
-	if (esp_ota_set_boot_partition(ota_part) != ESP_OK) {
-		ESP_LOGE(TAG, "Failed to set boot partition");
-		goto fail;
-	}
-
-	ESP_LOGI(TAG, "SHA verified, ready to reboot into new firmware");
-	success = true;
-	esp_restart();
-
-fail:
-	if (read_buf)
-		heap_caps_free(read_buf);
-	if (buf)
-		heap_caps_free(buf);
-	if (ctbuf)
-		heap_caps_free(ctbuf);
-	if (rsp)
-		heap_caps_free(rsp);
-	mbedtls_sha256_free(&sha_ctx);
-
-	return success;
-}*/
-
-bool install_firmware(uint8_t *zip_buf, size_t zip_size) {
-
-	mz_zip_archive zip;
-	memset(&zip, 0, sizeof(zip));
-	if (!mz_zip_reader_init_mem(&zip, zip_buf, zip_size, 0)) {
-		ESP_LOGE(TAG, "Failed to init ZIP reader");
-		return false;
-	}
-
-	void *bin_data = NULL;
-	size_t bin_size = 0;
-	char filename[64];
-
-	int num_files = (int)mz_zip_reader_get_num_files(&zip);
-	ESP_LOGI(TAG, "ZIP contains %d files", num_files);
-
-	for (int i = 0; i < num_files; i++) {
-		mz_zip_reader_get_filename(&zip, i, filename, sizeof(filename));
-
-		size_t fn_len = strlen(filename);
-		size_t suffix_len = strlen(FIRMWARE_FILENAME_SUFFIX);
-
-		if (fn_len > suffix_len && strcmp(filename + fn_len - suffix_len,
-										  FIRMWARE_FILENAME_SUFFIX) == 0) {
-
-			bin_data = mz_zip_reader_extract_to_heap(&zip, i, &bin_size, 0);
-			ESP_LOGI(TAG, "Extracted firmware file: %s (%u bytes)", filename,
-					 (unsigned)bin_size);
-			break;
-		}
-	}
-
-	mz_zip_reader_end(&zip);
-
-	if (!bin_data || bin_size == 0) {
-		ESP_LOGE(TAG, "Firmware file not found or empty in ZIP");
-		return false;
-	}
-
-	const esp_partition_t *ota_partition =
-		esp_ota_get_next_update_partition(NULL);
-	if (!ota_partition) {
-		ESP_LOGE(TAG, "No OTA partition found");
-		free(bin_data);
-		return false;
-	}
-
-	if (bin_size > ota_partition->size) {
-		ESP_LOGE(TAG, "Firmware too large: %u > %u", (unsigned)bin_size,
-				 (unsigned)ota_partition->size);
-		free(bin_data);
-		return false;
-	}
-
-	esp_ota_handle_t ota_handle;
-	if (esp_ota_begin(ota_partition, bin_size, &ota_handle) != ESP_OK) {
-		ESP_LOGE(TAG, "esp_ota_begin failed");
-		free(bin_data);
-		return false;
-	}
-
-	if (esp_ota_write(ota_handle, bin_data, bin_size) != ESP_OK) {
-		ESP_LOGE(TAG, "esp_ota_write failed");
-		esp_ota_end(ota_handle);
-		free(bin_data);
-		return false;
-	}
-
-	free(bin_data);
-
-	if (esp_ota_end(ota_handle) != ESP_OK) {
-		ESP_LOGE(TAG, "esp_ota_end failed");
-		return false;
-	}
-
-	if (esp_ota_set_boot_partition(ota_partition) != ESP_OK) {
-		ESP_LOGE(TAG, "esp_ota_set_boot_partition failed");
-		return false;
-	}
-
-	return true;
-}
-
 #define UPDATES_FLAG_RESPONSE_BUF_SIZE 20
-enum Check_server_status_t check_server_for_update() {
+enum OTA_Server_return_t lte_check_ota_updates(void) {
 
-	enum Check_server_status_t ret = UNDEFINED;
+	enum OTA_Server_return_t ret = UNDEFINED;
 	ESP_LOGI(TAG, "Checking server for firmware update...");
 
 	WalterModemRsp *rsp = new WalterModemRsp;
@@ -1042,24 +492,28 @@ enum Check_server_status_t check_server_for_update() {
 	return ret;
 }
 
-void lte_http_sender_task(void *arg) {
-	ESP_LOGI(TAG, "http_sender_task start");
-	lte_http_rest_with_url();
+void lte_sender_task(void *arg) {
+
+	while (true) {
+		lte_send_pump_telemetry();
+		vTaskDelay(1000); // ЧАСТОТА ДИСКРЕТИЗАЦИИ
+	}
+
 	vTaskDelete(NULL);
 }
 
-int run_lte_http_task(void) {
-	BaseType_t xReturned = xTaskCreate(
-		lte_http_sender_task, "lte_http_sender_task", 8192, NULL, 5, NULL);
+int start_lte_sender_task(void) {
+	BaseType_t xReturned =
+		xTaskCreate(lte_sender_task, "lte_sender_task", 8192, NULL, 5, NULL);
 	if (xReturned != pdPASS) {
-		ESP_LOGE(TAG, "Failed to create HTTP http_sender_task %d", xReturned);
+		ESP_LOGE(TAG, "Failed to create lte_sender_task %d", xReturned);
 		return 1;
 	}
 
 	return 0;
 }
 
-extern "C" bool lte_main() {
+extern "C" bool lte_init() {
 	ESP_LOGI(TAG, "WalterModem http example v1.0.0");
 	esp_read_mac(dataBuf, ESP_MAC_WIFI_STA);
 	ESP_LOGI(TAG, "Walter's MAC is: %02X:%02X:%02X:%02X:%02X:%02X", dataBuf[0],
@@ -1092,9 +546,6 @@ extern "C" bool lte_main() {
 		return false;
 	}
 
-	/*xTaskCreate(check_ota_updates_task, "check_ota_updates_task", 8192,
-	   NULL, 5, NULL);*/
-
 	if (!modem.httpConfigProfile(THINGSBOARD_PROFILE,
 								 LTE_THINGSBOARD_SERVER_NAME,
 								 LTE_THINGSBOARD_SERVER_PORT)) {
@@ -1103,6 +554,10 @@ extern "C" bool lte_main() {
 	}
 
 	ESP_LOGI(TAG, "LTE modem initialized and HTTP profile configured");
+
+	start_lte_sender_task();
+
+	lte_get_all_server_data();
 
 	return true;
 }

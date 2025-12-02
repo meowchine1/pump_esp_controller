@@ -7,9 +7,10 @@ file(GLOB_RECURSE SRC_UI "ui/*.c")
 
 set(requires
  
-	my_ble_wifi_coex
-	my_http
-	lte_http 
+	my_ble
+	my_ota
+	my_wifi
+	my_lte 
 	my_nvs
 	common_types
 	#esp_stubs 
@@ -24,7 +25,7 @@ set(requires
     lvgl__lvgl
     espressif__esp_lvgl_port 
     vitoralho__lvgl_esp32_drivers
-    dptechnics__walter-modem
+    #dptechnics__walter-modem
 )
 
 idf_build_get_property(target IDF_TARGET)

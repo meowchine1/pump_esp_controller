@@ -32,7 +32,7 @@ void init_timezone_texas_central(void);
 
 #define POSITION_VAL(VAL)     (__CLZ(__RBIT(VAL)))
  
-extern void utc_update(uint32_t UnixTime);
+ void utc_update(uint32_t UnixTime);
 #ifdef __cplusplus
 }
 #endif

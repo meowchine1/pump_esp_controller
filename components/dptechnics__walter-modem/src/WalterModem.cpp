@@ -977,6 +977,20 @@ void WalterModem::_loadRTCPdpContextSet(WalterModemPDPContext *_pdpCtxSetRTC)
 
 WalterModemBuffer *WalterModem::_getFreeBuffer(void)
 {
+    /*
+    _bufferPool = (WalterModemBuffer*) heap_caps_malloc(
+        sizeof(WalterModemBuffer) * WALTER_MODEM_BUFFER_POOL_SIZE,
+        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+
+assert(_bufferPool != nullptr);
+
+// Инициализация
+for (int i = 0; i < WALTER_MODEM_BUFFER_POOL_SIZE; i++) {
+    _bufferPool[i].size = 0;
+    _bufferPool[i].free = true;
+    memset(_bufferPool[i].data, 0, WALTER_MODEM_RSP_BUF_SIZE);
+}
+    */
     WalterModemBuffer *chosenBuf = NULL;
 
     for (int i = 0; i < WALTER_MODEM_BUFFER_POOL_SIZE; ++i) {
@@ -1037,7 +1051,8 @@ void WalterModem::_queueRxBuffer()
         if (_parserData.buf->size > 0) {
             WalterModemTaskQueueItem qItem = {};
             qItem.rsp = _parserData.buf;
-            //ESP_LOGV("WalterParser", "Queued the buffer (size: %u bytes)", _parserData.buf->size);
+            // ESP_LOGV("WalterParser", "Queued the buffer (size: %u bytes)",
+            // _parserData.buf->size);
             if (xQueueSend(_taskQueue.handle, &qItem, 0) != pdTRUE) {
                 /*
                  * When we can not send the buffer to the queue we release it immediately and thus
@@ -1045,7 +1060,7 @@ void WalterModem::_queueRxBuffer()
                  * consumer.
                  */
                 _parserData.buf->free = true;
-                //ESP_LOGW("WalterParser", "unable to queue the buffer");
+                // ESP_LOGW("WalterParser", "unable to queue the buffer");
             }
         }
 
@@ -1071,7 +1086,7 @@ bool WalterModem::_checkPayloadComplete()
         &_parserData.buf->data[_receivedPayloadSize], _parserData.buf->size, "\r\nOK\r\n", 6);
 
     if (resultPos && _parserData.buf->size >= _receivedPayloadSize) {
-        //ESP_LOGI("WalterParser", "payload completed (OK)");
+        // ESP_LOGI("WalterParser", "payload completed (OK)");
 
         _parserData.buf->size -= 6;
         _queueRxBuffer();
@@ -1086,7 +1101,7 @@ bool WalterModem::_checkPayloadComplete()
         &_parserData.buf->data[_receivedPayloadSize], _parserData.buf->size, "\r\nERROR\r\n", 9);
 
     if (resultPos && _parserData.buf->size >= _receivedPayloadSize) {
-        //ESP_LOGI("WalterParser", "payload received error (ERROR)");
+        // ESP_LOGI("WalterParser", "payload received error (ERROR)");
         _parserData.buf->size -= 9;
         _queueRxBuffer();
         _resetParseRxFlags();
@@ -1125,7 +1140,8 @@ bool WalterModem::_expectingPayload()
     // Check for "+SQNSRECV: "
     if (strncmp((const char *)_parserData.buf, "+SQNSRECV: ", strlen("+SQNSRECV: ")) == 0) {
         // Check for "+SQNSRECV: <ignored>,<length>"
-        if (sscanf((const char *)_parserData.buf, "+SQNSRECV: %*d,%d", &_receivedPayloadSize) != 1) {
+        if (sscanf((const char *)_parserData.buf, "+SQNSRECV: %*d,%d", &_receivedPayloadSize) !=
+            1) {
             // Fall back to the expected payload size if the length could not be found.
             _receivedPayloadSize = _expectedPayloadSize;
         }
@@ -1133,9 +1149,15 @@ bool WalterModem::_expectingPayload()
     }
 
     // Check for "+SQNSMQTTRCVMESSAGE: "
-    if (strncmp((const char *)_parserData.buf, "+SQNSMQTTRCVMESSAGE: ", strlen("+SQNSMQTTRCVMESSAGE: ")) == 0) {
+    if (strncmp(
+            (const char *)_parserData.buf,
+            "+SQNSMQTTRCVMESSAGE: ",
+            strlen("+SQNSMQTTRCVMESSAGE: ")) == 0) {
         // Check for "+SQNSMQTTRCVMESSAGE=0,<ignored>,<length>"
-        if (sscanf((const char *)_parserData.buf, "+SQNSMQTTRCVMESSAGE=0,%*[^,],%d", &_receivedPayloadSize) != 1) {
+        if (sscanf(
+                (const char *)_parserData.buf,
+                "+SQNSMQTTRCVMESSAGE=0,%*[^,],%d",
+                &_receivedPayloadSize) != 1) {
             // Fall back to the expected payload size if the length could not be found.
             _receivedPayloadSize = _expectedPayloadSize;
         }
@@ -1145,8 +1167,14 @@ bool WalterModem::_expectingPayload()
     // Check for "+SQNCOAPRCV: "
     if (strncmp((const char *)_parserData.buf, "+SQNCOAPRCV: ", strlen("+SQNCOAPRCV: ")) == 0) {
         // Check for "+SQNCOAPRCV: <ignored>,<length>"
-        if (sscanf((const char *)_parserData.buf, "+SQNCOAPRCV: %*d,%*d,,%*d,%*d,%*d,%d", &_receivedPayloadSize) != 1 &&
-            sscanf((const char *)_parserData.buf, "+SQNCOAPRCV: %*d,%*d,%*[^,],%*d,%*d,%*d,%d", &_receivedPayloadSize) != 1) {
+        if (sscanf(
+                (const char *)_parserData.buf,
+                "+SQNCOAPRCV: %*d,%*d,,%*d,%*d,%*d,%d",
+                &_receivedPayloadSize) != 1 &&
+            sscanf(
+                (const char *)_parserData.buf,
+                "+SQNCOAPRCV: %*d,%*d,%*[^,],%*d,%*d,%*d,%d",
+                &_receivedPayloadSize) != 1) {
             // Fall back to the expected payload size if the length could not be found.
             _receivedPayloadSize = _expectedPayloadSize;
         }
@@ -1187,7 +1215,7 @@ void WalterModem::_parseRxData(char *rxData, size_t len)
     bool hasTripleChevron =
         memmem(dataStart, dataLen, "<<<", 3) != nullptr; /* <<< is the start of the HTTP response */
 
-    if (_foundCRLF || CRLFPos > 0 || hasTripleChevron) { 
+    if (_foundCRLF || CRLFPos > 0 || hasTripleChevron) {
         if (_receivingPayload || hasTripleChevron) {
             /* We are receiving more payload data*/
             _receivingPayload = true;
@@ -1198,7 +1226,7 @@ void WalterModem::_parseRxData(char *rxData, size_t len)
             /* We have received a full message!*/
             _addATBytesToBuffer(dataStart, CRLFPos);
 
-            if(_expectingPayload()) {
+            if (_expectingPayload()) {
                 /* We are expecting payload data to be received after this */
                 _receivingPayload = true;
             }
@@ -1219,10 +1247,9 @@ void WalterModem::_parseRxData(char *rxData, size_t len)
             }
         }
     } else if (dataLen > 0) {
-
         _addATBytesToBuffer(dataStart, dataLen);
 
-        #pragma region PROMPT
+#pragma region PROMPT
         /* We are receiving a partial message or a data PROMPT*/
         bool dataPrompt = (_parserData.buf->size >= 2)
             ? (_parserData.buf->data[0] == '>' && _parserData.buf->data[1] == ' ')
@@ -1237,8 +1264,8 @@ void WalterModem::_parseRxData(char *rxData, size_t len)
             _queueRxBuffer();
             _resetParseRxFlags();
         }
-        #pragma endregion
-    } 
+#pragma endregion
+    }
 }
 
 #ifdef ARDUINO
@@ -1489,9 +1516,14 @@ TickType_t WalterModem::_processQueueCmd(WalterModemCmd *cmd, bool queueError)
             bool timedOut = diff >= WALTER_MODEM_CMD_TIMEOUT_TICKS;
             if (timedOut || cmd->state == WALTER_MODEM_CMD_STATE_RETRY_AFTER_ERROR) {
                 if (timedOut) {
-                    ESP_LOGW(TAG, "Command time-out (TX) Attempt %u of %u", cmd->attempt, cmd->maxAttempts);
+                    ESP_LOGW(
+                        TAG,
+                        "Command time-out (TX) Attempt %u of %u",
+                        cmd->attempt,
+                        cmd->maxAttempts);
                 } else {
-                    ESP_LOGW(TAG, "Command ERROR (TX) Attempt %u of %u", cmd->attempt, cmd->maxAttempts);
+                    ESP_LOGW(
+                        TAG, "Command ERROR (TX) Attempt %u of %u", cmd->attempt, cmd->maxAttempts);
                 }
                 _resetParseRxFlags();
                 if (cmd->attempt >= cmd->maxAttempts) {
@@ -2533,27 +2565,27 @@ void WalterModem::_processQueueRsp(WalterModemCmd *cmd, WalterModemBuffer *buff)
             }
         }
 
-        if(commaPos) {
+        if (commaPos) {
             *commaPos = '\0';
             messageIdStr = start;
             start = ++commaPos;
             commaPos = strchr(commaPos, ',');
         }
 
-        if(commaPos) {
+        if (commaPos) {
             *commaPos = '\0';
             start = ++commaPos;
             commaPos = strchr(commaPos, ',');
         }
 
-        if(commaPos) {
+        if (commaPos) {
             *commaPos = '\0';
             sendTypeStr = start;
             start = ++commaPos;
             commaPos = strchr(commaPos, ',');
         }
 
-        if(commaPos) {
+        if (commaPos) {
             *commaPos = '\0';
             reqRspCodeRawStr = start;
             lengthStr = commaPos + 1;
@@ -2567,7 +2599,7 @@ void WalterModem::_processQueueRsp(WalterModemCmd *cmd, WalterModemBuffer *buff)
 
             /* store ring in ring list for this coap context */
             uint8_t ringIdx;
-            for(ringIdx = 0; ringIdx < WALTER_MODEM_COAP_MAX_PENDING_RINGS; ringIdx++) {
+            for (ringIdx = 0; ringIdx < WALTER_MODEM_COAP_MAX_PENDING_RINGS; ringIdx++) {
                 if (!_coapContextSet[profileId].rings[ringIdx].messageId) {
                     break;
                 }
@@ -2584,7 +2616,7 @@ void WalterModem::_processQueueRsp(WalterModemCmd *cmd, WalterModemBuffer *buff)
                 return;
             }
 
-            if(!_coapContextSet[profileId].rings[ringIdx].messageId) {
+            if (!_coapContextSet[profileId].rings[ringIdx].messageId) {
                 _coapContextSet[profileId].rings[ringIdx].messageId = messageId;
                 _coapContextSet[profileId].rings[ringIdx].sendType = sendType;
                 _coapContextSet[profileId].rings[ringIdx].methodRsp =
@@ -2595,29 +2627,29 @@ void WalterModem::_processQueueRsp(WalterModemCmd *cmd, WalterModemBuffer *buff)
         }
     }
 
-    else if(_buffStartsWith(buff, "+SQNCOAPCONNECTED: ")) {
+    else if (_buffStartsWith(buff, "+SQNCOAPCONNECTED: ")) {
         const char *rspStr = _buffStr(buff);
         char *commaPos = strchr(rspStr, ',');
-        if(commaPos) {
+        if (commaPos) {
             *commaPos = '\0';
         }
 
         uint8_t profileId = atoi(rspStr + _strLitLen("+SQNCOAPCONNECTED: "));
 
-        if(profileId < WALTER_MODEM_MAX_COAP_PROFILES) {
+        if (profileId < WALTER_MODEM_MAX_COAP_PROFILES) {
             _coapContextSet[profileId].connected = true;
             _dispatchEvent(WALTER_MODEM_COAP_EVENT_CONNECTED, profileId);
         }
     } else if (_buffStartsWith(buff, "+SQNCOAPCLOSED: ")) {
         const char *rspStr = _buffStr(buff);
         char *commaPos = strchr(rspStr, ',');
-        if(commaPos) {
+        if (commaPos) {
             *commaPos = '\0';
         }
 
         uint8_t profileId = atoi(rspStr + _strLitLen("+SQNCOAPCLOSED: "));
 
-        if(profileId < WALTER_MODEM_MAX_COAP_PROFILES) {
+        if (profileId < WALTER_MODEM_MAX_COAP_PROFILES) {
             _coapContextSet[profileId].connected = false;
             /* Clear all pending rings on connection close */
             memset(_coapContextSet[profileId].rings, 0, sizeof(_coapContextSet[profileId].rings));
@@ -2629,24 +2661,24 @@ void WalterModem::_processQueueRsp(WalterModemCmd *cmd, WalterModemBuffer *buff)
 
 #pragma region SOCKETS
 #if CONFIG_WALTER_MODEM_ENABLE_SOCKETS
-    if(_buffStartsWith(buff, "+SQNSH: ")) {
+    if (_buffStartsWith(buff, "+SQNSH: ")) {
         const char *rspStr = _buffStr(buff);
         int sockId = atoi(rspStr + _strLitLen("+SQNSH: "));
 
         WalterModemSocket *sock = _socketGet(sockId);
 
-        if(sock) {
+        if (sock) {
             _socketRelease(sock);
             _dispatchEvent(WALTER_MODEM_SOCKET_EVENT_DISCONNECTED, sock->id, 0, nullptr);
-#ifdef CONFIG_WALTER_MODEM_ENABLE_BLUECHERRY
-            if(sockId == _blueCherry.bcSocketId) {
+    #ifdef CONFIG_WALTER_MODEM_ENABLE_BLUECHERRY
+            if (sockId == _blueCherry.bcSocketId) {
                 _blueCherrySocketEventHandler(WALTER_MODEM_SOCKET_EVENT_DISCONNECTED, 0, nullptr);
             }
-#endif
+    #endif
         }
     }
 
-    if(_buffStartsWith(buff, "+SQNSRING: ")) {
+    if (_buffStartsWith(buff, "+SQNSRING: ")) {
         const char *rspStr = _buffStr(buff);
         char *start = (char *)rspStr + _strLitLen("+SQNSRING: ");
         int sockId = atoi(start);
@@ -2662,17 +2694,15 @@ void WalterModem::_processQueueRsp(WalterModemCmd *cmd, WalterModemBuffer *buff)
         }
         WalterModemEventHandler *handler = _eventHandlers + WALTER_MODEM_EVENT_TYPE_SOCKET;
         if (handler->socketHandler != nullptr
-#ifdef CONFIG_WALTER_MODEM_ENABLE_BLUECHERRY
+    #ifdef CONFIG_WALTER_MODEM_ENABLE_BLUECHERRY
             || _blueCherry.bcSocketId != 0
-#endif
+    #endif
         ) {
             WalterModemSocketRing ring{};
             ring.profileId = sockId;
             ring.ringSize = dataReceived;
             sock->dataAvailable += dataReceived;
-            if (xQueueSend(_ringQueue.handle,&ring,0))
-            {
-
+            if (xQueueSend(_ringQueue.handle, &ring, 0)) {
             }
         } else {
             sock->dataAvailable += dataReceived;
@@ -3037,7 +3067,7 @@ bool WalterModem::_processOtaChunkEvent(uint8_t *data, uint16_t len)
         ESP_LOGD(TAG, "OTA: cancelled because empty chunk or chunk beyond update size");
         /**
          * TODO: Replace hard reset with immediate response to bluecherry that OTA was aborted.
-         * 
+         *
          * Reason for hard reset: The cloud will continue to send OTA data and assume it
          * completes successfully unless the connection is aborted.
          */
@@ -3481,8 +3511,7 @@ void WalterModem::_sleepPrepare()
 #endif
 
 #if CONFIG_WALTER_MODEM_ENABLE_SOCKETS
- memcpy(
-        _socketCtxSetRTC, _socketSet, WALTER_MODEM_MAX_SOCKETS * sizeof(WalterModemSocket));
+    memcpy(_socketCtxSetRTC, _socketSet, WALTER_MODEM_MAX_SOCKETS * sizeof(WalterModemSocket));
 #endif
 
 #if CONFIG_WALTER_MODEM_ENABLE_BLUECHERRY
@@ -3513,8 +3542,7 @@ void WalterModem::_sleepWakeup()
     }
 
 #if CONFIG_WALTER_MODEM_ENABLE_SOCKETS
- memcpy(
-        _socketSet, _socketCtxSetRTC, WALTER_MODEM_MAX_SOCKETS * sizeof(WalterModemSocket));
+    memcpy(_socketSet, _socketCtxSetRTC, WALTER_MODEM_MAX_SOCKETS * sizeof(WalterModemSocket));
 #endif
 
 #if CONFIG_WALTER_MODEM_ENABLE_BLUECHERRY
@@ -3565,7 +3593,7 @@ bool WalterModem::begin(uart_port_t uartNo, uint16_t watchdogTimeout)
         sizeof(WalterModemTaskQueueItem),
         _taskQueue.mem,
         &(_taskQueue.memHandle));
-    
+
     _ringQueue.handle = xQueueCreateStatic(
         WALTER_MODEM_MAX_SOCKET_RINGS,
         sizeof(WalterModemSocketRing),
@@ -3584,10 +3612,10 @@ bool WalterModem::begin(uart_port_t uartNo, uint16_t watchdogTimeout)
     _uart->setPins(
         WALTER_MODEM_PIN_RX, WALTER_MODEM_PIN_TX, WALTER_MODEM_PIN_CTS, WALTER_MODEM_PIN_RTS);
 
-    _uart->setHwFlowCtrlMode(UART_HW_FLOWCTRL_CTS_RTS,UART_BUF_THRESHOLD);
+    _uart->setHwFlowCtrlMode(UART_HW_FLOWCTRL_CTS_RTS, UART_BUF_THRESHOLD);
     _uart->onReceive(_handleRxData);
 #else
-    //the initialization is done this way because otherwise we get warnings
+    // the initialization is done this way because otherwise we get warnings
 
     uart_config_t uart_config = {};
     uart_config.baud_rate = WALTER_MODEM_BAUD;
@@ -3618,7 +3646,6 @@ bool WalterModem::begin(uart_port_t uartNo, uint16_t watchdogTimeout)
         &_rxTaskBuf,
         0);
 
-    
 #endif
 /* the queueProcessingTask cannot be on the same level as the UART task otherwise a modem freeze can
  * occur */
@@ -3643,7 +3670,7 @@ bool WalterModem::begin(uart_port_t uartNo, uint16_t watchdogTimeout)
         &_queueTaskBuf,
         0);
 #endif
-    #if CONFIG_WALTER_MODEM_ENABLE_SOCKETS
+#if CONFIG_WALTER_MODEM_ENABLE_SOCKETS
     _queueTask = xTaskCreateStaticPinnedToCore(
         _ringQueueProcessingTask,
         "ringQueueProcessingTask",
@@ -3653,7 +3680,7 @@ bool WalterModem::begin(uart_port_t uartNo, uint16_t watchdogTimeout)
         _ringQueueTaskStack,
         &_ringQueueTaskBuf,
         0);
-    #endif
+#endif
     esp_sleep_wakeup_cause_t wakeupReason;
     wakeupReason = esp_sleep_get_wakeup_cause();
 

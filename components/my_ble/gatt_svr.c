@@ -15,7 +15,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "gatt_svr.h"
+#include "../my_ble/gatt_svr.h"
+
 #include "esp_log.h"
 #include "host/ble_hs.h"
 #include "host/ble_uuid.h"
