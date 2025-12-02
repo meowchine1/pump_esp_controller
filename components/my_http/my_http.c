@@ -51,6 +51,7 @@ extern bool http_data_ready;*/
 #define PORT_POST 80
 extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb, TorqueNm;
 extern uint32_t TimeStamp;
+extern uint32_t DALLASKEY;
 extern uint32_t ElongTime;
 extern float MaxLflow;
 extern uint8_t mac[6]; 
@@ -254,7 +255,7 @@ void get_http_pump_data(char *payload, size_t payload_size) {
     // Формируем JSON-строку
     snprintf(payload, payload_size,
              "{\"ID\":\"%s\",\"F\":%.2f,\"P\":%d,\"To\":%d,"
-             "\"Tm\":%d,\"Tb\":%.2f,\"Nm\":%.2f,\"U\":%d,\"t\":%.2f,\"UTC\":%lu}",
+             "\"Tm\":%d,\"Tb\":%.2f,\"Nm\":%.2f,\"U\":%d,\"t\":%.2f,\"UTC\":%lu,\"DS\":%08lX}",
              mac_value,
              MaxLflow,
              MaxPressure,
@@ -264,7 +265,8 @@ void get_http_pump_data(char *payload, size_t payload_size) {
              (float)TorqueNm,                      // мН·м → Н·м
              MaxV,
              (float)ElongTime / 1000.0f,          // мс → сек
-             (unsigned long)TimeStamp);
+             (unsigned long)TimeStamp,
+             (unsigned long)DALLASKEY);
 }
 
 static void http_rest_with_url(void) {
@@ -287,7 +289,7 @@ static void http_rest_with_url(void) {
 
 	esp_http_client_set_header(client, "Content-Type", "application/json");
 
-	char body[128];
+	char body[150];
 	get_http_pump_data(body, sizeof(body));
 	ESP_LOGI(TAG, "HTTP body: %s", body);
 	esp_http_client_set_post_field(client, body, strlen(body));
