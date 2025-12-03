@@ -219,6 +219,9 @@ bool lteConnect() {
 
 #define CTBUF_SIZE 32
 #define RESPBUF_SIZE 1024
+
+static std::unique_ptr<server_data_t>
+	g_server_data; // глобальное хранилище данных сервера
 bool lte_get_all_server_data(void) {
 	// server_data на куче (RAII)
 	auto server_data = std::make_unique<server_data_t>();
@@ -226,7 +229,6 @@ bool lte_get_all_server_data(void) {
 		ESP_LOGE(TAG, "No memory for server_data");
 		return false;
 	}
-	// нули гарантируем
 	memset(server_data.get(), 0, sizeof(server_data_t));
 
 	// Получаем MAC
@@ -242,7 +244,7 @@ bool lte_get_all_server_data(void) {
 	snprintf(url, sizeof(url), "%s%s", GET_STR_WALTER, mac_value);
 	ESP_LOGI(TAG, "Request URL: %s", url);
 
-	WalterModemRsp rsp{}; // обычно небольшая структура — оставляем на стеке
+	WalterModemRsp rsp{};		  // оставляем на стеке (маленькая)
 	char ctbuf[CTBUF_SIZE] = {0}; // небольшой буфер — на стеке
 
 	// Большой ответный буфер в SPIRAM (fallback -> internal)
@@ -256,7 +258,6 @@ bool lte_get_all_server_data(void) {
 			return false;
 		}
 	}
-	// Обнулим/защитим
 	memset(respBuf, 0, RESPBUF_SIZE);
 
 	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
@@ -271,121 +272,124 @@ bool lte_get_all_server_data(void) {
 	short attempts = 50;
 	bool ok = false;
 
-	// Утилита для копирования строк в server_data (безопасно)
-	auto copy_to_field = [&](const char *json_name, char *dest,
-							 size_t dest_size) {
-		cJSON *item = cJSON_GetObjectItem(
-			nullptr, json_name); // placeholder; overwritten below
-		// We'll actually call this lambda with explicit item retrieval
-	};
-
 	while (attempts--) {
-		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
-							  &rsp)) {
-			ESP_LOGI(TAG, "status code: %d", rsp.data.httpResponse.httpStatus);
-			ESP_LOGI(TAG, "content type: %s", ctbuf);
+		if (!modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
+							   &rsp)) {
+			vTaskDelay(pdMS_TO_TICKS(50));
+			continue;
+		}
 
-			// гарантируем null-termination
-			respBuf[RESPBUF_SIZE - 1] = '\0';
+		ESP_LOGI(TAG, "status code: %d", rsp.data.httpResponse.httpStatus);
+		ESP_LOGI(TAG, "content type: %s", ctbuf);
 
-			ESP_LOGI(TAG, "response: %s", (char *)respBuf);
+		// гарантируем null-termination
+		respBuf[RESPBUF_SIZE - 1] = '\0';
+		ESP_LOGI(TAG, "response: %s", (char *)respBuf);
 
-			cJSON *root = cJSON_Parse((char *)respBuf);
-			if (!root) {
-				ESP_LOGE(TAG, "JSON parse failed");
-				heap_caps_free(respBuf);
-				return false;
+		cJSON *root = cJSON_Parse((char *)respBuf);
+		if (!root) {
+			ESP_LOGE(TAG, "JSON parse failed");
+			heap_caps_free(respBuf);
+			return false;
+		}
+
+		// Лямбда для безопасного копирования одного поля из root в буфер
+		auto COPY_STR_FIELD = [&](const char *json_name, char *dest,
+								  size_t dest_size) {
+			cJSON *item = cJSON_GetObjectItem(root, json_name);
+			if (item && cJSON_IsString(item)) {
+				strncpy(dest, item->valuestring, dest_size - 1);
+				dest[dest_size - 1] = '\0';
+			} else {
+				dest[0] = '\0';
 			}
+		};
 
-			// Лямбда для безопасного копирования одного поля из root в буфер
-			auto COPY_STR_FIELD = [&](const char *json_name, char *dest,
-									  size_t dest_size) {
-				cJSON *item = cJSON_GetObjectItem(root, json_name);
-				if (item && cJSON_IsString(item)) {
-					strncpy(dest, item->valuestring, dest_size - 1);
-					dest[dest_size - 1] = '\0';
+		// Копируем поля в server_data (через указатель)
+		COPY_STR_FIELD("mac", server_data->mac_val,
+					   sizeof(server_data->mac_val));
+		COPY_STR_FIELD("location", server_data->location,
+					   sizeof(server_data->location));
+		COPY_STR_FIELD("pumpname", server_data->pumpname,
+					   sizeof(server_data->pumpname));
+		COPY_STR_FIELD("sernum", server_data->sernum,
+					   sizeof(server_data->sernum));
+		COPY_STR_FIELD("token", server_data->token, sizeof(server_data->token));
+
+		// Обновляем глобальный token (если нужно)
+		strncpy(token, server_data->token, sizeof(token) - 1);
+		token[sizeof(token) - 1] = '\0';
+
+		// UTC
+		cJSON *utc_item = cJSON_GetObjectItem(root, "utc");
+		if (utc_item && cJSON_IsNumber(utc_item)) {
+			server_data->utc = (uint32_t)utc_item->valuedouble;
+			utc_update(server_data->utc);
+		}
+
+		// Массив WiFi credentials
+		server_data->cred_count = 0;
+		cJSON *wifi_array = cJSON_GetObjectItem(root, "wifi_credentials");
+		if (wifi_array && cJSON_IsArray(wifi_array)) {
+			int count = cJSON_GetArraySize(wifi_array);
+			if (count > MAX_WIFI)
+				count = MAX_WIFI;
+
+			for (int i = 0; i < count; i++) {
+				cJSON *wifi_item = cJSON_GetArrayItem(wifi_array, i);
+				wifi_cred_t *cred = &server_data->wifi_credentials[i];
+
+				// SSID
+				cJSON *ssid = cJSON_GetObjectItem(wifi_item, "ssid");
+				if (ssid && cJSON_IsString(ssid)) {
+					strncpy(cred->ssid, ssid->valuestring,
+							sizeof(cred->ssid) - 1);
+					cred->ssid[sizeof(cred->ssid) - 1] = '\0';
 				} else {
-					dest[0] = '\0';
+					cred->ssid[0] = '\0';
 				}
-			};
 
-			// Копируем поля в server_data (через указатель)
-			COPY_STR_FIELD("mac", server_data->mac_val,
-						   sizeof(server_data->mac_val));
-			COPY_STR_FIELD("location", server_data->location,
-						   sizeof(server_data->location));
-			COPY_STR_FIELD("pumpname", server_data->pumpname,
-						   sizeof(server_data->pumpname));
-			COPY_STR_FIELD("sernum", server_data->sernum,
-						   sizeof(server_data->sernum));
-			COPY_STR_FIELD("token", server_data->token,
-						   sizeof(server_data->token));
-
-			// Если нужно — обновляем глобальный token (как у вас было)
-			strncpy(token, server_data->token, sizeof(token) - 1);
-			token[sizeof(token) - 1] = '\0';
-
-			// UTC
-			cJSON *utc_item = cJSON_GetObjectItem(root, "utc");
-			if (utc_item && cJSON_IsNumber(utc_item)) {
-				server_data->utc = (uint32_t)utc_item->valuedouble;
-				utc_update(server_data->utc);
-			}
-
-			// Массив WiFi credentials
-			server_data->cred_count = 0;
-			cJSON *wifi_array = cJSON_GetObjectItem(root, "wifi_credentials");
-			if (wifi_array && cJSON_IsArray(wifi_array)) {
-				int count = cJSON_GetArraySize(wifi_array);
-				if (count > MAX_WIFI)
-					count = MAX_WIFI;
-
-				for (int i = 0; i < count; i++) {
-					cJSON *wifi_item = cJSON_GetArrayItem(wifi_array, i);
-					wifi_cred_t *cred = &server_data->wifi_credentials[i];
-
-					// SSID
-					cJSON *ssid = cJSON_GetObjectItem(wifi_item, "ssid");
-					if (ssid && cJSON_IsString(ssid)) {
-						strncpy(cred->ssid, ssid->valuestring,
-								sizeof(cred->ssid) - 1);
-						cred->ssid[sizeof(cred->ssid) - 1] = '\0';
-					} else {
-						cred->ssid[0] = '\0';
-					}
-
-					// Password (decrypt)
-					cJSON *pwd = cJSON_GetObjectItem(wifi_item, "password");
-					if (pwd && cJSON_IsString(pwd)) {
-						uint8_t decrypted[128];
-						size_t decrypted_len = 0;
-						if (decrypt_aes_ctr_base64(pwd->valuestring, decrypted,
-												   &decrypted_len) == 0) {
-							if (decrypted_len >= sizeof(cred->password))
-								decrypted_len = sizeof(cred->password) - 1;
-							memcpy(cred->password, decrypted, decrypted_len);
-							cred->password[decrypted_len] = '\0';
-						} else {
-							cred->password[0] = '\0';
-						}
+				// Password (decrypt) — дешифрование может быть тяжёлым, даём
+				// планировщику уступить
+				cJSON *pwd = cJSON_GetObjectItem(wifi_item, "password");
+				if (pwd && cJSON_IsString(pwd)) {
+					uint8_t decrypted[128];
+					size_t decrypted_len = 0;
+					if (decrypt_aes_ctr_base64(pwd->valuestring, decrypted,
+											   &decrypted_len) == 0) {
+						if (decrypted_len >= sizeof(cred->password))
+							decrypted_len = sizeof(cred->password) - 1;
+						memcpy(cred->password, decrypted, decrypted_len);
+						cred->password[decrypted_len] = '\0';
 					} else {
 						cred->password[0] = '\0';
 					}
+					// уступаем планировщику после тяжёлой операции
+					taskYIELD(); // или vTaskDelay(pdMS_TO_TICKS(1));
+				} else {
+					cred->password[0] = '\0';
+				}
 
-					server_data->cred_count++;
+				server_data->cred_count++;
+
+				// периодически уступаем CPU, чтобы не блокировать coex / BT
+				if ((i & 0x7) == 0) {
+					taskYIELD(); // легкий yield; при необходимости заменить на
+								 // vTaskDelay(1)
 				}
 			}
-
-			cJSON_Delete(root);
-			ok = true;
-			break;
 		}
-		vTaskDelay(pdMS_TO_TICKS(50));
+
+		cJSON_Delete(root);
+
+		// сохраняем данные глобально, чтобы они не были утрачены при выходе
+		g_server_data = std::move(server_data); // теперь глобально доступно
+
+		ok = true;
+		break;
 	}
 
 	heap_caps_free(respBuf); // обязательно освободить
-	// server_data автоматически освобождается при выходе (unique_ptr)
-
 	return ok;
 }
 
