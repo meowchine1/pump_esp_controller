@@ -10,21 +10,21 @@ REGISTERS
 // #include "esp_rtc_time.h"
 // #include "extra/widgets/chart/lv_chart.h"
 #include "data_proc.h"
-#include "disp_proc.h" 
+#include "disp_proc.h"
 #include "esp_log.h"
 #include "esp_timer.h"
-#include "screens/ui_screenCalib.h"
-#include "screens/ui_screenPump.h"
-#include "widgets/lv_slider.h" 
 #include "freertos/FreeRTOS.h"
 #include "freertos/timers.h"
 #include "pump_data.h"
+#include "screens/ui_screenCalib.h"
+#include "screens/ui_screenPump.h"
+#include "widgets/lv_slider.h"
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <sys/_intsup.h>
-#include <time.h> 
+#include <time.h>
 
 #ifdef WALTER
 #include "my_lte.h" //lte_send_pump_telemetry();
@@ -660,8 +660,6 @@ bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time, char *out,
 	return n > 0;
 }
 
- 
-
 void utc_update(uint32_t UnixTime) {
 	if (UnixTime < 1700000000)
 		return;
@@ -671,4 +669,3 @@ void utc_update(uint32_t UnixTime) {
 		ESP_LOGD(LOG_TAG, "Send UTC %d", UnixTime);
 	}
 }
- 

@@ -56,7 +56,7 @@ bool start_wifi_listener_task(void);
 
 // *********      *********
 
-//bool http_get_all_server_data(void);
+// bool http_get_all_server_data(void);
 void esp_wifi_send_pump_telemetry(void);
 
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
@@ -287,12 +287,9 @@ void my_esp_wifi_connect(void) {
 }
 
 bool wifi_get_all_server_data() {
-	server_data_t *server_data = calloc(1, sizeof(server_data_t));
-	if (!server_data) {
-		ESP_LOGE(TAG, "No memory exist for server_data");
-		vTaskDelete(NULL);
-		return false;
-	}
+	server_data_t server_data = {0}; // на стеке, нули автоматически
+	uint8_t mac[6];
+	char mac_value[18];
 
 	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to get MAC");
@@ -301,7 +298,6 @@ bool wifi_get_all_server_data() {
 
 	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-
 	char url[256];
 	snprintf(url, sizeof(url), "%s%s", GET_STR_ORBIC, mac_value);
 	ESP_LOGI(TAG, "Request URL: %s", url);
@@ -323,18 +319,11 @@ bool wifi_get_all_server_data() {
 	if (content_length <= 0)
 		content_length = 1024;
 
-	char *response = malloc(content_length + 1);
-	if (!response) {
-		ESP_LOGE(TAG, "Malloc failed");
-		esp_http_client_cleanup(client);
-		return false;
-	}
-
+	char response[content_length + 1]; // на стеке
 	int read_len =
 		esp_http_client_read_response(client, response, content_length);
 	if (read_len <= 0) {
 		ESP_LOGE(TAG, "Failed to read response");
-		free(response);
 		esp_http_client_cleanup(client);
 		return false;
 	}
@@ -343,7 +332,6 @@ bool wifi_get_all_server_data() {
 	cJSON *root = cJSON_Parse(response);
 	if (!root) {
 		ESP_LOGE(TAG, "JSON parse failed");
-		free(response);
 		esp_http_client_cleanup(client);
 		return false;
 	}
@@ -352,27 +340,31 @@ bool wifi_get_all_server_data() {
 	do {                                                                       \
 		cJSON *item = cJSON_GetObjectItem(root, json_name);                    \
 		if (item && cJSON_IsString(item)) {                                    \
-			size_t maxlen = sizeof(server_data->field);                        \
-			strncpy(server_data->field, item->valuestring, maxlen - 1);        \
-			server_data->field[maxlen - 1] = '\0';                             \
+			size_t maxlen = sizeof(server_data.field);                         \
+			strncpy(server_data.field, item->valuestring, maxlen - 1);         \
+			server_data.field[maxlen - 1] = '\0';                              \
+		} else {                                                               \
+			server_data.field[0] = '\0';                                       \
 		}                                                                      \
 	} while (0)
 
+	COPY_STR_FIELD("mac", mac_val);
 	COPY_STR_FIELD("location", location);
 	COPY_STR_FIELD("pumpname", pumpname);
 	COPY_STR_FIELD("sernum", sernum);
 	COPY_STR_FIELD("token", token);
 
-	strncpy(token, server_data->token, sizeof(token) - 1);
+	strncpy(token, server_data.token, sizeof(token) - 1);
 	token[sizeof(token) - 1] = '\0';
 
 	cJSON *utc_item = cJSON_GetObjectItem(root, "utc");
-	if (utc_item && cJSON_IsNumber(utc_item))
-		server_data->utc = (uint32_t)utc_item->valuedouble;
+	if (utc_item && cJSON_IsNumber(utc_item)) {
+		server_data.utc = (uint32_t)utc_item->valuedouble;
+		utc_update(server_data.utc);
+	}
 
-	utc_update(server_data->utc);
-
-	server_data->cred_count = 0;
+	// массив WiFi
+	server_data.cred_count = 0;
 	cJSON *wifi_array = cJSON_GetObjectItem(root, "wifi_credentials");
 	if (wifi_array && cJSON_IsArray(wifi_array)) {
 		int count = cJSON_GetArraySize(wifi_array);
@@ -381,14 +373,15 @@ bool wifi_get_all_server_data() {
 
 		for (int i = 0; i < count; i++) {
 			cJSON *wifi_item = cJSON_GetArrayItem(wifi_array, i);
-			wifi_cred_t *cred = &server_data->wifi_credentials[i];
+			wifi_cred_t *cred = &server_data.wifi_credentials[i];
 
 			cJSON *ssid = cJSON_GetObjectItem(wifi_item, "ssid");
 			if (ssid && cJSON_IsString(ssid)) {
 				strncpy(cred->ssid, ssid->valuestring, sizeof(cred->ssid) - 1);
 				cred->ssid[sizeof(cred->ssid) - 1] = '\0';
-			} else
+			} else {
 				cred->ssid[0] = '\0';
+			}
 
 			cJSON *pwd = cJSON_GetObjectItem(wifi_item, "password");
 			if (pwd && cJSON_IsString(pwd)) {
@@ -400,19 +393,19 @@ bool wifi_get_all_server_data() {
 						decrypted_len = sizeof(cred->password) - 1;
 					memcpy(cred->password, decrypted, decrypted_len);
 					cred->password[decrypted_len] = '\0';
-				} else
+				} else {
 					cred->password[0] = '\0';
-			} else
+				}
+			} else {
 				cred->password[0] = '\0';
+			}
 
-			server_data->cred_count++;
+			server_data.cred_count++;
 		}
 	}
 
 	cJSON_Delete(root);
-	free(response);
 	esp_http_client_cleanup(client);
-	free(server_data);
 	return true;
 }
 

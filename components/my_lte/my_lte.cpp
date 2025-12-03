@@ -64,13 +64,10 @@
 #include "my_lte.h"
 // #include "my_nvs.h"
 #include "pump_data.h"
- 
-
 
 enum OTA_Server_return_t lte_check_server_for_update(void);
 bool lte_send_pump_telemetry(void);
 bool lte_get_all_server_data(void);
-
 
 extern "C" void utc_update(uint32_t UnixTime);
 /**
@@ -219,36 +216,31 @@ bool lteConnect() {
 
 #define CTBUF_SIZE 32
 #define RESPBUF_SIZE 1024
+
 bool lte_get_all_server_data(void) {
-	server_data_t *server_data =
-		(server_data_t *)calloc(1, sizeof(server_data_t));
-	if (!server_data) {
-		ESP_LOGE(TAG, "No memory exist for server_data");
-		vTaskDelete(NULL);
-		return false;
-	}
+
+	server_data_t server_data{}; // выделение на стеке, нули автоматически
+	/*uint8_t mac[6];
+	char mac_value[18];*/
 
 	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to get MAC");
 		return false;
 	}
+
 	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-	char url[100];
+	char url[50];
 	snprintf(url, sizeof(url), "%s%s", GET_STR_WALTER, mac_value);
 	ESP_LOGI(TAG, "Request URL: %s", url);
 
-	// === Выделение буферов в куче ===
-	WalterModemRsp *rsp = new WalterModemRsp();		// нули автоматически
-	char *ctbuf = new char[CTBUF_SIZE]();			// нули
-	uint8_t *respBuf = new uint8_t[RESPBUF_SIZE](); // нули
+	WalterModemRsp rsp{};			 // на стеке
+	char ctbuf[CTBUF_SIZE]{};		 // на стеке
+	uint8_t respBuf[RESPBUF_SIZE]{}; // на стеке
 
 	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
 						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, CTBUF_SIZE)) {
 		ESP_LOGE(TAG, "GET %s failed (query)", url);
-		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
 		return false;
 	}
 
@@ -257,17 +249,12 @@ bool lte_get_all_server_data(void) {
 	short attempts = 50;
 	while (attempts--) {
 		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
-							  rsp)) {
-			ESP_LOGI(TAG, "status code: %d", rsp->data.httpResponse.httpStatus);
+							  &rsp)) {
+			ESP_LOGI(TAG, "status code: %d", rsp.data.httpResponse.httpStatus);
 			ESP_LOGI(TAG, "content type: %s", ctbuf);
 
-			// гарантируем, что JSON будет null-terminated
-			size_t len = strnlen((char *)respBuf, RESPBUF_SIZE);
-			if (len < RESPBUF_SIZE) {
-				respBuf[len] = '\0';
-			} else {
-				respBuf[RESPBUF_SIZE - 1] = '\0';
-			}
+			// гарантируем null-termination
+			respBuf[RESPBUF_SIZE - 1] = '\0';
 
 			ESP_LOGI(TAG, "response: %s", (char *)respBuf);
 
@@ -275,9 +262,6 @@ bool lte_get_all_server_data(void) {
 			cJSON *root = cJSON_Parse((char *)respBuf);
 			if (!root) {
 				ESP_LOGE(TAG, "JSON parse failed");
-				delete rsp;
-				delete[] ctbuf;
-				delete[] respBuf;
 				return false;
 			}
 
@@ -285,30 +269,31 @@ bool lte_get_all_server_data(void) {
 	do {                                                                       \
 		cJSON *item = cJSON_GetObjectItem(root, json_name);                    \
 		if (item && cJSON_IsString(item)) {                                    \
-			size_t maxlen = sizeof(server_data->field);                        \
-			strncpy(server_data->field, item->valuestring, maxlen - 1);        \
-			server_data->field[maxlen - 1] = '\0';                             \
+			size_t maxlen = sizeof(server_data.field);                         \
+			strncpy(server_data.field, item->valuestring, maxlen - 1);         \
+			server_data.field[maxlen - 1] = '\0';                              \
 		} else {                                                               \
-			server_data->field[0] = '\0';                                      \
+			server_data.field[0] = '\0';                                       \
 		}                                                                      \
 	} while (0)
+
 			COPY_STR_FIELD("mac", mac_val);
 			COPY_STR_FIELD("location", location);
 			COPY_STR_FIELD("pumpname", pumpname);
 			COPY_STR_FIELD("sernum", sernum);
 			COPY_STR_FIELD("token", token);
 
-			strncpy(token, server_data->token, sizeof(token) - 1);
+			strncpy(token, server_data.token, sizeof(token) - 1);
 			token[sizeof(token) - 1] = '\0';
 
 			cJSON *utc_item = cJSON_GetObjectItem(root, "utc");
 			if (utc_item && cJSON_IsNumber(utc_item)) {
-				server_data->utc = (uint32_t)utc_item->valuedouble;
-				utc_update(server_data->utc);
+				server_data.utc = (uint32_t)utc_item->valuedouble;
+				utc_update(server_data.utc);
 			}
 
 			// массив WiFi
-			server_data->cred_count = 0;
+			server_data.cred_count = 0;
 			cJSON *wifi_array = cJSON_GetObjectItem(root, "wifi_credentials");
 			if (wifi_array && cJSON_IsArray(wifi_array)) {
 				int count = cJSON_GetArraySize(wifi_array);
@@ -317,7 +302,7 @@ bool lte_get_all_server_data(void) {
 
 				for (int i = 0; i < count; i++) {
 					cJSON *wifi_item = cJSON_GetArrayItem(wifi_array, i);
-					wifi_cred_t *cred = &server_data->wifi_credentials[i];
+					wifi_cred_t *cred = &server_data.wifi_credentials[i];
 
 					cJSON *ssid = cJSON_GetObjectItem(wifi_item, "ssid");
 					if (ssid && cJSON_IsString(ssid)) {
@@ -345,24 +330,17 @@ bool lte_get_all_server_data(void) {
 						cred->password[0] = '\0';
 					}
 
-					server_data->cred_count++;
+					server_data.cred_count++;
 				}
 			}
 
 			cJSON_Delete(root);
-			delete rsp;
-			delete[] ctbuf;
-			delete[] respBuf;
 			return true;
 		}
 		vTaskDelay(pdMS_TO_TICKS(50));
 	}
 
 	ESP_LOGW(TAG, "GET %s no response", url);
-
-	delete rsp;
-	delete[] ctbuf;
-	delete[] respBuf;
 	return false;
 }
 
@@ -424,30 +402,30 @@ enum OTA_Server_return_t lte_check_ota_updates(void) {
 	enum OTA_Server_return_t ret = UNDEFINED;
 	ESP_LOGI(TAG, "Checking server for firmware update...");
 
-	WalterModemRsp *rsp = new WalterModemRsp;
+	WalterModemRsp rsp;
 	char ct_dummy = 0; // content type буфер на 1 байт
 
 	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, CHECK_OTA_UPDATES,
 						 WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1, nullptr,
-						 rsp)) {
-		ESP_LOGE(TAG, "CHECK_OTA_UPDATES HTTP-query failed %d", rsp->result);
+						 &rsp)) {
+		ESP_LOGE(TAG, "CHECK_OTA_UPDATES HTTP-query failed %d", rsp.result);
 		ret = QUERY_ERROR;
-		delete rsp;
+		// delete rsp;
 		return ret;
 	}
 
-	uint8_t *respBuf = new uint8_t[UPDATES_FLAG_RESPONSE_BUF_SIZE]();
+	uint8_t respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE];
 	int attempts = 50;
 
 	bool got_response = false;
 
 	while (attempts--) {
 		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf,
-							  UPDATES_FLAG_RESPONSE_BUF_SIZE, rsp)) {
+							  UPDATES_FLAG_RESPONSE_BUF_SIZE, &rsp)) {
 
 			got_response = true;
 
-			ESP_LOGI(TAG, "HTTP status: %d", rsp->data.httpResponse.httpStatus);
+			ESP_LOGI(TAG, "HTTP status: %d", rsp.data.httpResponse.httpStatus);
 
 			size_t len =
 				strnlen((char *)respBuf, UPDATES_FLAG_RESPONSE_BUF_SIZE);
@@ -486,9 +464,7 @@ enum OTA_Server_return_t lte_check_ota_updates(void) {
 		ret = RING_ERROR; // сервер не прислал данных
 	}
 
-	delete rsp;
-	delete[] respBuf;
-
+	// delete rsp;
 	return ret;
 }
 

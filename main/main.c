@@ -136,13 +136,12 @@ void check_ota_updates_task(void *pvParameter) {
 	(void)pvParameter;
 	bool ret = false;
 	enum OTA_status_t ota_state = WAIT_UPDATES;
-	enum OTA_Server_return_t ota_ret = OTA_NO_UPDATES;
+	enum OTA_Server_return_t ota_ret =  NO_UPDATES;
 	int8_t timeout = 50;
 
 	for (;;) {
 
 		switch (ota_state) {
-			 
 
 		case WAIT_UPDATES: {
 			// Ждём между проверками сервера
@@ -159,12 +158,12 @@ void check_ota_updates_task(void *pvParameter) {
 
 #ifdef WALTER
 			ota_ret = lte_check_ota_updates();
-			 
+
 #endif
 
 			// Если есть апдейт — сразу идём в состояние обновления
 			if (ota_ret == UPDATES) {
-				ESP_LOGI(TAG, "updates exist" );
+				ESP_LOGI(TAG, "updates exist");
 				ota_state = START_UPDATE;
 				timeout = 50;
 				break;
@@ -182,7 +181,7 @@ void check_ota_updates_task(void *pvParameter) {
 					esp_restart();
 				}
 			} else {
-				ESP_LOGI(TAG, "no updates" );
+				ESP_LOGI(TAG, "no updates");
 				// Ничего нового — сбрасываем таймаут и ждём следующего цикла
 				timeout = 50;
 			}
@@ -272,7 +271,7 @@ void check_ota_updates_step(void) {
 	static int8_t timeout = 50;
 
 	bool ret = false;
-	enum OTA_Server_return_t ota_ret = OTA_NO_UPDATES;
+	enum OTA_Server_return_t ota_ret = NO_UPDATES;
 
 	switch (ota_state) {
 
@@ -291,7 +290,7 @@ void check_ota_updates_step(void) {
 #endif
 
 		if (ota_ret == UPDATES) {
-			ESP_LOGI(TAG, "Start downloading updates" );
+			ESP_LOGI(TAG, "Start downloading updates");
 			ota_state = START_UPDATE;
 			timeout = 50;
 			break;
@@ -306,7 +305,7 @@ void check_ota_updates_step(void) {
 				esp_restart();
 			}
 		} else {
-			ESP_LOGI(TAG, "No updates" );
+			ESP_LOGI(TAG, "No updates");
 			timeout = 50;
 		}
 		break;
@@ -384,13 +383,17 @@ void app_main() {
 	esp_log_level_set("*", ESP_LOG_ERROR); // По умолчанию только ошибки
 
 	esp_log_level_set("MAIN:", ESP_LOG_INFO);
-	esp_log_level_set("MAIN:", ESP_LOG_WARN);
-	// esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG);
-	// esp_log_level_set("wifi_prph_coex", ESP_LOG_INFO);
+	// esp_log_level_set("MAIN:", ESP_LOG_WARN);
+	//  esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG);
+	//  esp_log_level_set("wifi_prph_coex", ESP_LOG_INFO);
 
 	esp_log_level_set("OTA", ESP_LOG_INFO);
+	esp_log_level_set("ESP WIFI", ESP_LOG_INFO);
+	// esp_log_level_set("LTE", ESP_LOG_DEBUG);
+	esp_log_level_set("LTE", ESP_LOG_INFO);
+	esp_log_level_set("BLE", ESP_LOG_INFO);
 	// esp_log_level_set("GATT", ESP_LOG_INFO);
-	esp_log_level_set("HTTP", ESP_LOG_DEBUG);
+
 	esp_log_level_set("DISP", ESP_LOG_DEBUG);
 	// esp_log_level_set("GATT", ESP_LOG_DEBUG);
 	//  esp_log_level_set("WALTER", ESP_LOG_DEBUG);
@@ -400,22 +403,20 @@ void app_main() {
 
 	//	esp_log_level_set("aspep", ESP_LOG_DEBUG);
 	esp_log_level_set("DATA", ESP_LOG_DEBUG);
-	esp_log_level_set("LTE", ESP_LOG_DEBUG);
-	esp_log_level_set("LTE", ESP_LOG_INFO);
-	esp_log_level_set("NETWORK", ESP_LOG_DEBUG);
+
 	//	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
 	//	esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MEM", ESP_LOG_INFO);
 	//	esp_log_level_set("UnixTime", ESP_LOG_INFO);
 	esp_log_level_set("TIME", ESP_LOG_INFO);
-	esp_log_level_set("NVS", ESP_LOG_INFO);
+	// esp_log_level_set("NVS", ESP_LOG_INFO);
 	//	esp_log_level_set("CALIB", ESP_LOG_INFO);
-	// esp_log_level_set("MAXDATA", ESP_LOG_DEBUG);
-	// esp_log_level_set("esp_netif_handlers", ESP_LOG_WARN);
-	// esp_log_level_set("WIFI", ESP_LOG_WARN);
-	// esp_log_level_set("wifi", ESP_LOG_WARN);
-	// esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
-	// esp_log_level_set("event", ESP_LOG_WARN);
+	//  esp_log_level_set("MAXDATA", ESP_LOG_DEBUG);
+	//  esp_log_level_set("esp_netif_handlers", ESP_LOG_WARN);
+	//  esp_log_level_set("WIFI", ESP_LOG_WARN);
+	//  esp_log_level_set("wifi", ESP_LOG_WARN);
+	//  esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
+	//  esp_log_level_set("event", ESP_LOG_WARN);
 
 	// Memory usage debug
 	// ESP_LOGI("MEM", "Heap before CALIB init: %d",
@@ -443,25 +444,25 @@ void app_main() {
 
 #endif
 
-	/*BaseType_t xReturned = xTaskCreate(
+	BaseType_t xReturned = xTaskCreate(
 		check_ota_updates_task, "check_ota_updates_task", 8192, NULL, 5, NULL);
 
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create HTTP check_ota_updates_task %d",
 				 xReturned);
 	}
-*/
+
 	if (!ble_init()) {
 		ESP_LOGE(TAG, "BLE/WiFi coexist init failed ");
 		esp_restart();
 	}
 
-	if (nvs_init() != ESP_OK) {
+	/*if (nvs_init() != ESP_OK) {
 		ESP_LOGE(TAG, "NVS init failed ");
 		esp_restart();
-	}
+	}*/
 
-	nvs_get_firmware_version();
+	// nvs_get_firmware_version();
 
 	// update_wifi_credentials();
 

@@ -4,7 +4,7 @@
  *  Created on: 17 сент. 2025 г.
  *      Author: katev
  */
- #include <stdio.h>   // для snprintf, printf 
+#include <stdio.h> // для snprintf, printf
 #include <string.h>
 
 #include "pump_data.h"
@@ -12,28 +12,24 @@
 #include "mbedtls/aes.h"
 #include "mbedtls/base64.h"
 
-const uint8_t AES_KEY[AES_KEY_LEN] = {'h', 'Z', '4', 'i', 't', '2', '0', 'a', 'b', 'c', '4', '8', '9', 'd', '1', 'e'}; // 16 байт
-ota_state_t ota_state = OTA_NO_UPDATES;
-
+const uint8_t AES_KEY[AES_KEY_LEN] = {'h', 'Z', '4', 'i', 't', '2',
+									  '0', 'a', 'b', 'c', '4', '8',
+									  '9', 'd', '1', 'e'}; // 16 байт
 
 void get_http_pump_data(char *payload, size_t payload_size) {
 
-    // Формируем JSON-строку
-    snprintf(payload, payload_size,
-             "{\"ID\":\"%s\",\"F\":%.2f,\"P\":%d,\"To\":%d,"
-             "\"Tm\":%d,\"Tb\":%.2f,\"Nm\":%.2f,\"U\":%d,\"t\":%.2f,\"UTC\":%lu}",
-             mac_value,
-             MaxLflow,
-             MaxPressure,
-             To,
-             Tm,
-             ((float)Tb * 9.0f / 5.0f) + 32.0f,   // °C → °F
-             (float)TorqueNm,                      // мН·м → Н·м
-             MaxV,
-             (float)ElongTime / 1000.0f,          // мс → сек
-             (unsigned long)TimeStamp);
+	// Формируем JSON-строку
+	snprintf(
+		payload, payload_size,
+		"{\"ID\":\"%s\",\"F\":%.2f,\"P\":%d,\"To\":%d,"
+		"\"Tm\":%d,\"Tb\":%.2f,\"Nm\":%.2f,\"U\":%d,\"t\":%.2f,\"UTC\":%lu}",
+		mac_value, MaxLflow, MaxPressure, To, Tm,
+		((float)Tb * 9.0f / 5.0f) + 32.0f, // °C → °F
+		(float)TorqueNm,				   // мН·м → Н·м
+		MaxV,
+		(float)ElongTime / 1000.0f, // мс → сек
+		(unsigned long)TimeStamp);
 }
-
 
 int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output,
 						   size_t *olen) {
@@ -71,5 +67,3 @@ int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output,
 	mbedtls_aes_free(&aes);
 	return 0;
 }
-
-
