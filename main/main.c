@@ -136,7 +136,7 @@ void check_ota_updates_task(void *pvParameter) {
 	(void)pvParameter;
 	bool ret = false;
 	enum OTA_status_t ota_state = WAIT_UPDATES;
-	enum OTA_Server_return_t ota_ret =  NO_UPDATES;
+	enum OTA_Server_return_t ota_ret = NO_UPDATES;
 	int8_t timeout = 50;
 
 	for (;;) {
@@ -432,6 +432,14 @@ void app_main() {
 	xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3,
 				NULL);
 
+	ESP_LOGI(TAG, "free_heap=%u min_free_heap=%u", esp_get_free_heap_size(),
+			 esp_get_minimum_free_heap_size());
+	ESP_LOGI(TAG, "largest_block=%u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
+
+	// Если вы внутри задачи — проверяем HighWater
+	ESP_LOGI(TAG, "HighWatermark: %u", uxTaskGetStackHighWaterMark(NULL));
+
 #ifdef WALTER
 	if (!lte_init()) {
 		ESP_LOGE(TAG, "LTE init failed ");
@@ -451,6 +459,12 @@ void app_main() {
 		ESP_LOGE(TAG, "Failed to create HTTP check_ota_updates_task %d",
 				 xReturned);
 	}
+
+	ESP_LOGI("MEM", "Free heap: %d", esp_get_free_heap_size());
+	ESP_LOGI("MEM", "Largest block: %d",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
+	ESP_LOGI("MEM", "Free internal: %d",
+			 heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
 
 	if (!ble_init()) {
 		ESP_LOGE(TAG, "BLE/WiFi coexist init failed ");

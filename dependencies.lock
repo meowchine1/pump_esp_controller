@@ -2,7 +2,7 @@ dependencies:
   dptechnics/walter-modem:
     dependencies: []
     source:
-      path: C:\Kate\espWS\pump_disp_esp\components\dptechnics__walter-modem
+      path: C:\AC6\espws\pump_disp_esp\components\dptechnics__walter-modem
       type: local
     version: 1.4.2
   espressif/esp_lvgl_port:
@@ -33,7 +33,7 @@ dependencies:
   protocol_examples_common:
     dependencies: []
     source:
-      path: C:\Espressif\frameworks\esp-idf-v5.5\examples\common_components\protocol_examples_common
+      path: C:\Espressif\frameworks\esp-idf-v5.5.1\examples\common_components\protocol_examples_common
       type: local
     version: '*'
   vitoralho/lvgl_esp32_drivers:
