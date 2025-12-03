@@ -26,7 +26,7 @@ bool calc_file_sha256(char *out_hex, size_t out_len) {
     mbedtls_sha256_init(&ctx);
     mbedtls_sha256_starts(&ctx, 0);
 
-    uint8_t buf[512];
+    static uint8_t buf[512];
     size_t r;
 
     while ((r = fread(buf, 1, sizeof(buf), f)) > 0) {
@@ -48,7 +48,7 @@ bool download_firmware_to_spiffs() {
 
     esp_http_client_config_t cfg = {
         .url = BASE_URL DOWNLOAD_FIRMWARE,
-        .timeout_ms = 15000,
+        .timeout_ms = 1500,
     };
 
     esp_http_client_handle_t client = esp_http_client_init(&cfg);
@@ -92,7 +92,7 @@ bool download_firmware_to_spiffs() {
         return false;
     }
 
-    uint8_t buf[1024];
+    static uint8_t buf[1024];
     int read_len;
 
     while ((read_len = esp_http_client_read(client, (char *)buf, sizeof(buf))) > 0) {
