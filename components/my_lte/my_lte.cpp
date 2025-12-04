@@ -286,6 +286,8 @@ bool lte_get_all_server_data(void) {
 		respBuf[RESPBUF_SIZE - 1] = '\0';
 		ESP_LOGI(TAG, "response: %s", (char *)respBuf);
 
+		vTaskDelay(pdMS_TO_TICKS(50));
+
 		cJSON *root = cJSON_Parse((char *)respBuf);
 		if (!root) {
 			ESP_LOGE(TAG, "JSON parse failed");
@@ -326,6 +328,7 @@ bool lte_get_all_server_data(void) {
 			server_data->utc = (uint32_t)utc_item->valuedouble;
 			utc_update(server_data->utc);
 		}
+			vTaskDelay(pdMS_TO_TICKS(150));
 
 		// Массив WiFi credentials
 		server_data->cred_count = 0;
