@@ -8,6 +8,7 @@
  * software is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
  * CONDITIONS OF ANY KIND, either express or implied.
  */
+#include <stdint.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -136,7 +137,7 @@ void check_ota_updates_task(void *pvParameter) {
 	(void)pvParameter;
 	bool ret = false;
 	enum OTA_status_t ota_state = WAIT_UPDATES;
-	enum OTA_Server_return_t ota_ret =  NO_UPDATES;
+	enum OTA_Server_return_t ota_ret = NO_UPDATES;
 	int8_t timeout = 50;
 
 	for (;;) {
@@ -432,10 +433,20 @@ void app_main() {
 	xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3,
 				NULL);
 
+	if (!ble_init()) {
+		ESP_LOGE(TAG, "BLE/WiFi coexist init failed ");
+		// esp_restart();
+	} else {
+		if (!create_ble_task()) {
+			ESP_LOGE(TAG, "create_ble_task failed ");
+			/*esp_restart();*/
+		}
+	}
+
 #ifdef WALTER
 	if (!lte_init()) {
 		ESP_LOGE(TAG, "LTE init failed ");
-		esp_restart();
+		// esp_restart();
 	}
 #endif
 
@@ -452,11 +463,6 @@ void app_main() {
 				 xReturned);
 	}
 
-	if (!ble_init()) {
-		ESP_LOGE(TAG, "BLE/WiFi coexist init failed ");
-		esp_restart();
-	}
-
 	/*if (nvs_init() != ESP_OK) {
 		ESP_LOGE(TAG, "NVS init failed ");
 		esp_restart();
@@ -465,10 +471,6 @@ void app_main() {
 	// nvs_get_firmware_version();
 
 	// update_wifi_credentials();
-
-	if (!create_ble_task()) {
-		esp_restart();
-	}
 
 	while (1) {
 		check_ota_updates_step();

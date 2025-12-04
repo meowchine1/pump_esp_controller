@@ -497,6 +497,11 @@ void esp_wifi_init_sta(void) {
 	ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
 	ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
 	ESP_ERROR_CHECK(esp_wifi_start());
+	// Оптимизация параметров радио для устойчивой работы с BLE
+	esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
+	esp_wifi_set_max_tx_power(40);
+	esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW_HT20);
+
 
 	ESP_LOGI(TAG, "wifi_init_sta finished.");
 }
