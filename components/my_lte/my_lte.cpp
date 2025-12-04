@@ -285,6 +285,8 @@ bool lte_get_all_server_data(void) {
 		// гарантируем null-termination
 		respBuf[RESPBUF_SIZE - 1] = '\0';
 		ESP_LOGI(TAG, "response: %s", (char *)respBuf);
+		
+		vTaskDelay(pdMS_TO_TICKS(50));
 
 		vTaskDelay(pdMS_TO_TICKS(50));
 

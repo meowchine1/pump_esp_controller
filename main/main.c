@@ -8,6 +8,7 @@
  * software is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
  * CONDITIONS OF ANY KIND, either express or implied.
  */
+#include <stdint.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -432,18 +433,20 @@ void app_main() {
 	xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3,
 				NULL);
 
-	ESP_LOGI(TAG, "free_heap=%u min_free_heap=%u", esp_get_free_heap_size(),
-			 esp_get_minimum_free_heap_size());
-	ESP_LOGI(TAG, "largest_block=%u",
-			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
-
-	// Если вы внутри задачи — проверяем HighWater
-	ESP_LOGI(TAG, "HighWatermark: %u", uxTaskGetStackHighWaterMark(NULL));
+	if (!ble_init()) {
+		ESP_LOGE(TAG, "BLE/WiFi coexist init failed ");
+		// esp_restart();
+	} else {
+		if (!create_ble_task()) {
+			ESP_LOGE(TAG, "create_ble_task failed ");
+			/*esp_restart();*/
+		}
+	}
 
 #ifdef WALTER
 	if (!lte_init()) {
 		ESP_LOGE(TAG, "LTE init failed ");
-		esp_restart();
+		// esp_restart();
 	}
 #endif
 
@@ -460,17 +463,6 @@ void app_main() {
 				 xReturned);
 	}
 
-	ESP_LOGI("MEM", "Free heap: %d", esp_get_free_heap_size());
-	ESP_LOGI("MEM", "Largest block: %d",
-			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
-	ESP_LOGI("MEM", "Free internal: %d",
-			 heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
-
-	if (!ble_init()) {
-		ESP_LOGE(TAG, "BLE/WiFi coexist init failed ");
-		esp_restart();
-	}
-
 	/*if (nvs_init() != ESP_OK) {
 		ESP_LOGE(TAG, "NVS init failed ");
 		esp_restart();
@@ -479,10 +471,6 @@ void app_main() {
 	// nvs_get_firmware_version();
 
 	// update_wifi_credentials();
-
-	if (!create_ble_task()) {
-		esp_restart();
-	}
 
 	while (1) {
 		check_ota_updates_step();
