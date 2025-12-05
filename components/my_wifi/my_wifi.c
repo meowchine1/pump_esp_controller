@@ -331,7 +331,7 @@ bool wifi_get_all_server_data() {
 
 	cJSON *root = cJSON_Parse(response);
 	if (!root) {
-		ESP_LOGE(TAG, "JSON parse failed");
+		ESP_LOGE(TAG, "JSON parse failed 3");
 		esp_http_client_cleanup(client);
 		return false;
 	}

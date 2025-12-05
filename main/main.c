@@ -29,6 +29,7 @@
 
 #include "aspep.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 
@@ -376,9 +377,24 @@ void check_ota_updates_step(void) {
 		break;
 	}
 }
+static lv_color_t *buf1;
+static lv_color_t *buf2;
 
 void app_main() {
 	ESP_LOGI(TAG, "START MAIN");
+	// ранний инит буфера, иначе непрерывной памяти не хватает
+	buf1 = heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
+                            MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+                            
+    assert(buf1 != NULL);
+    
+    buf2 =
+		heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
+		 MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+	assert(buf2 != NULL);
+	
+	//только ДЛЯ ДЕБАГА
+	vTaskDelay(pdMS_TO_TICKS(1500));
 
 	/*meowchine1 allowed log*/
 	esp_log_level_set("*", ESP_LOG_ERROR); // По умолчанию только ошибки
@@ -428,19 +444,21 @@ void app_main() {
 	init_timezone_texas_central();
 	my_gpio_init();
 	calib_init();
-	xTaskCreate(guiTask, "gui", 8092, NULL, 0, NULL);
+	xTaskCreatePinnedToCore(guiTask, "gui", 8092, NULL, 0, NULL,1);
 	mcp_uart_init();
 	xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3,
 				NULL);
 
 	if (!ble_init()) {
-		ESP_LOGE(TAG, "BLE/WiFi coexist init failed ");
+		ESP_LOGE(TAG, "BLE init failed ");
 		// esp_restart();
 	} else {
+		ESP_LOGI(TAG, "BLE init successed ");
 		if (!create_ble_task()) {
 			ESP_LOGE(TAG, "create_ble_task failed ");
 			/*esp_restart();*/
 		}
+		ESP_LOGI(TAG, "Created BLE TASK");
 	}
 
 #ifdef WALTER
@@ -493,16 +511,16 @@ static void guiTask(void *pvParameter) {
 	/* Initialize SPI or I2C bus used by the drivers */
 	lvgl_driver_init();
 
-	lv_color_t *buf1 =
+	/*lv_color_t *buf1 =
 		heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_DMA);
 
-	assert(buf1 != NULL);
+	assert(buf1 != NULL)*/;
 
 	/* Use double buffered when not working with monochrome displays */
 #ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
-	lv_color_t *buf2 =
+	/*lv_color_t *buf2 =
 		heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_DMA);
-	assert(buf2 != NULL);
+	assert(buf2 != NULL);*/
 #else
 	static lv_color_t *buf2 = NULL;
 #endif

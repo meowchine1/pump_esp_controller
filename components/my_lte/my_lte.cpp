@@ -222,7 +222,165 @@ bool lteConnect() {
 
 static std::unique_ptr<server_data_t>
 	g_server_data; // глобальное хранилище данных сервера
-bool lte_get_all_server_data(void) {
+	
+	bool lte_get_all_server_data(void) {
+    auto server_data = std::make_unique<server_data_t>();
+    if (!server_data) {
+        ESP_LOGE(TAG, "No memory for server_data");
+        return false;
+    }
+    memset(server_data.get(), 0, sizeof(server_data_t));
+
+    // Получаем MAC
+    if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to get MAC");
+        return false;
+    }
+    snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
+             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+
+    char url[128];
+    snprintf(url, sizeof(url), "%s%s", GET_STR_WALTER, mac_value);
+    ESP_LOGI(TAG, "Request URL: %s", url);
+
+    char ctbuf[CTBUF_SIZE] = {0};
+
+    if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url, WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, CTBUF_SIZE)) {
+        ESP_LOGE(TAG, "GET %s failed (query)", url);
+        return false;
+    }
+
+    ESP_LOGI(TAG, "GET %s sent, waiting full response...", url);
+
+    // --- Динамический буфер для полного ответа ---
+    size_t buf_size = 8192; // стартовый размер
+    size_t total_len = 0;
+    uint8_t *respBuf = (uint8_t *)heap_caps_malloc(buf_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!respBuf)
+        respBuf = (uint8_t *)heap_caps_malloc(buf_size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (!respBuf) {
+        ESP_LOGE(TAG, "No memory for respBuf");
+        return false;
+    }
+    memset(respBuf, 0, buf_size);
+
+    short attempts = 100; // увеличенный таймаут
+    bool ok = false;
+
+    while (attempts--) {
+        int avail = modem.httpDataAvailable(PYTHON_SERVER_PROFILE);
+        if (avail > 0) {
+            // Увеличиваем буфер при необходимости
+            if (total_len + avail + 1 > buf_size) {
+                size_t new_size = buf_size * 2;
+                uint8_t *new_buf = (uint8_t *)heap_caps_realloc(respBuf, new_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+                if (!new_buf)
+                    new_buf = (uint8_t *)heap_caps_realloc(respBuf, new_size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+                if (!new_buf) {
+                    ESP_LOGE(TAG, "Failed to expand buffer");
+                    heap_caps_free(respBuf);
+                    return false;
+                }
+                respBuf = new_buf;
+                buf_size = new_size;
+            }
+
+            int read_len = modem.httpRead(respBuf + total_len, buf_size - total_len - 1);
+            if (read_len > 0) {
+                total_len += read_len;
+                respBuf[total_len] = '\0'; // null-termination
+            }
+        }
+
+        if (modem.httpDidFinish(PYTHON_SERVER_PROFILE, nullptr)) {
+            ESP_LOGI(TAG, "Full response received: %s", (char *)respBuf);
+            ok = true;
+            break;
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+
+    if (!ok) {
+        ESP_LOGE(TAG, "Failed to receive full response");
+        heap_caps_free(respBuf);
+        return false;
+    }
+
+    // --- Парсинг JSON ---
+    cJSON *root = cJSON_Parse((char *)respBuf);
+    if (!root) {
+        ESP_LOGE(TAG, "JSON parse failed");
+        heap_caps_free(respBuf);
+        return false;
+    }
+
+    auto COPY_STR_FIELD = [&](const char *json_name, char *dest, size_t dest_size) {
+        cJSON *item = cJSON_GetObjectItem(root, json_name);
+        if (item && cJSON_IsString(item)) {
+            strncpy(dest, item->valuestring, dest_size - 1);
+            dest[dest_size - 1] = '\0';
+        } else {
+            dest[0] = '\0';
+        }
+    };
+
+    COPY_STR_FIELD("mac", server_data->mac_val, sizeof(server_data->mac_val));
+    COPY_STR_FIELD("location", server_data->location, sizeof(server_data->location));
+    COPY_STR_FIELD("pumpname", server_data->pumpname, sizeof(server_data->pumpname));
+    COPY_STR_FIELD("sernum", server_data->sernum, sizeof(server_data->sernum));
+    COPY_STR_FIELD("token", server_data->token, sizeof(server_data->token));
+    strncpy(token, server_data->token, sizeof(token) - 1);
+    token[sizeof(token) - 1] = '\0';
+
+    cJSON *utc_item = cJSON_GetObjectItem(root, "utc");
+    if (utc_item && cJSON_IsNumber(utc_item)) {
+        server_data->utc = (uint32_t)utc_item->valuedouble;
+        utc_update(server_data->utc);
+    }
+
+    // WiFi credentials
+    server_data->cred_count = 0;
+    cJSON *wifi_array = cJSON_GetObjectItem(root, "wifi_credentials");
+    if (wifi_array && cJSON_IsArray(wifi_array)) {
+        int count = cJSON_GetArraySize(wifi_array);
+        if (count > MAX_WIFI) count = MAX_WIFI;
+
+        for (int i = 0; i < count; i++) {
+            cJSON *wifi_item = cJSON_GetArrayItem(wifi_array, i);
+            wifi_cred_t *cred = &server_data->wifi_credentials[i];
+
+            cJSON *ssid = cJSON_GetObjectItem(wifi_item, "ssid");
+            if (ssid && cJSON_IsString(ssid))
+                strncpy(cred->ssid, ssid->valuestring, sizeof(cred->ssid) - 1);
+
+            cJSON *pwd = cJSON_GetObjectItem(wifi_item, "password");
+            if (pwd && cJSON_IsString(pwd)) {
+                uint8_t decrypted[128];
+                size_t decrypted_len = 0;
+                if (decrypt_aes_ctr_base64(pwd->valuestring, decrypted, &decrypted_len) == 0) {
+                    if (decrypted_len >= sizeof(cred->password)) decrypted_len = sizeof(cred->password) - 1;
+                    memcpy(cred->password, decrypted, decrypted_len);
+                    cred->password[decrypted_len] = '\0';
+                } else {
+                    cred->password[0] = '\0';
+                }
+                taskYIELD();
+            }
+
+            server_data->cred_count++;
+            if ((i & 0x7) == 0) taskYIELD();
+        }
+    }
+
+    cJSON_Delete(root);
+    g_server_data = std::move(server_data);
+    heap_caps_free(respBuf);
+    return true;
+}
+
+	
+/*bool lte_get_all_server_data(void) {
 	// server_data на куче (RAII)
 	auto server_data = std::make_unique<server_data_t>();
 	if (!server_data) {
@@ -284,7 +442,7 @@ bool lte_get_all_server_data(void) {
 
 		// гарантируем null-termination
 		respBuf[RESPBUF_SIZE - 1] = '\0';
-		ESP_LOGI(TAG, "response: %s", (char *)respBuf);
+		ESP_LOGI(TAG, "response1: %s", (char *)respBuf);
 		
 		vTaskDelay(pdMS_TO_TICKS(50));
 
@@ -292,7 +450,7 @@ bool lte_get_all_server_data(void) {
 
 		cJSON *root = cJSON_Parse((char *)respBuf);
 		if (!root) {
-			ESP_LOGE(TAG, "JSON parse failed");
+			ESP_LOGE(TAG, "JSON parse failed 1");
 			heap_caps_free(respBuf);
 			return false;
 		}
@@ -396,7 +554,7 @@ bool lte_get_all_server_data(void) {
 
 	heap_caps_free(respBuf); // обязательно освободить
 	return ok;
-}
+}*/
 
 bool lte_send_pump_telemetry(void) {
 	WalterModemRsp *rsp = new WalterModemRsp(); // нули автоматически
@@ -434,7 +592,7 @@ bool lte_send_pump_telemetry(void) {
 							  MAX_HTTP_OUTPUT_BUFFER + 1, rsp)) {
 			ESP_LOGI(TAG, "status code: %d", rsp->data.httpResponse.httpStatus);
 			ESP_LOGI(TAG, "content type: %s", ctbuf);
-			ESP_LOGI(TAG, "response: %s", respBuf);
+			ESP_LOGI(TAG, "response2: %s", respBuf);
 			delete rsp;
 			delete[] ctbuf;
 			delete[] respBuf;
@@ -489,11 +647,11 @@ enum OTA_Server_return_t lte_check_ota_updates(void) {
 				respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE - 1] = '\0';
 			}
 
-			ESP_LOGI(TAG, "Response: %s", (char *)respBuf);
+			ESP_LOGI(TAG, "Response3: %s", (char *)respBuf);
 
 			cJSON *root = cJSON_Parse((char *)respBuf);
 			if (!root) {
-				ESP_LOGE(TAG, "JSON parse failed");
+				ESP_LOGE(TAG, "JSON parse failed 2");
 				ret = JSON_ERROR;
 				break;
 			}
