@@ -1,13 +1,9 @@
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 #include "aspep.h"
 #include "ui.h"
 #include <stdint.h>
 
- 
+extern bool Data_CRC_Valid;
+
 void dataProc(void);
 void check_command(void);
 void create_data(void);
@@ -31,11 +27,8 @@ void init_timezone_texas_central(void);
 #define MODIFY_REG(REG, CLEARMASK, SETMASK)  WRITE_REG((REG), (((READ_REG(REG)) & (~(CLEARMASK))) | (SETMASK)))
 
 #define POSITION_VAL(VAL)     (__CLZ(__RBIT(VAL)))
- 
- void utc_update(uint32_t UnixTime);
-#ifdef __cplusplus
-}
-#endif
+
+
 /*typedef struct {
     float torque;
     int speed_rpm;

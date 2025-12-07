@@ -1,342 +1,332 @@
 /*
 DATA workflow
-REGISTERS → COMMAND_REQUESTED → COMMAND_PREPARED → WAS_SENT → RECIVED →
-REGISTERS
+REGISTERS → COMMAND_REQUESTED → COMMAND_PREPARED → WAS_SENT → RECIVED → REGISTERS
 */
 
+
 #include "aspep.h"
-// #include "core/lv_disp.h"
+//#include "core/lv_disp.h"
 #include "core/lv_obj.h"
-// #include "esp_rtc_time.h"
-// #include "extra/widgets/chart/lv_chart.h"
+//#include "esp_rtc_time.h"
+//#include "extra/widgets/chart/lv_chart.h"
 #include "data_proc.h"
 #include "disp_proc.h"
+//#include "lvgl.h"
 #include "esp_log.h"
 #include "esp_timer.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/timers.h"
-#include "pump_data.h"
 #include "screens/ui_screenCalib.h"
 #include "screens/ui_screenPump.h"
 #include "widgets/lv_slider.h"
-#include <math.h>
+//#include <iomanip>
+#include <stdio.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <sys/_intsup.h>
+#include <math.h>
 #include <time.h>
-
-#ifdef WALTER
-#include "my_lte.h" //lte_send_pump_telemetry();
-#endif
-
-#ifdef ORBIC
-#include "my_wifi.h"
-// wifi_send_pump_telemetry();
-#endif
+#include "freertos/FreeRTOS.h"
+#include "freertos/timers.h"
+ #include "pump_data.h"
+//#include "bleprph.h"
+ 
 
 #define DATA_POINTS 120
+bool Data_CRC_Valid = false;
 extern uint16_t PressCalib;
 extern aspep_t aspep_packet;
 extern request_status_t Requested;
-uint16_t ZeroL = 59578; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
+//uint16_t ZeroL = 59578; // R1 = 2200 R2 = 3300 ohm 5 V to 3 V
 uint16_t AvLinear = 0;
 uint32_t AvOilTemperature = 0;
 uint32_t AvMotorTemperature = 20000;
 float MotorTemperature = 20.0;
 uint32_t AvBoardTemperature = 0;
-// uint16_t CrossState = 0;
-// uint16_t DispState = 0;
+//uint16_t CrossState = 0; 
+//uint16_t DispState = 0;
 uint16_t ButtonState = 0;
-extern void ChangeButtonsStates(void);
+extern void ChangeButtonsStates(void); 
 extern void digit_enter(uint16_t to_MC);
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
-
+uint32_t DALLASKEY = 0; 
 bool MaxPressureFlag = 0;
 bool calib_pressure_editing;
 static bool CalibInit = 0;
 bool time_update_flag = 0;
 extern uint16_t pending_command_reg;
 static bool CalibAlarm = 0;
-uint32_t ElongTime = 0;
-int16_t MaxPressure = 0;
-uint32_t TorqueNm = 0;
-int16_t MaxV = 0;
-int16_t MaxPower = 0;
-float MaxLflow = 0;
-uint32_t TimeStamp = 0;
-int16_t To = 0;
-int16_t Tm = 0;
-int16_t Tb = 0;
 uint8_t mac[6];
 char mac_value[18];
-char token[64];
-
-char version_from_nvs[15] = {0};
-// int32_t PWR = 0;
-uint16_t mc_reg_name;
-// uint16_t temp_pressure = 0;
+ uint32_t ElongTime = 0;
+ int16_t MaxPressure = 0; 
+ uint32_t TorqueNm = 0;
+ int16_t MaxV = 0;
+ int16_t MaxPower = 0;
+ float MaxLflow = 0;
+ uint32_t TimeStamp = 0;
+ int16_t To = 0;
+ int16_t Tm = 0; 
+ int16_t Tb = 0; 
+ //int32_t PWR = 0; 
+ uint16_t mc_reg_name;
+//uint16_t temp_pressure = 0;
 TimerHandle_t timer;
 static const char *LOG_TAG = "DATA";
 char unix_time_str[32];
 extern bool command_pending;
 extern uint16_t pending_command;
 extern int run_internet_task(void);
+void utc_update(uint32_t UnixTime);
 
-// static const char *LOG_TAG1 = "presstest";
-int32_t CtoF(int32_t *C) { // celsius to fahrenheit
-	return (*C * 9 / 5) + 32;
+//static const char *LOG_TAG1 = "presstest";
+int32_t CtoF(int32_t *C) { // celsius to fahrenheit  
+  return (*C * 9 / 5) + 32;
 }
 float NTC_calc(uint16_t adc_ntc);
 void ElongStarted(void);
 void ElongStopted(void);
 void RetractStarted(void);
 void RetractStopted(void);
-bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time, char *out,
-									size_t out_size, bool use_local);
-// lv_chart_series_t *pressure_series;
-// lv_chart_series_t *linear_series;
+bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time,
+                                    char *out, size_t out_size,
+                                    bool use_local);
+//lv_chart_series_t *pressure_series;
+//lv_chart_series_t *linear_series;
 
-// init series in UI screen
-// pressure_series = lv_chart_add_series(ui_Chart1, lv_color_hex(0xFF0018),
-// LV_CHART_AXIS_SECONDARY_Y);; linear_series = lv_chart_add_series(ui_Chart1,
-// lv_color_hex(0x0C00FF), LV_CHART_AXIS_PRIMARY_Y);;
+//init series in UI screen
+//pressure_series = lv_chart_add_series(ui_Chart1, lv_color_hex(0xFF0018), LV_CHART_AXIS_SECONDARY_Y);;
+//linear_series = lv_chart_add_series(ui_Chart1, lv_color_hex(0x0C00FF), LV_CHART_AXIS_PRIMARY_Y);;
 
-UiData_t ui_data; // shared data
-UiData_t temp;	  // as buffer
+ UiData_t ui_data;  // shared data
+ UiData_t temp;		// as buffer
 extern bool wifi_connected;
-bool send_ble_package = false;
 static volatile bool ui_data_ready = false;
-// static volatile bool ui_btn_ready = false;
-void wifi_disp(bool sign) {
-	if (sign) {
-		lv_obj_set_style_bg_img_recolor(ui_btnSettingsWiFi,
-										lv_color_hex(0x0000FF),
-										LV_PART_MAIN | LV_STATE_DEFAULT);
-		lv_obj_set_style_bg_img_recolor_opa(ui_btnSettingsWiFi, 255,
-											LV_PART_MAIN | LV_STATE_DEFAULT);
-	} else {
-		lv_obj_set_style_bg_img_recolor(ui_btnSettingsWiFi,
-										lv_color_hex(0x0000FF),
-										LV_PART_MAIN | LV_STATE_DEFAULT);
-		lv_obj_set_style_bg_img_recolor_opa(ui_btnSettingsWiFi, 0,
-											LV_PART_MAIN | LV_STATE_DEFAULT);
+//static volatile bool ui_btn_ready = false;
+void wifi_disp(bool sign){
+	if (sign){
+		lv_obj_set_style_bg_img_recolor(ui_btnSettingsWiFi, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+		lv_obj_set_style_bg_img_recolor_opa(ui_btnSettingsWiFi, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+	}else{
+		lv_obj_set_style_bg_img_recolor(ui_btnSettingsWiFi, lv_color_hex(0x0000FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+		lv_obj_set_style_bg_img_recolor_opa(ui_btnSettingsWiFi, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
 	}
 }
 static void ui_update_callback(void *user_data) {
-	if (!ui_data_ready)
-		return;
+    if (!ui_data_ready) return;
 
-	static typeof(ui_data) prev_data = {0};
-	char str[64];
+    static typeof(ui_data) prev_data = {0};
+    char str[64];
 
+	
 	sprintf(str, "%d", (int)aspep_packet.regs[5].value);
 	lv_label_set_text(ui_Label6, str);
-
-	// torque
-	if (ui_data.torque != prev_data.torque) {
-		sprintf(str, "%.2f", ui_data.torque);
-		lv_label_set_text(ui_TorqueNmValueLbl, str);
-		prev_data.torque = ui_data.torque;
+	//Fault Flag
+	if(ui_data.fault_flags != prev_data.fault_flags){
+	sprintf(str, "%08X", (int)aspep_packet.regs[14].value);
+	lv_label_set_text(ui_Label4, str);
+	
 	}
-
-	// speed_rpm
-	if (ui_data.speed_rpm != prev_data.speed_rpm) {
-		sprintf(str, "%d", ui_data.speed_rpm);
-		lv_label_set_text(ui_SpeedRPMLbl, str);
-		prev_data.speed_rpm = ui_data.speed_rpm;
+	//DALLAS
+	if(DALLASKEY != aspep_packet.regs[16].value){
+		DALLASKEY = aspep_packet.regs[16].value;
+		sprintf(str, "%08X", (int)DALLASKEY);
+		lv_label_set_text(ui_Label2, str);
 	}
+    // torque
+    if (ui_data.torque != prev_data.torque) {
+        sprintf(str, "%.2f", ui_data.torque);
+        lv_label_set_text(ui_TorqueNmValueLbl, str);
+        prev_data.torque = ui_data.torque;
+    }
 
-	// pressure_psi
-	if (ui_data.pressure_psi != prev_data.pressure_psi) {
-		sprintf(str, "%d", ui_data.pressure_psi);
-		lv_label_set_text(ui_PressureVolLblpsi, str);
-		lv_label_set_text(ui_lblPressureCalib1, str);
-		prev_data.pressure_psi = ui_data.pressure_psi;
-	}
+    // speed_rpm
+    if (ui_data.speed_rpm != prev_data.speed_rpm) {
+        sprintf(str, "%d", ui_data.speed_rpm);
+        lv_label_set_text(ui_SpeedRPMLbl, str);
+        prev_data.speed_rpm = ui_data.speed_rpm;
+    }
 
-	// pressure_threshold
-	if (ui_data.pressure_threshold != prev_data.pressure_threshold) {
-		sprintf(str, "%d", ui_data.pressure_threshold);
-		lv_label_set_text(ui_PressureThreshold, str);
-		if (!calib_pressure_editing)
-			lv_label_set_text(uic_lblPressureCalib, str);
-		prev_data.pressure_threshold = ui_data.pressure_threshold;
-	}
+    // pressure_psi
+    if (ui_data.pressure_psi != prev_data.pressure_psi) {
+        sprintf(str, "%d", ui_data.pressure_psi);
+        lv_label_set_text(ui_PressureVolLblpsi, str);
+        lv_label_set_text(ui_lblPressureCalib1, str);
+        prev_data.pressure_psi = ui_data.pressure_psi;
+    }
 
-	// oil temp
-	if (ui_data.oil_temp_c != prev_data.oil_temp_c ||
-		ui_data.oil_temp_f != prev_data.oil_temp_f) {
-		sprintf(str, "%d°\n%d°", ui_data.oil_temp_c, ui_data.oil_temp_f);
-		if (ui_data.oil_temp_c < 80) {
-			lv_obj_set_style_text_color(ui_LabelOilTemperature,
-										lv_color_hex(0x00FF00), 0);
-		} else {
-			lv_obj_set_style_text_color(ui_LabelOilTemperature,
-										lv_color_hex(0xFF0000), 0);
+    // pressure_threshold
+    if (ui_data.pressure_threshold != prev_data.pressure_threshold) {
+        sprintf(str, "%d", ui_data.pressure_threshold);
+        lv_label_set_text(ui_PressureThreshold, str);
+        if (!calib_pressure_editing)
+            lv_label_set_text(uic_lblPressureCalib, str);
+        prev_data.pressure_threshold = ui_data.pressure_threshold;
+    }
+
+    // oil temp
+    if (ui_data.oil_temp_c != prev_data.oil_temp_c || ui_data.oil_temp_f != prev_data.oil_temp_f) {
+        sprintf(str, "%d°\n%d°", ui_data.oil_temp_c, ui_data.oil_temp_f);
+        if(ui_data.oil_temp_c < 80){
+			lv_obj_set_style_text_color(ui_LabelOilTemperature, lv_color_hex(0x00FF00),0);
+		} else{
+			lv_obj_set_style_text_color(ui_LabelOilTemperature, lv_color_hex(0xFF0000),0);
 		}
-		lv_label_set_text(ui_LabelOilTemperature, str);
-		lv_slider_set_value(ui_SliderOilTemperature, ui_data.oil_temp_c,
-							LV_ANIM_OFF);
-		prev_data.oil_temp_c = ui_data.oil_temp_c;
-		prev_data.oil_temp_f = ui_data.oil_temp_f;
-	}
+        lv_label_set_text(ui_LabelOilTemperature, str);
+        lv_slider_set_value(ui_SliderOilTemperature, ui_data.oil_temp_c, LV_ANIM_OFF);
+        prev_data.oil_temp_c = ui_data.oil_temp_c;
+        prev_data.oil_temp_f = ui_data.oil_temp_f;
+    }
 
-	// motor temp
-	if (ui_data.motor_temp_c != prev_data.motor_temp_c ||
-		ui_data.motor_temp_f != prev_data.motor_temp_f) {
-		sprintf(str, "%d°\n%d°", ui_data.motor_temp_c, ui_data.motor_temp_f);
-		if (ui_data.motor_temp_c < 128) {
-			lv_obj_set_style_text_color(ui_LabelMotorTemperature,
-										lv_color_hex(0x00FF00), 0);
-		} else {
-			lv_obj_set_style_text_color(ui_LabelMotorTemperature,
-										lv_color_hex(0xFF0000), 0);
+    // motor temp
+    if (ui_data.motor_temp_c != prev_data.motor_temp_c || ui_data.motor_temp_f != prev_data.motor_temp_f) {
+        sprintf(str, "%d°\n%d°", ui_data.motor_temp_c, ui_data.motor_temp_f);
+        if(ui_data.motor_temp_c < 128){
+			lv_obj_set_style_text_color(ui_LabelMotorTemperature, lv_color_hex(0x00FF00),0);
+		} else{
+			lv_obj_set_style_text_color(ui_LabelMotorTemperature, lv_color_hex(0xFF0000),0);
 		}
-		lv_label_set_text(ui_LabelMotorTemperature, str);
-		lv_slider_set_value(ui_SliderMotorTemperature, ui_data.motor_temp_c,
-							LV_ANIM_OFF);
-		prev_data.motor_temp_c = ui_data.motor_temp_c;
-		prev_data.motor_temp_f = ui_data.motor_temp_f;
-	}
+        lv_label_set_text(ui_LabelMotorTemperature, str);
+        lv_slider_set_value(ui_SliderMotorTemperature, ui_data.motor_temp_c, LV_ANIM_OFF);
+        prev_data.motor_temp_c = ui_data.motor_temp_c;
+        prev_data.motor_temp_f = ui_data.motor_temp_f;
+    }
 
-	// board temp
-	if (ui_data.board_temp != prev_data.board_temp) {
-		sprintf(str, "%d°\n%d°", ui_data.board_temp,
-				(ui_data.board_temp * 9 / 5 + 32));
-		if (ui_data.board_temp < 100) {
-			lv_obj_set_style_text_color(ui_LabelBoardTemperature,
-										lv_color_hex(0x00FF00), 0);
-		} else {
-			lv_obj_set_style_text_color(ui_LabelBoardTemperature,
-										lv_color_hex(0xFF0000), 0);
+    // board temp
+    if (ui_data.board_temp != prev_data.board_temp) {
+        sprintf(str, "%d°\n%d°", ui_data.board_temp, (ui_data.board_temp * 9 / 5 + 32));
+        if(ui_data.board_temp < 100){
+			lv_obj_set_style_text_color(ui_LabelBoardTemperature, lv_color_hex(0x00FF00),0);
+		} else{
+			lv_obj_set_style_text_color(ui_LabelBoardTemperature, lv_color_hex(0xFF0000),0);
 		}
-		lv_label_set_text(ui_LabelBoardTemperature, str);
-		lv_slider_set_value(ui_SliderBoardTemperature, ui_data.board_temp,
-							LV_ANIM_OFF);
-		prev_data.board_temp = ui_data.board_temp;
-	}
+        lv_label_set_text(ui_LabelBoardTemperature, str);
+        lv_slider_set_value(ui_SliderBoardTemperature, ui_data.board_temp, LV_ANIM_OFF);
+        prev_data.board_temp = ui_data.board_temp;
+    }
 
-	// flow_cm
-	if (ui_data.flow_cm != prev_data.flow_cm) {
-		lv_obj_set_x(ui_Piston,
-					 (int16_t)((365 * ui_data.flow_cm / 22.5F) - 185));
-		lv_slider_set_value(ui_SliderLinear, (int32_t)(ui_data.flow_cm * 10),
-							LV_ANIM_OFF);
-		sprintf(str, "%.1f", ui_data.flow_cm);
-		lv_label_set_text(ui_FlowCmLbl, str);
-		prev_data.flow_cm = ui_data.flow_cm;
-	}
+    // flow_cm
+    if (ui_data.flow_cm != prev_data.flow_cm) {
+        lv_obj_set_x(ui_Piston, (int16_t)((365 * ui_data.flow_cm / 22.5F)-185));
+        lv_slider_set_value(ui_SliderLinear, (int32_t)(ui_data.flow_cm * 10), LV_ANIM_OFF);
+        sprintf(str, "%.1f", ui_data.flow_cm);
+        lv_label_set_text(ui_FlowCmLbl, str);
+        prev_data.flow_cm = ui_data.flow_cm;
+    }
 
-	// flow_in
-	if (ui_data.flow_in != prev_data.flow_in) {
-		sprintf(str, "%.2f", ui_data.flow_in);
-		lv_label_set_text(ui_FlowInchLbl, str);
-		prev_data.flow_in = ui_data.flow_in;
-	}
+    // flow_in
+    if (ui_data.flow_in != prev_data.flow_in) {
+        sprintf(str, "%.2f", ui_data.flow_in);
+        lv_label_set_text(ui_FlowInchLbl, str);
+        prev_data.flow_in = ui_data.flow_in;
+    }
 
-	// battery_mv
-	if (ui_data.battery_mv != prev_data.battery_mv) {
-		sprintf(str, "%dv", ui_data.battery_mv);
-		if (ui_data.battery_mv < 45) {
-			lv_obj_set_style_text_color(ui_BatteryVolumeLbl,
-										lv_color_hex(0xFF0000), 0);
-		} else {
-			lv_obj_set_style_text_color(ui_BatteryVolumeLbl,
-										lv_color_hex(0x00FF00), 0);
+    // battery_mv
+    if (ui_data.battery_mv != prev_data.battery_mv) {
+        sprintf(str, "%dv", ui_data.battery_mv);
+        if(ui_data.battery_mv < 45){
+			lv_obj_set_style_text_color(ui_BatteryVolumeLbl, lv_color_hex(0xFF0000),0);
+		} else{
+			lv_obj_set_style_text_color(ui_BatteryVolumeLbl, lv_color_hex(0x00FF00),0);
 		}
-		lv_label_set_text(ui_BatteryVolumeLbl, str);
-		prev_data.battery_mv = ui_data.battery_mv;
-	}
+        lv_label_set_text(ui_BatteryVolumeLbl, str);
+        prev_data.battery_mv = ui_data.battery_mv;
+    }
 
-	// elong_time_millis
-	if (ui_data.elong_time_millis != prev_data.elong_time_millis) {
-		sprintf(str, "Elong %.2f", ((float)ui_data.elong_time_millis) / 1000);
-		lv_label_set_text(ui_LinearLbl, str);
-		prev_data.elong_time_millis = ui_data.elong_time_millis;
-	}
+    // elong_time_millis
+    if (ui_data.elong_time_millis != prev_data.elong_time_millis) {
+        sprintf(str, "Elong %.2f", ((float)ui_data.elong_time_millis)/1000);
+        lv_label_set_text(ui_LinearLbl, str);
+        prev_data.elong_time_millis = ui_data.elong_time_millis;
+    }
 
-	// MaxPressureFlag
-	static int prev_max_flag = -1;
-	static int prev_max_pressure = -1;
-	if (MaxPressureFlag != prev_max_flag || MaxPressure != prev_max_pressure) {
-		if (MaxPressureFlag) {
-			sprintf(str, "Max %d", MaxPressure);
-		} else {
-			sprintf(str, "Set Level");
-		}
-		lv_label_set_text(ui_PressureThresholdSetLevel, str);
-		prev_max_flag = MaxPressureFlag;
-		prev_max_pressure = MaxPressure;
-	}
+    // MaxPressureFlag
+    static int prev_max_flag = -1;
+    static int prev_max_pressure = -1;
+    if (MaxPressureFlag != prev_max_flag || MaxPressure != prev_max_pressure) {
+        if (MaxPressureFlag) {
+            sprintf(str, "Max %d", MaxPressure);
+        } else {
+            sprintf(str, "Set Level");
+        }
+        lv_label_set_text(ui_PressureThresholdSetLevel, str);
+        prev_max_flag = MaxPressureFlag;
+        prev_max_pressure = MaxPressure;
+    }
 
-	// цвет при срабатывании тревоги
-	static bool tempAlarm = 0;
-	if ((tempAlarm == 0) && (CalibAlarm == 1)) {
-		tempAlarm = 1;
-		lv_obj_set_style_text_color(ui_PressureThreshold,
-									lv_color_hex(0xFF0000),
-									LV_PART_MAIN | LV_STATE_DEFAULT);
-	} else if (((tempAlarm == 1) && (CalibAlarm == 0))) {
-		tempAlarm = 0;
-		lv_obj_set_style_text_color(ui_PressureThreshold,
-									lv_color_hex(0xFFFF00),
-									LV_PART_MAIN | LV_STATE_DEFAULT);
-	}
-
-	// WiFi Status
+    // цвет при срабатывании тревоги
+    static bool tempAlarm = 0;
+    if ((tempAlarm == 0) && (CalibAlarm == 1)){
+        tempAlarm = 1;
+        lv_obj_set_style_text_color(ui_PressureThreshold, lv_color_hex(0xFF0000), LV_PART_MAIN | LV_STATE_DEFAULT);
+    } else if (((tempAlarm == 1) && (CalibAlarm == 0))) {
+        tempAlarm = 0;
+        lv_obj_set_style_text_color(ui_PressureThreshold, lv_color_hex(0xFFFF00), LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+    
+    // WiFi Status
 	static bool wifi_state = 0;
-	if (wifi_state != wifi_connected) {
+	if (wifi_state!=wifi_connected){
 		wifi_state = wifi_connected;
 		wifi_disp(wifi_state);
 	}
 
-	// Обновление времени
-	static int32_t last_time_in_tens = -1;
-	int32_t time_in_tens_of_s = esp_timer_get_time() / 100000;
-	if (time_in_tens_of_s != last_time_in_tens) {
-		sprintf(str, "%.1f", (float)(time_in_tens_of_s) / 10);
-		lv_label_set_text(ui_Label1, str);
-		last_time_in_tens = time_in_tens_of_s;
-	}
+    // Обновление времени
+    static int32_t last_time_in_tens = -1;
+    int32_t time_in_tens_of_s = esp_timer_get_time() / 100000;
+    if (time_in_tens_of_s != last_time_in_tens) {
+        sprintf(str, "%.1f", (float)(time_in_tens_of_s)/10);
+        lv_label_set_text(ui_Label1, str);
+        last_time_in_tens = time_in_tens_of_s;
+    }
+	// ASPEP_errors
+	static uint16_t aspep_errors_old = 0;
+	if(aspep_errors_old != aspep_errors){
+		aspep_errors_old = aspep_errors;
+		sprintf(str, "%d", aspep_errors_old);
+		lv_obj_set_style_text_color(ui_Label5, lv_color_hex(0xFF0000), 0);
+        lv_label_set_text(ui_Label5, str);
 
-	if (time_update_flag) {
-		lv_label_set_text(ui_Data, unix_time_str);
-		time_update_flag = 0;
 	}
-	static btn_event_t old_btn_event = btnEvent_Count;
-	if (btn_event != old_btn_event) {
+    if (time_update_flag){
+        lv_label_set_text(ui_Data, unix_time_str);
+        time_update_flag = 0;
+    }
+    static btn_event_t old_btn_event = btnEvent_Count;
+	if (btn_event != old_btn_event){
 		sprintf(str, "%d", btn_event);
-		lv_obj_set_style_text_color(ui_Label3, lv_color_hex(0xFF00FF),
-									LV_PART_MAIN | LV_STATE_DEFAULT);
-		lv_label_set_text(ui_Label3, str);
+        lv_obj_set_style_text_color(ui_Label3, lv_color_hex(0xFF00FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_label_set_text(ui_Label3, str);
+        
 	}
-	ChangeButtonsStates(); // Можно обернуть тоже в проверку, если нужно
+    ChangeButtonsStates(); // Можно обернуть тоже в проверку, если нужно
 
-	ui_data_ready = false; // сброс флага
+    ui_data_ready = false;  // сброс флага
 }
 
 extern void run_ble_task(UiData_t *ui_data);
 void dataProc(void) {
-	static uint16_t temp_state = 0;
-	switch (Requested.type) {
+ 	static uint16_t temp_state = 0;
+ 	switch (Requested.type) {
 	case REGISTERS:
+		if(!Data_CRC_Valid){
+			return;
+		}
 		temp.pressure_threshold = aspep_packet.regs[0].value;
-		if (temp.pressure_threshold == PressCalib) {
+		if (temp.pressure_threshold ==
+			PressCalib) { 
 			CalibAlarm = 0;
 		} else {
 			CalibAlarm = 1;
 		}
+		
+		
 		if ((CalibInit == 0) && (CalibAlarm == 1)) {
 			CalibInit = 1;
-			// Requested.command = PressCalib;
-			// mc_reg_name = MC_REG_OIL_PRESSURE;
-			// Requested.status = COMMAND_REQUESTED;
 			send_command(MC_REG_OIL_PRESSURE, PressCalib);
+			ESP_LOGD(LOG_TAG, "Sent calib %d", PressCalib);
 		}
 		temp.pressure_psi = aspep_packet.regs[1].value;
-		temp.oil_temp_c = aspep_packet.regs[2].value / 425 - 40;
+		temp.oil_temp_c = (aspep_packet.regs[2].value  / 400) - 39;
 		temp.oil_temp_f = temp.oil_temp_c * 9 / 5 + 32;
 		temp.battery_mv = aspep_packet.regs[3].value;
 		temp.speed_rpm = aspep_packet.regs[4].value / 8;
@@ -357,11 +347,12 @@ void dataProc(void) {
 		u.u32 = ((uint32_t)aspep_packet.regs[13]
 					 .value); // << 16) | (uint32_t)aspep_packet.regs[14].value;
 		temp.power = u.f32;
+		// Fault Flags
+		temp.fault_flags = aspep_packet.regs[14].value;
 		// Time field
-		temp.unix_time =
-			aspep_packet.regs[15]
-				.value; // << 16) | (uint32_t)aspep_packet.regs[16].value;
-						//----------
+		temp.unix_time = aspep_packet.regs[15].value;
+			 // << 16) | (uint32_t)aspep_packet.regs[16].value;
+								
 		if ((READ_BIT(temp_state, ValveElongActiv) == 0) &&
 			(READ_BIT(temp.button_state, ValveElongActiv) == ValveElongActiv)) {
 			// EVENT Elongation Started
@@ -401,149 +392,146 @@ void dataProc(void) {
 		ui_data = temp;
 		ui_data_ready = true;
 
-		send_ble_package = true; // run_ble_task(&ui_data);
+		run_ble_task(&ui_data);
 		lv_async_call(ui_update_callback, NULL);
-		if (Requested.status == COMMAND_REQUESTED) {
+        if(Requested.status == COMMAND_REQUESTED){
 			Requested.type = COMMAND;
 			Requested.status = RECIVED;
-		}
-		break;
-
-	case COMMAND:
-		// if (Requested.status == RECIVED) {
-		Requested.type = REGISTERS;
-		ESP_LOGI(LOG_TAG, "Switch to REGISTERS");
-		//}
-		break;
-	case FW_NAME:
-	case NONE:
-	default:
-		break;
-	}
-}
-
-void create_data(void) { // ToDataProc
-	uint32_t packet = 0;
-	int len = 0;
-	int ind = 0;
-
-	union {
-		uint16_t source;
-		uint8_t res[2];
-	} b16;
-	union {
-		uint32_t source;
-		uint8_t res[4];
-	} b32;
-
-	switch (Requested.type) {
-	case FW_NAME:
-		aspep_packet.regs[len++].id = MC_REG_FW_NAME;
-		aspep_packet.regs_nums = len;
-		ESP_LOGD(LOG_TAG, "FW_NAME");
-		break;
-	case REGISTERS:
-		aspep_packet.regs[len++].id = MC_REG_LINEAR_VAL;   // 7889 Linear
-		aspep_packet.regs[len++].id = MC_REG_OIL_PRESSURE; // 7761 oil pressure
-		aspep_packet.regs[len++].id =
-			MC_REG_OIL_TEMPERATURE;						  // 7825 oil temperatue
-		aspep_packet.regs[len++].id = MC_REG_BUS_VOLTAGE; // 1425 bus voltage
-		aspep_packet.regs[len++].id = MC_REG_HALL_SPEED;  // 3857 hall speed
-		aspep_packet.regs[len++].id =
-			MC_REG_MOTOR_TEMPERATURE; // 7697 motor temperature
-		aspep_packet.regs[len++].id = MC_REG_FLOWMETER; // 7953 Flow meter
-		aspep_packet.regs[len++].id = MC_REG_CROSS_STATE;
-		aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM1;
-		aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM2;
-		aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM3;
-		aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM4;
-		aspep_packet.regs[len++].id = MC_REG_HEATS_TEMP;
-		aspep_packet.regs[len++].id =
-			MC_REG_MOTOR_POWER; // 32 bit//7001 motor power
-		aspep_packet.regs[len++].id = MC_REG_FAULTS_FLAGS; // 32 bit
-		aspep_packet.regs[len++].id = MC_REG_UNIX_TIME;	   // 32 bit
-		//    arrangement required
-		aspep_packet.regs_nums = len;
-		// ESP_LOGD(LOG_TAG, "REGISTERS");
-		aspep_packet.tx_data[ind++] =
-			(uint8_t)get_command(GET_DATA_ELEMENT, MOTOR_ID) & 0x00ff;
-		aspep_packet.tx_data[ind++] =
-			(uint8_t)get_command(GET_DATA_ELEMENT, MOTOR_ID) >> 8U;
-
-		for (int i = 0; i < len; i++) {
-			b16.source = aspep_packet.regs[i].id;
-			aspep_packet.tx_data[ind++] = b16.res[0] | MOTOR_ID;
-			aspep_packet.tx_data[ind++] = b16.res[1];
-		}
-
-		break;
-	case COMMAND:
-		aspep_packet.regs[len++].id = mc_reg_name;
-		uint8_t type = (mc_reg_name & TYPE_POS_MASK) >> TYPE_POS;
-		// aspep_packet.regs[len++].id = Requested.command;
-		switch (type) {
-		case TYPE_DATA_8BIT >> TYPE_POS:
-			aspep_packet.regs[len++].id = (uint8_t)Requested.command;
-			break;
-
-		case TYPE_DATA_16BIT >> TYPE_POS:
-			aspep_packet.regs[len++].id = (uint16_t)Requested.command;
-			break;
-
-		case TYPE_DATA_32BIT >> TYPE_POS:
-			// В 32-битном случае значение займёт два элемента по 16 бит
-			aspep_packet.regs[len++].id =
-				(uint16_t)(Requested.command & 0xFFFFU);
-			aspep_packet.regs[len++].id = (uint16_t)(Requested.command >> 16U);
-			break;
-
-		default:
-			ESP_LOGW(LOG_TAG, "Unsupported type: %u", type);
-			break;
-		}
-		aspep_packet.regs_nums = len;
-		ESP_LOGD(LOG_TAG, "COMMAND %d type %d reg %04X %04X %04X %04X len %d",
-				 mc_reg_name, type, aspep_packet.regs[0].id,
-				 aspep_packet.regs[1].id, aspep_packet.regs[2].id,
-				 aspep_packet.regs[3].id, len);
-
-		// Заголовок команды
-		aspep_packet.tx_data[ind++] =
-			(uint8_t)(get_command(SET_DATA_ELEMENT, MOTOR_ID) & 0x00FF);
-		aspep_packet.tx_data[ind++] =
-			(uint8_t)(get_command(SET_DATA_ELEMENT, MOTOR_ID) >> 8U);
-
-		// Упаковка в tx_data
-		for (uint8_t i = 0; i < aspep_packet.regs_nums; i++) {
-			uint16_t word = aspep_packet.regs[i].id;
-
-			if (i == 0) {
-				// первый байт — с MOTOR_ID
-				aspep_packet.tx_data[ind++] =
-					(uint8_t)(word & 0xFFU) | MOTOR_ID;
-				aspep_packet.tx_data[ind++] = (uint8_t)(word >> 8U);
-			} else {
-				aspep_packet.tx_data[ind++] = (uint8_t)(word & 0xFFU);
-				aspep_packet.tx_data[ind++] = (uint8_t)(word >> 8U);
 			}
-		}
-
-		Requested.status = WAS_SENT;
-		Requested.command = 0;
-		// ESP_LOGD(LOG_TAG, "COMMAND");
+		break; 
+		 
+		case COMMAND:
+			//if (Requested.status == RECIVED) {
+				Requested.type = REGISTERS;
+				ESP_LOGI(LOG_TAG, "Switch to REGISTERS");
+			//}
 		break;
-	case NONE:
-	default:
-		aspep_packet.regs_nums = len;
-		break;
-	}
+		case FW_NAME:
+		case NONE:
+		default:
+		break; 
 
-	aspep_packet.tx_data_length = ind;
-	aspep_packet.tx_data_type = DATA_PACKET;
-	packet = (DATA_PACKET | (((uint32_t)aspep_packet.tx_data_length) << 4U));
-	packet = compute_header_crc(packet);
-	b32.source = packet;
-	memcpy(aspep_packet.tx_header, b32.res, sizeof(b32.res));
+}
+ }
+
+void create_data(void) { //ToDataProc
+  uint32_t packet = 0;
+  int len = 0;
+  int ind = 0;
+  
+  union {
+    uint16_t source;
+    uint8_t res[2];
+  } b16;
+  union {
+    uint32_t source;
+    uint8_t res[4];
+  } b32;
+
+  switch (Requested.type) {
+  case FW_NAME:
+    aspep_packet.regs[len++].id = MC_REG_FW_NAME;
+    aspep_packet.regs[len++].id = MC_REG_PUMP_DALLASKEY;
+    aspep_packet.regs_nums = len;
+    ESP_LOGD(LOG_TAG, "FW_NAME");
+    break;
+  case REGISTERS:
+    aspep_packet.regs[len++].id = MC_REG_LINEAR_VAL;      // 7889 Linear
+    aspep_packet.regs[len++].id = MC_REG_OIL_PRESSURE;    // 7761 oil pressure
+    aspep_packet.regs[len++].id = MC_REG_OIL_TEMPERATURE; // 7825 oil temperatue
+    aspep_packet.regs[len++].id = MC_REG_BUS_VOLTAGE;     // 1425 bus voltage
+    aspep_packet.regs[len++].id = MC_REG_HALL_SPEED;      // 3857 hall speed
+    aspep_packet.regs[len++].id = MC_REG_MOTOR_TEMPERATURE;// 7697 motor temperature
+    aspep_packet.regs[len++].id = MC_REG_FLOWMETER; // 7953 Flow meter
+    aspep_packet.regs[len++].id = MC_REG_CROSS_STATE;
+    aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM1;
+    aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM2;
+    aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM3;
+    aspep_packet.regs[len++].id = MC_REG_PUMP_PARAM4;
+    aspep_packet.regs[len++].id = MC_REG_HEATS_TEMP;
+    aspep_packet.regs[len++].id = MC_REG_MOTOR_POWER; // 32 bit//7001 motor power
+    aspep_packet.regs[len++].id = MC_REG_FAULTS_FLAGS; // 32 bit
+    aspep_packet.regs[len++].id = MC_REG_UNIX_TIME; // 32 bit 
+    aspep_packet.regs[len++].id = MC_REG_PUMP_DALLASKEY; //dallas ds2401 32 bit of 64
+    aspep_packet.regs[len++].id = MC_REG_PUMP_DATA_CRC;
+    //    arrangement required 
+    aspep_packet.regs_nums = len;
+    //ESP_LOGD(LOG_TAG, "REGISTERS");
+    aspep_packet.tx_data[ind++] =
+        (uint8_t)get_command(GET_DATA_ELEMENT, MOTOR_ID) & 0x00ff;
+    aspep_packet.tx_data[ind++] =
+        (uint8_t)get_command(GET_DATA_ELEMENT, MOTOR_ID) >> 8U;
+        
+     for (int i = 0; i < len; i++) {
+    b16.source = aspep_packet.regs[i].id;
+    aspep_packet.tx_data[ind++] = b16.res[0] | MOTOR_ID;
+    aspep_packet.tx_data[ind++] = b16.res[1];
+  }
+        
+    break;
+  case COMMAND:
+    aspep_packet.regs[len++].id = mc_reg_name;
+ 	uint8_t type = (mc_reg_name & TYPE_POS_MASK) >> TYPE_POS;
+	//aspep_packet.regs[len++].id = Requested.command; 
+    switch (type) {
+    case TYPE_DATA_8BIT >> TYPE_POS:
+        aspep_packet.regs[len++].id = (uint8_t)Requested.command;
+        break;
+
+    case TYPE_DATA_16BIT >> TYPE_POS:
+        aspep_packet.regs[len++].id = (uint16_t)Requested.command;
+        break;
+
+    case TYPE_DATA_32BIT >> TYPE_POS:
+        // В 32-битном случае значение займёт два элемента по 16 бит
+        aspep_packet.regs[len++].id = (uint16_t)(Requested.command & 0xFFFFU);
+        aspep_packet.regs[len++].id = (uint16_t)(Requested.command >> 16U);
+        break;
+
+    default:
+        ESP_LOGW(LOG_TAG, "Unsupported type: %u", type);
+        break;
+    }
+    aspep_packet.regs_nums = len;
+    ESP_LOGD(LOG_TAG, "COMMAND %d type %d reg %04X %04X %04X %04X len %d", mc_reg_name, type, aspep_packet.regs[0].id, 
+    				aspep_packet.regs[1].id, aspep_packet.regs[2].id, aspep_packet.regs[3].id, len);
+
+    // Заголовок команды
+    aspep_packet.tx_data[ind++] =
+        (uint8_t)(get_command(SET_DATA_ELEMENT, MOTOR_ID) & 0x00FF);
+    aspep_packet.tx_data[ind++] =
+        (uint8_t)(get_command(SET_DATA_ELEMENT, MOTOR_ID) >> 8U);
+
+    // Упаковка в tx_data
+    for (uint8_t i = 0; i < aspep_packet.regs_nums; i++) {
+        uint16_t word = aspep_packet.regs[i].id;
+
+        if (i == 0) {  
+            // первый байт — с MOTOR_ID
+            aspep_packet.tx_data[ind++] = (uint8_t)(word & 0xFFU) | MOTOR_ID;
+            aspep_packet.tx_data[ind++] = (uint8_t)(word >> 8U);
+        } else {
+            aspep_packet.tx_data[ind++] = (uint8_t)(word & 0xFFU);
+            aspep_packet.tx_data[ind++] = (uint8_t)(word >> 8U);
+        }
+    }
+
+    Requested.status = WAS_SENT;
+    Requested.command = 0;
+    //ESP_LOGD(LOG_TAG, "COMMAND");
+    break;
+  case NONE:
+  default:
+    aspep_packet.regs_nums = len;
+    break;
+  }
+
+  aspep_packet.tx_data_length = ind;
+  aspep_packet.tx_data_type = DATA_PACKET;
+  packet = (DATA_PACKET | (((uint32_t)aspep_packet.tx_data_length) << 4U));
+  packet = compute_header_crc(packet);
+  b32.source = packet;
+  memcpy(aspep_packet.tx_header, b32.res, sizeof(b32.res));
 }
 
 float NTC_calc(uint16_t adc_ntc) {
@@ -556,46 +544,48 @@ float NTC_calc(uint16_t adc_ntc) {
 	MotorTemp_temp += adc_ntc;
 	MotorTemp_temp /= (uint32_t)LowPassFilterBW;
 	AvMotorTemperature = (uint16_t)MotorTemp_temp;
-	// ESP_LOGD("MotorHeat", "Temperature %d", AvMotorTemperature);
+	//ESP_LOGD("MotorHeat", "Temperature %d", AvMotorTemperature);
 	switch (num) {
 	case (0):
 		temp = ((float)(10000.0 * AvMotorTemperature) /
 				(float)(65535 - AvMotorTemperature));
 		num = 1;
-		// ESP_LOGD("MotorHeat", "0 %.3f", temp);
+		//ESP_LOGD("MotorHeat", "0 %.3f", temp);
 		break;
 	case (1):
 		temp = temp / 4700.0;
 		num = 2;
-		// ESP_LOGD("MotorHeat", "1 %.3f", temp);
+		//ESP_LOGD("MotorHeat", "1 %.3f", temp);
 		break;
 	case (2):
 		temp = logf(temp);
 		num = 3;
-		// ESP_LOGD("MotorHeat", "2 %.3f", temp);
+		//ESP_LOGD("MotorHeat", "2 %.3f", temp);
 		break;
 	case (3):
 		temp = temp * 0.00029193706719922;
 		num = 4;
-		// ESP_LOGD("MotorHeat", "3 %.3f", temp);
+		//ESP_LOGD("MotorHeat", "3 %.3f", temp);
 		break;
 	case (4):
 		temp = 0.00335401643468053 + temp;
 		num = 5;
-		// ESP_LOGD("MotorHeat", "4 %.3f", temp);
+		//ESP_LOGD("MotorHeat", "4 %.3f", temp);
 		break;
 	case (5):
 		num = 0;
 		out = (1 / temp - 273.15);
-		// ESP_LOGD("MotorHeat", "5 %.3f", out);
+		//ESP_LOGD("MotorHeat", "5 %.3f", out);
 		break;
 	default:
 		num = 0;
 	}
 	return out;
 }
-void ElongStarted(void) {}
-void ElongStopted(void) {
+void ElongStarted(void){
+
+}
+void ElongStopted(void){
 	MaxPressureFlag = 1;
 	MaxPressure = temp.max_pressure;
 	MaxV = temp.battery_mv;
@@ -606,65 +596,58 @@ void ElongStopted(void) {
 	TorqueNm = temp.torque;
 	ElongTime = temp.elong_time_millis;
 	TimeStamp = temp.unix_time;
-#ifdef WALTER
-	lte_send_pump_telemetry();
-#endif
-
-#ifdef ORBIC
-	esp_wifi_send_pump_telemetry();
-#endif
-
-	ESP_LOGD(LOG_TAG, "%d %d %d %d %.2f %d %d %d %d %d",
-			 temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV,
-			 MaxLflow, To, Tm, Tb, TorqueNm, ElongTime);
+	run_internet_task();
+ 
+	ESP_LOGD(LOG_TAG,"%d %d %d %d %.2f %d %d %d %d %d", temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV, MaxLflow, To, Tm, Tb, TorqueNm, ElongTime);
 }
-void RetractStarted(void) {
-	MaxPressureFlag = 0; //
+void RetractStarted(void){
+	MaxPressureFlag = 0; // 
 	MaxPressure = 0;
 	MaxV = 0;
 	MaxLflow = 0;
 	TorqueNm = 0;
 	ElongTime = 0;
 }
-void RetractStopted(void) {}
-
-void init_timezone_texas_central(void) {
-	// CST=UTC-6, CDT=UTC-5
-	// Переходы: 2-е воскресенье марта 02:00 и 1-е воскресенье ноября 02:00
-	setenv("TZ", "CST6CDT,M3.2.0/2,M11.1.0/2", 1);
-	tzset();
+void RetractStopted(void){
+	
 }
+
+void init_timezone_texas_central(void)
+{
+    // CST=UTC-6, CDT=UTC-5
+    // Переходы: 2-е воскресенье марта 02:00 и 1-е воскресенье ноября 02:00
+    setenv("TZ", "CST6CDT,M3.2.0/2,M11.1.0/2", 1);
+    tzset();
+}
+
 
 // Форматирует время в "MM/DD/YYYY HH:MM AM".
-// Если use_local == true — использует локальную зону (нужен корректный TZ +
-// tzset()). Если use_local == false — выводит в UTC. Возвращает true при
-// успехе.
-bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time, char *out,
-									size_t out_size, bool use_local) {
-	if (!out || out_size == 0)
-		return false;
+// Если use_local == true — использует локальную зону (нужен корректный TZ + tzset()).
+// Если use_local == false — выводит в UTC.
+// Возвращает true при успехе.
+bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time,
+                                    char *out, size_t out_size,
+                                    bool use_local)
+{
+    if (!out || out_size == 0) return false;
 
-	time_t t = (time_t)unix_time;
-	struct tm tmv;
+    time_t t = (time_t)unix_time;
+    struct tm tmv;
 
-	if (use_local) {
-		if (localtime_r(&t, &tmv) == NULL)
-			return false;
-	} else {
-		if (gmtime_r(&t, &tmv) == NULL)
-			return false;
-	}
+    if (use_local) {
+        if (localtime_r(&t, &tmv) == NULL) return false;
+    } else {
+        if (gmtime_r(&t, &tmv) == NULL) return false;
+    }
 
-	// %m 01..12, %d 01..31, %Y 4-значный год, %I 01..12, %M 00..59, %p AM/PM
-	size_t n = strftime(out, out_size, "%m/%d/%Y %I:%M %p", &tmv);
-	return n > 0;
+    // %m 01..12, %d 01..31, %Y 4-значный год, %I 01..12, %M 00..59, %p AM/PM
+    size_t n = strftime(out, out_size, "%m/%d/%Y %I:%M %p", &tmv);
+    return n > 0;
 }
 
-void utc_update(uint32_t UnixTime) {
-	if (UnixTime < 1700000000)
-		return;
-	if (((ui_data.unix_time - UnixTime) > 3) ||
-		((UnixTime - ui_data.unix_time) > 3)) {
+void utc_update(uint32_t UnixTime){
+	if (UnixTime < 1700000000) return;
+	if (((ui_data.unix_time - UnixTime) > 3 ) || ((UnixTime - ui_data.unix_time) > 3 )){
 		send_command(MC_REG_UNIX_TIME, UnixTime);
 		ESP_LOGD(LOG_TAG, "Send UTC %d", UnixTime);
 	}

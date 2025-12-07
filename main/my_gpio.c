@@ -53,17 +53,17 @@ static void gpio_task(void *arg) {
 				switch (pin) {
 				case GPIO_NUM_42: // CH_A
 					//btn_event_handler(Touch_Motor);
-					send_command(MC_REG_CROSS_STATE, Touch_Motor << 1);
+					send_command(MC_REG_CROSS_STATE, Touch_Motor);
 					break;
 
 				case GPIO_NUM_41: // CH_D
 					//btn_event_handler(Touch_Retract);
-					send_command(MC_REG_CROSS_STATE, Touch_Retract << 1);
+					send_command(MC_REG_CROSS_STATE, Touch_Retract);
 					break;
 
 				case GPIO_NUM_40: // CH_C
 					//btn_event_handler(Touch_Elong);
-					send_command(MC_REG_CROSS_STATE, Touch_Elong << 1);
+					send_command(MC_REG_CROSS_STATE, Touch_Elong);
 					break;
 
 				case GPIO_NUM_39:
@@ -120,7 +120,7 @@ void my_gpio_init(void)
     setup_gpio_interrupts();
 
     // Настройка выходных GPIO: IO4, IO5, IO15, IO16
-    gpio_config_t io_conf = {
+ /*   gpio_config_t io_conf = {
         .pin_bit_mask = (1ULL << GPIO_NUM_4) | 
                         (1ULL << GPIO_NUM_5) | 
                         (1ULL << GPIO_NUM_15) | 
@@ -137,8 +137,7 @@ void my_gpio_init(void)
     gpio_set_level(GPIO_NUM_5, 0);
     gpio_set_level(GPIO_NUM_15, 0);
     gpio_set_level(GPIO_NUM_16, 0);
-
-
+*/
     // Создаём задачу для обработки событий GPIO
     xTaskCreate(gpio_task, "gpio_task", 3072, NULL, 10, NULL);
 }

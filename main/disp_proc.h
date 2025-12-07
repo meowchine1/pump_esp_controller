@@ -10,7 +10,7 @@
 #define	ButtonRetractDisp		0x0080
 #define	ButtonRetract1_			0x0100
 #define	ButtonRetract2_			0x0200
-#define	ButtonZeroPressed 		0x0400
+#define	UnixTimeUpdateNeed 		0x0400
 #define	ZeroLinear_cmd			0x0800
 #define	ValveElongActiv			0x1000
 #define	ValveRetractActiv		0x2000

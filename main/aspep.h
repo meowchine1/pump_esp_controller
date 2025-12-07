@@ -1,20 +1,19 @@
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 #pragma once
 
+#include <stdint.h>
 #include <stdio.h>
 
 // #include <string>
 // #include <cstring>
- 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 
 #define L_LowPassFilterBW 4
 
 
-#define MAX_REG 16                   // Максимальное число регистров при обьединении в пакет 
+#define MAX_REG 20                   // Максимальное число регистров при обьединении в пакет 
 
 #define MOTOR_ID 1
 //KJ
@@ -232,6 +231,7 @@ extern "C" {
 #define MC_REG_PUMP_PARAM4            ((129U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 124 was empty
 
 #define MC_REG_MOTOR_TEMPERATURE      ((130U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT )  // Custom point - 120 was in Pocket share
+#define MC_REG_PUMP_DATA_CRC          ((131U << ELT_IDENTIFIER_POS)| TYPE_DATA_16BIT)   //Must be last in the list
 
 
 // TYPE_DATA_32BIT registers definition
@@ -264,6 +264,7 @@ extern "C" {
 #define MC_REG_SC_STARTUP_ACC         ((105U << ELT_IDENTIFIER_POS) | TYPE_DATA_32BIT )
 #define MC_REG_MOTOR_POWER            ((109U << ELT_IDENTIFIER_POS) | TYPE_DATA_32BIT )
 #define MC_REG_UNIX_TIME              ((110U << ELT_IDENTIFIER_POS) | TYPE_DATA_32BIT )
+#define MC_REG_PUMP_DALLASKEY         ((132U << ELT_IDENTIFIER_POS) | TYPE_DATA_32BIT )
 #define MC_REG_FW_NAME                ((0U << ELT_IDENTIFIER_POS) | TYPE_DATA_STRING )
 #define MC_REG_CTRL_STAGE_NAME        ((1U << ELT_IDENTIFIER_POS) | TYPE_DATA_STRING )
 #define MC_REG_PWR_STAGE_NAME         ((2U << ELT_IDENTIFIER_POS) | TYPE_DATA_STRING )
@@ -401,7 +402,7 @@ void mcp_uart_init(void);
 void mcp_transaction_task(void *arg);
 void send_command(uint16_t mc_reg, uint32_t cmd_value);
 uint8_t mcp_stm_loop(void);
-
+extern uint16_t aspep_errors;
 #ifdef __cplusplus
 }
 #endif
