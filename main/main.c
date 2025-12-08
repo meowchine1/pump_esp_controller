@@ -45,6 +45,7 @@
 #include "my_wifi.h"
 #include "pump_data.h"
 #include "ui/ui.h"
+#include "wifi_types.h"
 
 #ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
 #if defined CONFIG_LV_USE_DEMO_WIDGETS
@@ -75,9 +76,7 @@
 
 bool walter_mode = true; // Нужно динамически в коде определять наличие Walter и для него работать по LTE
 
-enum OTA_Server_return_t esp_wifi_check_ota_updates(void){
-	
-}
+extern enum OTA_Server_return_t esp_wifi_check_ota_updates(void);
 
 // extern request_status_t Requested;
 uint32_t *user_data;

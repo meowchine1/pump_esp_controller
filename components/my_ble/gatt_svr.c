@@ -299,7 +299,7 @@ static const struct ble_gatt_svc_def gatt_svr_svcs[] = {
 	return BLE_ATT_ERR_UNLIKELY;
 }*/
 
-void gatt_svr_register_cb(struct ble_gatt_register_ctxt *ctxt, void *arg) {
+void my_gatt_svr_register_cb(struct ble_gatt_register_ctxt *ctxt, void *arg) {
 	char buf[BLE_UUID_STR_LEN];
 
 	switch (ctxt->op) {
@@ -329,7 +329,7 @@ void gatt_svr_register_cb(struct ble_gatt_register_ctxt *ctxt, void *arg) {
 	}
 }
 
-int gatt_svr_init(void) {
+int my_gatt_svr_init(void) {
 	int rc;
 
 	ble_svc_gap_init();// 0x2A00 — Device Name (имя устройства, которое видит сканер). 0x2A01 — Appearance (тип устройства).
