@@ -75,7 +75,9 @@
 
 bool walter_mode = true; // Нужно динамически в коде определять наличие Walter и для него работать по LTE
 
-enum OTA_Server_return_t esp_wifi_check_ota_updates(void);
+enum OTA_Server_return_t esp_wifi_check_ota_updates(void){
+	
+}
 
 // extern request_status_t Requested;
 uint32_t *user_data;
