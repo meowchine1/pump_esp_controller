@@ -630,11 +630,9 @@ void ElongStopted(void) {
 	TorqueNm = temp.torque;
 	ElongTime = temp.elong_time_millis;
 	TimeStamp = temp.unix_time;
-	//run_internet_task();
-
-	ESP_LOGD(LOG_TAG, "%d %d %d %d %.2f %d %d %d %d %d",
-			 temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV,
-			 MaxLflow, To, Tm, Tb, TorqueNm, ElongTime);
+//	run_internet_task();
+ 
+	ESP_LOGD(LOG_TAG,"%d %d %d %d %.2f %d %d %d %d %d", temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV, MaxLflow, To, Tm, Tb, TorqueNm, ElongTime);
 }
 void RetractStarted(void) {
 	MaxPressureFlag = 0; //
