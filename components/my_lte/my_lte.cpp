@@ -222,164 +222,182 @@ bool lteConnect() {
 
 static std::unique_ptr<server_data_t>
 	g_server_data; // глобальное хранилище данных сервера
-	
-	bool lte_get_all_server_data(void) {
-    auto server_data = std::make_unique<server_data_t>();
-    if (!server_data) {
-        ESP_LOGE(TAG, "No memory for server_data");
-        return false;
-    }
-    memset(server_data.get(), 0, sizeof(server_data_t));
+bool lte_get_all_server_data(void) {
+	// server_data на куче (RAII)
+	auto server_data = std::make_unique<server_data_t>();
+	if (!server_data) {
+		ESP_LOGE(TAG, "No memory for server_data");
+		return false;
+	}
+	memset(server_data.get(), 0, sizeof(server_data_t));
 
-    // Получаем MAC
-    if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to get MAC");
-        return false;
-    }
-    snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
-             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+	// Получаем MAC
+	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
+		ESP_LOGE(TAG, "Failed to get MAC");
+		return false;
+	}
 
-    char url[128];
-    snprintf(url, sizeof(url), "%s%s", GET_STR_WALTER, mac_value);
-    ESP_LOGI(TAG, "Request URL: %s", url);
+	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
+			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
-    char ctbuf[CTBUF_SIZE] = {0};
+	char url[128];
+	snprintf(url, sizeof(url), "%s%s", GET_STR_WALTER, mac_value);
+	ESP_LOGI(TAG, "Request URL: %s", url);
 
-    if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url, WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, CTBUF_SIZE)) {
-        ESP_LOGE(TAG, "GET %s failed (query)", url);
-        return false;
-    }
+	WalterModemRsp rsp{};		  // оставляем на стеке (маленькая)
+	char ctbuf[CTBUF_SIZE] = {0}; // небольшой буфер — на стеке
 
-    ESP_LOGI(TAG, "GET %s sent, waiting full response...", url);
+	// Большой ответный буфер в SPIRAM (fallback -> internal)
+	uint8_t *respBuf = (uint8_t *)heap_caps_malloc(
+		RESPBUF_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	if (!respBuf) {
+		respBuf = (uint8_t *)heap_caps_malloc(
+			RESPBUF_SIZE, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+		if (!respBuf) {
+			ESP_LOGE(TAG, "No memory for respBuf");
+			return false;
+		}
+	}
+	memset(respBuf, 0, RESPBUF_SIZE);
 
-    // --- Динамический буфер для полного ответа ---
-    size_t buf_size = 8192; // стартовый размер
-    size_t total_len = 0;
-    uint8_t *respBuf = (uint8_t *)heap_caps_malloc(buf_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (!respBuf)
-        respBuf = (uint8_t *)heap_caps_malloc(buf_size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    if (!respBuf) {
-        ESP_LOGE(TAG, "No memory for respBuf");
-        return false;
-    }
-    memset(respBuf, 0, buf_size);
+	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
+						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, CTBUF_SIZE)) {
+		ESP_LOGE(TAG, "GET %s failed (query)", url);
+		heap_caps_free(respBuf);
+		return false;
+	}
 
-    short attempts = 100; // увеличенный таймаут
-    bool ok = false;
+	ESP_LOGI(TAG, "GET %s sent, waiting response...", url);
 
-    while (attempts--) {
-        int avail = modem.httpDataAvailable(PYTHON_SERVER_PROFILE);
-        if (avail > 0) {
-            // Увеличиваем буфер при необходимости
-            if (total_len + avail + 1 > buf_size) {
-                size_t new_size = buf_size * 2;
-                uint8_t *new_buf = (uint8_t *)heap_caps_realloc(respBuf, new_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-                if (!new_buf)
-                    new_buf = (uint8_t *)heap_caps_realloc(respBuf, new_size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-                if (!new_buf) {
-                    ESP_LOGE(TAG, "Failed to expand buffer");
-                    heap_caps_free(respBuf);
-                    return false;
-                }
-                respBuf = new_buf;
-                buf_size = new_size;
-            }
+	short attempts = 50;
+	bool ok = false;
 
-            int read_len = modem.httpRead(respBuf + total_len, buf_size - total_len - 1);
-            if (read_len > 0) {
-                total_len += read_len;
-                respBuf[total_len] = '\0'; // null-termination
-            }
-        }
+	while (attempts--) {
+		if (!modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
+							   &rsp)) {
+			vTaskDelay(pdMS_TO_TICKS(50));
+			continue;
+		}
 
-        if (modem.httpDidFinish(PYTHON_SERVER_PROFILE, nullptr)) {
-            ESP_LOGI(TAG, "Full response received: %s", (char *)respBuf);
-            ok = true;
-            break;
-        }
+		ESP_LOGI(TAG, "status code: %d", rsp.data.httpResponse.httpStatus);
+		ESP_LOGI(TAG, "content type: %s", ctbuf);
 
-        vTaskDelay(pdMS_TO_TICKS(50));
-    }
+		// гарантируем null-termination
+		respBuf[RESPBUF_SIZE - 1] = '\0';
+		ESP_LOGI(TAG, "response: %s", (char *)respBuf);
 
-    if (!ok) {
-        ESP_LOGE(TAG, "Failed to receive full response");
-        heap_caps_free(respBuf);
-        return false;
-    }
+		vTaskDelay(pdMS_TO_TICKS(50));
 
-    // --- Парсинг JSON ---
-    cJSON *root = cJSON_Parse((char *)respBuf);
-    if (!root) {
-        ESP_LOGE(TAG, "JSON parse failed");
-        heap_caps_free(respBuf);
-        return false;
-    }
+		vTaskDelay(pdMS_TO_TICKS(50));
 
-    auto COPY_STR_FIELD = [&](const char *json_name, char *dest, size_t dest_size) {
-        cJSON *item = cJSON_GetObjectItem(root, json_name);
-        if (item && cJSON_IsString(item)) {
-            strncpy(dest, item->valuestring, dest_size - 1);
-            dest[dest_size - 1] = '\0';
-        } else {
-            dest[0] = '\0';
-        }
-    };
+		cJSON *root = cJSON_Parse((char *)respBuf);
+		if (!root) {
+			ESP_LOGE(TAG, "JSON parse failed");
+			heap_caps_free(respBuf);
+			return false;
+		}
 
-    COPY_STR_FIELD("mac", server_data->mac_val, sizeof(server_data->mac_val));
-    COPY_STR_FIELD("location", server_data->location, sizeof(server_data->location));
-    COPY_STR_FIELD("pumpname", server_data->pumpname, sizeof(server_data->pumpname));
-    COPY_STR_FIELD("sernum", server_data->sernum, sizeof(server_data->sernum));
-    COPY_STR_FIELD("token", server_data->token, sizeof(server_data->token));
-    strncpy(token, server_data->token, sizeof(token) - 1);
-    token[sizeof(token) - 1] = '\0';
+		// Лямбда для безопасного копирования одного поля из root в буфер
+		auto COPY_STR_FIELD = [&](const char *json_name, char *dest,
+								  size_t dest_size) {
+			cJSON *item = cJSON_GetObjectItem(root, json_name);
+			if (item && cJSON_IsString(item)) {
+				strncpy(dest, item->valuestring, dest_size - 1);
+				dest[dest_size - 1] = '\0';
+			} else {
+				dest[0] = '\0';
+			}
+		};
 
-    cJSON *utc_item = cJSON_GetObjectItem(root, "utc");
-    if (utc_item && cJSON_IsNumber(utc_item)) {
-        server_data->utc = (uint32_t)utc_item->valuedouble;
-        utc_update(server_data->utc);
-    }
+		// Копируем поля в server_data (через указатель)
+		COPY_STR_FIELD("mac", server_data->mac_val,
+					   sizeof(server_data->mac_val));
+		COPY_STR_FIELD("location", server_data->location,
+					   sizeof(server_data->location));
+		COPY_STR_FIELD("pumpname", server_data->pumpname,
+					   sizeof(server_data->pumpname));
+		COPY_STR_FIELD("sernum", server_data->sernum,
+					   sizeof(server_data->sernum));
+		COPY_STR_FIELD("token", server_data->token, sizeof(server_data->token));
 
-    // WiFi credentials
-    server_data->cred_count = 0;
-    cJSON *wifi_array = cJSON_GetObjectItem(root, "wifi_credentials");
-    if (wifi_array && cJSON_IsArray(wifi_array)) {
-        int count = cJSON_GetArraySize(wifi_array);
-        if (count > MAX_WIFI) count = MAX_WIFI;
+		// Обновляем глобальный token (если нужно)
+		strncpy(token, server_data->token, sizeof(token) - 1);
+		token[sizeof(token) - 1] = '\0';
 
-        for (int i = 0; i < count; i++) {
-            cJSON *wifi_item = cJSON_GetArrayItem(wifi_array, i);
-            wifi_cred_t *cred = &server_data->wifi_credentials[i];
+		// UTC
+		cJSON *utc_item = cJSON_GetObjectItem(root, "utc");
+		if (utc_item && cJSON_IsNumber(utc_item)) {
+			server_data->utc = (uint32_t)utc_item->valuedouble;
+			utc_update(server_data->utc);
+		}
+		vTaskDelay(pdMS_TO_TICKS(150));
 
-            cJSON *ssid = cJSON_GetObjectItem(wifi_item, "ssid");
-            if (ssid && cJSON_IsString(ssid))
-                strncpy(cred->ssid, ssid->valuestring, sizeof(cred->ssid) - 1);
+		// Массив WiFi credentials
+		server_data->cred_count = 0;
+		cJSON *wifi_array = cJSON_GetObjectItem(root, "wifi_credentials");
+		if (wifi_array && cJSON_IsArray(wifi_array)) {
+			int count = cJSON_GetArraySize(wifi_array);
+			if (count > MAX_WIFI)
+				count = MAX_WIFI;
 
-            cJSON *pwd = cJSON_GetObjectItem(wifi_item, "password");
-            if (pwd && cJSON_IsString(pwd)) {
-                uint8_t decrypted[128];
-                size_t decrypted_len = 0;
-                if (decrypt_aes_ctr_base64(pwd->valuestring, decrypted, &decrypted_len) == 0) {
-                    if (decrypted_len >= sizeof(cred->password)) decrypted_len = sizeof(cred->password) - 1;
-                    memcpy(cred->password, decrypted, decrypted_len);
-                    cred->password[decrypted_len] = '\0';
-                } else {
-                    cred->password[0] = '\0';
-                }
-                taskYIELD();
-            }
+			for (int i = 0; i < count; i++) {
+				cJSON *wifi_item = cJSON_GetArrayItem(wifi_array, i);
+				wifi_cred_t *cred = &server_data->wifi_credentials[i];
 
-            server_data->cred_count++;
-            if ((i & 0x7) == 0) taskYIELD();
-        }
-    }
+				// SSID
+				cJSON *ssid = cJSON_GetObjectItem(wifi_item, "ssid");
+				if (ssid && cJSON_IsString(ssid)) {
+					strncpy(cred->ssid, ssid->valuestring,
+							sizeof(cred->ssid) - 1);
+					cred->ssid[sizeof(cred->ssid) - 1] = '\0';
+				} else {
+					cred->ssid[0] = '\0';
+				}
 
-    cJSON_Delete(root);
-    g_server_data = std::move(server_data);
-    heap_caps_free(respBuf);
-    return true;
+				// Password (decrypt) — дешифрование может быть тяжёлым, даём
+				// планировщику уступить
+				cJSON *pwd = cJSON_GetObjectItem(wifi_item, "password");
+				if (pwd && cJSON_IsString(pwd)) {
+					uint8_t decrypted[128];
+					size_t decrypted_len = 0;
+					if (decrypt_aes_ctr_base64(pwd->valuestring, decrypted,
+											   &decrypted_len) == 0) {
+						if (decrypted_len >= sizeof(cred->password))
+							decrypted_len = sizeof(cred->password) - 1;
+						memcpy(cred->password, decrypted, decrypted_len);
+						cred->password[decrypted_len] = '\0';
+					} else {
+						cred->password[0] = '\0';
+					}
+					// уступаем планировщику после тяжёлой операции
+					taskYIELD(); // или vTaskDelay(pdMS_TO_TICKS(1));
+				} else {
+					cred->password[0] = '\0';
+				}
+
+				server_data->cred_count++;
+
+				// периодически уступаем CPU, чтобы не блокировать coex / BT
+				if ((i & 0x7) == 0) {
+					taskYIELD(); // легкий yield; при необходимости заменить на
+								 // vTaskDelay(1)
+				}
+			}
+		}
+
+		cJSON_Delete(root);
+
+		// сохраняем данные глобально, чтобы они не были утрачены при выходе
+		g_server_data = std::move(server_data); // теперь глобально доступно
+
+		ok = true;
+		break;
+	}
+
+	heap_caps_free(respBuf); // обязательно освободить
+	return ok;
 }
 
-	
 /*bool lte_get_all_server_data(void) {
 	// server_data на куче (RAII)
 	auto server_data = std::make_unique<server_data_t>();
@@ -443,7 +461,7 @@ static std::unique_ptr<server_data_t>
 		// гарантируем null-termination
 		respBuf[RESPBUF_SIZE - 1] = '\0';
 		ESP_LOGI(TAG, "response1: %s", (char *)respBuf);
-		
+
 		vTaskDelay(pdMS_TO_TICKS(50));
 
 		vTaskDelay(pdMS_TO_TICKS(50));
