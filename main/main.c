@@ -71,7 +71,11 @@
 #define TAG_LVGL "LVGL:"
 
 // #define ORBIC
-#define WALTER
+//#define WALTER
+
+bool walter_mode = true; // Нужно динамически в коде определять наличие Walter и для него работать по LTE
+
+enum OTA_Server_return_t esp_wifi_check_ota_updates(void);
 
 // extern request_status_t Requested;
 uint32_t *user_data;
@@ -153,15 +157,19 @@ void check_ota_updates_task(void *pvParameter) {
 			// значение
 			ota_ret = NO_UPDATES;
 
-#ifdef ORBIC
-			// esp_wifi_check_ota_updates должен возвращать OTA_Server_return_t
-			ota_ret = esp_wifi_check_ota_updates();
-#endif
+//#ifdef ORBIC
+	if (walter_mode){
+		}else{
+		// esp_wifi_check_ota_updates должен возвращать OTA_Server_return_t
+		ota_ret = esp_wifi_check_ota_updates();
+		}
+//#endif
 
-#ifdef WALTER
-			ota_ret = lte_check_ota_updates();
-
-#endif
+//#ifdef WALTER
+	if (walter_mode){
+		ota_ret = lte_check_ota_updates();
+	}
+//#endif
 
 			// Если есть апдейт — сразу идём в состояние обновления
 			if (ota_ret == UPDATES) {
@@ -191,7 +199,8 @@ void check_ota_updates_task(void *pvParameter) {
 		}
 
 		case START_UPDATE: {
-#ifdef WALTER
+//#ifdef WALTER
+	if (walter_mode){
 			// Инициализируем Wi-Fi (если требуется) и ждём его готовности
 			esp_wifi_init_sta();
 			timeout = 50;
@@ -204,7 +213,8 @@ void check_ota_updates_task(void *pvParameter) {
 				ota_state = WAIT_UPDATES;
 				break;
 			}
-#endif
+		}
+//#endif
 			// Попытки скачать
 			{
 				bool ok = false;
@@ -283,20 +293,27 @@ void check_ota_updates_step(void) {
 
 		ota_ret = NO_UPDATES;
 
-#ifdef ORBIC
+//#ifdef ORBIC
+	if (walter_mode){
+		
+	}else{
 		ota_ret = esp_wifi_check_ota_updates();
-#endif
+	}
+		
+//#endif
 
-#ifdef WALTER
+//#ifdef WALTER
+
 		ota_ret = lte_check_ota_updates();
-#endif
-
+//#endif
+	if (walter_mode){
 		if (ota_ret == UPDATES) {
 			ESP_LOGI(TAG, "Start downloading updates");
 			ota_state = START_UPDATE;
 			timeout = 50;
 			break;
 		}
+	}
 
 		if (ota_ret != NO_UPDATES) {
 			timeout--;
@@ -315,7 +332,8 @@ void check_ota_updates_step(void) {
 
 	case START_UPDATE: {
 
-#ifdef WALTER
+//#ifdef WALTER
+	if (walter_mode){
 		esp_wifi_init_sta();
 		timeout = 50;
 
@@ -329,7 +347,8 @@ void check_ota_updates_step(void) {
 			ota_state = WAIT_UPDATES;
 			break;
 		}
-#endif
+	}
+//#endif
 
 		bool ok = false;
 		for (uint8_t attempt = 0; attempt < 5; attempt++) {
@@ -461,17 +480,21 @@ void app_main() {
 		ESP_LOGI(TAG, "Created BLE TASK");
 	}
 
-#ifdef WALTER
-	if (!lte_init()) {
-		ESP_LOGE(TAG, "LTE init failed ");
-		// esp_restart();
+//#ifdef WALTER
+	if (walter_mode){
+		if (!lte_init()) {
+			ESP_LOGE(TAG, "LTE init failed ");
+			// esp_restart();
+		}
 	}
-#endif
+//#endif
 
-#ifdef ORBIC
-	esp_wifi_init_sta();
-
-#endif
+//#ifdef ORBIC
+	if (walter_mode){
+		}else{
+		esp_wifi_init_sta();
+		}
+//#endif
 
 	BaseType_t xReturned = xTaskCreate(
 		check_ota_updates_task, "check_ota_updates_task", 8192, NULL, 5, NULL);
