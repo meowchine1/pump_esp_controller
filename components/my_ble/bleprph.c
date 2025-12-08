@@ -37,8 +37,8 @@
 #include <string.h>
 
 #include "../my_ble/gatt_svr.h"
-//#include "../my_ble/networkInterface.h"
-//#include "../my_ble/pump_type_removeIt.h"
+// #include "../my_ble/networkInterface.h"
+// #include "../my_ble/pump_type_removeIt.h"
 #include "freertos/FreeRTOS.h"
 
 #define EXAMPLE_PING_INTERVAL 1
@@ -52,21 +52,12 @@ static const char *TAG = "BLE";
 
 TaskHandle_t ble_TaskHandle = NULL;
 
-//extern void wifi_disp(bool sign);
+// extern void wifi_disp(bool sign);
 static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
 void set_stop_ble_flag(void);
 void ble_store_config_init(void);
 
-bool create_ble_task(void) {
-	BaseType_t xReturned = xTaskCreate(send_ble_task, "ble_sender_task", 6200,
-									   NULL, 5, &ble_TaskHandle);
-
-	if (xReturned != pdPASS) {
-		ESP_LOGE(TAG, "Failed to create send_ble_task");
-		return false;
-	}
-	return true;
-}
+ 
 
 /**
  * Logs information about a connection to the console.
@@ -184,13 +175,12 @@ static void bleprph_advertise(void) {
 	}
 }
 
-static void restart_adv()
-{
-    if (ble_gap_adv_active()) {
-        ble_gap_adv_stop();
-    }
+static void restart_adv() {
+	if (ble_gap_adv_active()) {
+		ble_gap_adv_stop();
+	}
 
-    bleprph_advertise();
+	bleprph_advertise();
 }
 
 /**
@@ -242,33 +232,33 @@ static int bleprph_gap_event(struct ble_gap_event *event, void *arg) {
 	switch (event->type) {
 	case BLE_GAP_EVENT_LINK_ESTAB:
 
-    ESP_LOGI(TAG, "connection %s; status=%d",
-             event->connect.status == 0 ? "established" : "failed",
-             event->connect.status);
+		ESP_LOGI(TAG, "connection %s; status=%d",
+				 event->connect.status == 0 ? "established" : "failed",
+				 event->connect.status);
 
-    if (event->connect.status == 0) {
-        rc = ble_gap_conn_find(event->connect.conn_handle, &desc);
-        assert(rc == 0);
-        bleprph_print_conn_desc(&desc);
+		if (event->connect.status == 0) {
+			rc = ble_gap_conn_find(event->connect.conn_handle, &desc);
+			assert(rc == 0);
+			bleprph_print_conn_desc(&desc);
 
-        add_conn_handle(event->connect.conn_handle);
+			add_conn_handle(event->connect.conn_handle);
 
-        // ★★★ ВАЖНО: обновляем параметры соединения ★★★
-        struct ble_gap_upd_params params = {
-            .itvl_min = 24,     // 30 ms
-            .itvl_max = 40,     // 50 ms
-            .latency = 0,
-            .supervision_timeout = 600,  // 6 sec (увеличиваем надёжность)
-        };
+			// ★★★ ВАЖНО: обновляем параметры соединения ★★★
+			struct ble_gap_upd_params params = {
+				.itvl_min = 24, // 30 ms
+				.itvl_max = 40, // 50 ms
+				.latency = 0,
+				.supervision_timeout = 600, // 6 sec (увеличиваем надёжность)
+			};
 
-        rc = ble_gap_update_params(event->connect.conn_handle, &params);
-        if (rc != 0) {
-            ESP_LOGW(TAG, "ble_gap_update_params failed; rc=%d", rc);
-        }
-    }
+			rc = ble_gap_update_params(event->connect.conn_handle, &params);
+			if (rc != 0) {
+				ESP_LOGW(TAG, "ble_gap_update_params failed; rc=%d", rc);
+			}
+		}
 
-    // ★★★ ВАЖНО: рекламу продолжать ТОЛЬКО если хотим многоподключения ★★★
-    restart_adv();
+		// ★★★ ВАЖНО: рекламу продолжать ТОЛЬКО если хотим многоподключения ★★★
+		restart_adv();
 
 		return 0;
 
@@ -296,8 +286,8 @@ static int bleprph_gap_event(struct ble_gap_event *event, void *arg) {
 				 event->adv_complete.reason);
 		if (event->adv_complete.reason != BLE_HS_EALREADY) {
 			restart_adv();
-			}
-		
+		}
+
 		return 0;
 
 	case BLE_GAP_EVENT_ENC_CHANGE:
@@ -389,33 +379,32 @@ void bleprph_host_task(void *param) {
 	nimble_port_freertos_deinit();
 }
 
-volatile bool ble_stop_requested = false;
-
-void set_stop_ble_flag(void) {
-	ESP_LOGI(TAG, "set_stop_ble_flag");
-	ble_stop_requested = true;
-}
-
-void stop_ble_procedure() {
-	// set_stop_ble_flag();
-	// vTaskDelete(ble_TaskHandle);
-	nimble_port_stop(); // попросит host остановиться
-						// nimble_port_deinit(); // удалит host-слой
-						// esp_nimble_disable(); // delete host_task_h
-}
+bool send_ble_data_f = false;
 
 void send_ble_task(void *arg) {
 
 	while (1) {
-
-		send_pumpData_bleNotify();
-		send_pumpData_bleRead();
-		send_ble_package = false;
-
-		vTaskDelay(pdMS_TO_TICKS(500));
+		if (send_ble_data_f) {
+			send_pumpData_bleNotify();
+			send_pumpData_bleRead();
+			send_ble_data_f = false;
+		}
+		vTaskDelay(pdMS_TO_TICKS(100));
 	}
 
 	vTaskDelete(NULL);
+}
+
+
+bool create_ble_task(void) {
+	BaseType_t xReturned = xTaskCreate(send_ble_task, "ble_sender_task", 6200,
+									   NULL, 5, &ble_TaskHandle);
+
+	if (xReturned != pdPASS) {
+		ESP_LOGE(TAG, "Failed to create send_ble_task");
+		return false;
+	}
+	return true;
 }
 
 bool ble_init() {

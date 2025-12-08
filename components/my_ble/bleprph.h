@@ -10,10 +10,10 @@
 #pragma once
 
 #include "stdbool.h"
-
-bool ble_init(void); 
-//void call_update_wifi_credentials( /* void *arg */);
-void send_ble_task(void *arg);
-void stop_ble_procedure(void);
+extern bool send_ble_data_f;
+bool ble_init(void);
+// void call_update_wifi_credentials( /* void *arg */);
+// void send_ble_task(void *arg);
+// void stop_ble_procedure(void);
 bool create_ble_task(void);
 #endif /* MAIN_BLEPRPH_H_ */

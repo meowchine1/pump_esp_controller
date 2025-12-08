@@ -59,6 +59,11 @@ bool start_wifi_listener_task(void);
 // bool http_get_all_server_data(void);
 void esp_wifi_send_pump_telemetry(void);
 
+enum OTA_Server_return_t esp_wifi_check_ota_updates(void){
+	
+	return NO_UPDATES;
+}
+
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
 wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list, uint16_t ap_count);
 

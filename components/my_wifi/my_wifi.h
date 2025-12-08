@@ -19,4 +19,6 @@ void esp_wifi_init_sta(void);
 bool esp_wifi_get_wifi_state(void); 
 bool wifi_get_all_server_data(void);
 
+enum OTA_Server_return_t esp_wifi_check_ota_updates(void);
+
 #endif /* COMPONENTS_MY_WIFI_MY_WIFI_H_  */
