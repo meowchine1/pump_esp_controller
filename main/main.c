@@ -8,8 +8,8 @@
  * software is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
  * CONDITIONS OF ANY KIND, either express or implied.
  */
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -72,11 +72,10 @@
 #define TAG_LVGL "LVGL:"
 
 // #define ORBIC
-//#define WALTER
+// #define WALTER
 
-bool walter_mode = true; // Нужно динамически в коде определять наличие Walter и для него работать по LTE
-
- 
+bool walter_mode = true; // Нужно динамически в коде определять наличие Walter и
+						 // для него работать по LTE
 
 // extern request_status_t Requested;
 uint32_t *user_data;
@@ -158,19 +157,12 @@ void check_ota_updates_task(void *pvParameter) {
 			// значение
 			ota_ret = NO_UPDATES;
 
-//#ifdef ORBIC
-	if (walter_mode){
-		}else{
-		// esp_wifi_check_ota_updates должен возвращать OTA_Server_return_t
-		ota_ret = esp_wifi_check_ota_updates();
-		}
-//#endif
+			if (walter_mode) {
+				ota_ret = lte_check_ota_updates();
+			} else {
 
-//#ifdef WALTER
-	if (walter_mode){
-		ota_ret = lte_check_ota_updates();
-	}
-//#endif
+				ota_ret = esp_wifi_check_ota_updates();
+			}
 
 			// Если есть апдейт — сразу идём в состояние обновления
 			if (ota_ret == UPDATES) {
@@ -200,23 +192,23 @@ void check_ota_updates_task(void *pvParameter) {
 		}
 
 		case START_UPDATE: {
-//#ifdef WALTER
-	if (walter_mode){
-			// Инициализируем Wi-Fi (если требуется) и ждём его готовности
-			esp_wifi_init_sta();
-			timeout = 50;
-			ESP_LOGI(TAG, "Wait starting esp wifi ... ");
-			while (!esp_wifi_get_wifi_state() && timeout-- > 0) {
-				vTaskDelay(pdMS_TO_TICKS(500));
+			// #ifdef WALTER
+			if (walter_mode) {
+				// Инициализируем Wi-Fi (если требуется) и ждём его готовности
+				esp_wifi_init_sta();
+				timeout = 50;
+				ESP_LOGI(TAG, "Wait starting esp wifi ... ");
+				while (!esp_wifi_get_wifi_state() && timeout-- > 0) {
+					vTaskDelay(pdMS_TO_TICKS(500));
+				}
+				if (timeout <= 0) {
+					ESP_LOGE(TAG, "WiFi start timeout");
+					ota_state = WAIT_UPDATES;
+					break;
+				}
 			}
-			if (timeout <= 0) {
-				ESP_LOGE(TAG, "WiFi start timeout");
-				ota_state = WAIT_UPDATES;
-				break;
-			}
-		}
-//#endif
-			// Попытки скачать
+			// #endif
+			//  Попытки скачать
 			{
 				bool ok = false;
 				for (uint8_t attempt = 0; attempt < 5; attempt++) {
@@ -294,27 +286,27 @@ void check_ota_updates_step(void) {
 
 		ota_ret = NO_UPDATES;
 
-//#ifdef ORBIC
-	if (walter_mode){
-		
-	}else{
-		ota_ret = esp_wifi_check_ota_updates();
-	}
-		
-//#endif
+		// #ifdef ORBIC
+		if (walter_mode) {
 
-//#ifdef WALTER
+		} else {
+			ota_ret = esp_wifi_check_ota_updates();
+		}
+
+		// #endif
+
+		// #ifdef WALTER
 
 		ota_ret = lte_check_ota_updates();
-//#endif
-	if (walter_mode){
-		if (ota_ret == UPDATES) {
-			ESP_LOGI(TAG, "Start downloading updates");
-			ota_state = START_UPDATE;
-			timeout = 50;
-			break;
+		// #endif
+		if (walter_mode) {
+			if (ota_ret == UPDATES) {
+				ESP_LOGI(TAG, "Start downloading updates");
+				ota_state = START_UPDATE;
+				timeout = 50;
+				break;
+			}
 		}
-	}
 
 		if (ota_ret != NO_UPDATES) {
 			timeout--;
@@ -333,23 +325,23 @@ void check_ota_updates_step(void) {
 
 	case START_UPDATE: {
 
-//#ifdef WALTER
-	if (walter_mode){
-		esp_wifi_init_sta();
-		timeout = 50;
+		// #ifdef WALTER
+		if (walter_mode) {
+			esp_wifi_init_sta();
+			timeout = 50;
 
-		ESP_LOGI(TAG, "Wait starting esp wifi ... ");
-		while (!esp_wifi_get_wifi_state() && timeout-- > 0) {
-			vTaskDelay(pdMS_TO_TICKS(500));
-		}
+			ESP_LOGI(TAG, "Wait starting esp wifi ... ");
+			while (!esp_wifi_get_wifi_state() && timeout-- > 0) {
+				vTaskDelay(pdMS_TO_TICKS(500));
+			}
 
-		if (timeout <= 0) {
-			ESP_LOGE(TAG, "WiFi start timeout");
-			ota_state = WAIT_UPDATES;
-			break;
+			if (timeout <= 0) {
+				ESP_LOGE(TAG, "WiFi start timeout");
+				ota_state = WAIT_UPDATES;
+				break;
+			}
 		}
-	}
-//#endif
+		// #endif
 
 		bool ok = false;
 		for (uint8_t attempt = 0; attempt < 5; attempt++) {
@@ -404,16 +396,15 @@ void app_main() {
 	ESP_LOGI(TAG, "START MAIN");
 	// ранний инит буфера, иначе непрерывной памяти не хватает
 	buf1 = heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
-                            MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
-                            
-    assert(buf1 != NULL);
-    
-    buf2 =
-		heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
-		 MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+							MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+
+	assert(buf1 != NULL);
+
+	buf2 = heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
+							MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
 	assert(buf2 != NULL);
-	
-	//только ДЛЯ ДЕБАГА
+
+	// только ДЛЯ ДЕБАГА
 	vTaskDelay(pdMS_TO_TICKS(1500));
 
 	/*meowchine1 allowed log*/
@@ -464,7 +455,7 @@ void app_main() {
 	init_timezone_texas_central();
 	my_gpio_init();
 	calib_init();
-	xTaskCreatePinnedToCore(guiTask, "gui", 8092, NULL, 0, NULL,1);
+	xTaskCreatePinnedToCore(guiTask, "gui", 8092, NULL, 0, NULL, 1);
 	mcp_uart_init();
 	xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3,
 				NULL);
@@ -481,21 +472,21 @@ void app_main() {
 		ESP_LOGI(TAG, "Created BLE TASK");
 	}
 
-//#ifdef WALTER
-	if (walter_mode){
+	// #ifdef WALTER
+	if (walter_mode) {
 		if (!lte_init()) {
 			ESP_LOGE(TAG, "LTE init failed ");
 			// esp_restart();
 		}
 	}
-//#endif
+	// #endif
 
-//#ifdef ORBIC
-	if (walter_mode){
-		}else{
+	// #ifdef ORBIC
+	if (walter_mode) {
+	} else {
 		esp_wifi_init_sta();
-		}
-//#endif
+	}
+	// #endif
 
 	BaseType_t xReturned = xTaskCreate(
 		check_ota_updates_task, "check_ota_updates_task", 8192, NULL, 5, NULL);
@@ -538,7 +529,8 @@ static void guiTask(void *pvParameter) {
 	/*lv_color_t *buf1 =
 		heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_DMA);
 
-	assert(buf1 != NULL)*/;
+	assert(buf1 != NULL)*/
+	;
 
 	/* Use double buffered when not working with monochrome displays */
 #ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
