@@ -45,6 +45,7 @@
 #include "my_wifi.h"
 #include "pump_data.h"
 #include "ui/ui.h"
+#include "wifi_types.h"
 
 #ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
 #if defined CONFIG_LV_USE_DEMO_WIDGETS
