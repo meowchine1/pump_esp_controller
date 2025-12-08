@@ -56,6 +56,8 @@ static bool CalibInit = 0;
 bool time_update_flag = 0;
 extern uint16_t pending_command_reg;
 static bool CalibAlarm = 0;
+char token[64];
+char version_from_nvs[15] = {0};
 uint8_t mac[6];
 char mac_value[18];
 uint32_t ElongTime = 0;
