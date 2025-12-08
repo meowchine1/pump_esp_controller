@@ -51,8 +51,8 @@ extern "C" {
 #define PYTHON_SERVER_PORT 8000
 
 #define MAX_SSID_LEN 32
-#define MAX_PASSWORD_LEN 256
-#define MAX_WIFI 5
+#define MAX_PASSWORD_LEN 16
+#define MAX_WIFI 3
 typedef struct {
 	char ssid[MAX_SSID_LEN];
 	char password[MAX_PASSWORD_LEN];
@@ -61,10 +61,10 @@ typedef struct {
 typedef struct {
 	wifi_cred_t wifi_credentials[MAX_WIFI];
 	int cred_count;
-	char location[64];
-	char mac_val[32];
-	char pumpname[64];
-	char sernum[64];
+	char location[20];
+	char mac_val[20];
+	char pumpname[32];
+	char sernum[32];
 	char token[64];
 	uint32_t utc;
 } server_data_t;

@@ -471,6 +471,7 @@ void app_main() {
 		}
 		ESP_LOGI(TAG, "Created BLE TASK");
 	}
+	 
 
 	// #ifdef WALTER
 	if (walter_mode) {

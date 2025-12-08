@@ -62,6 +62,7 @@
 #include "esp_mac.h"
 // #include "esp_wifi.h"
 #include "freertos/idf_additions.h"
+#include "freertos/projdefs.h"
 #include "hal/uart_types.h"
 
 #include "my_lte.h"
@@ -762,6 +763,8 @@ extern "C" bool lte_init() {
 	ESP_LOGI(TAG, "LTE modem initialized and HTTP profile configured");
 
 	start_lte_sender_task();
+	
+	vTaskDelay(pdMS_TO_TICKS(2000));
 
 	lte_get_all_server_data();
 
