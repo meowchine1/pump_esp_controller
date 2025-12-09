@@ -14,6 +14,8 @@ extern "C" {
 bool lte_init(void);
 enum OTA_Server_return_t lte_check_ota_updates(void);
 bool lte_send_pump_telemetry(void);
+
+bool lte_get_all_server_data(void);
 #ifdef __cplusplus
 }
 #endif

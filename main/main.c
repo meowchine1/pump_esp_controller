@@ -144,6 +144,8 @@ void check_ota_updates_task(void *pvParameter) {
 	enum OTA_status_t ota_state = WAIT_UPDATES;
 	enum OTA_Server_return_t ota_ret = NO_UPDATES;
 	int8_t timeout = 50;
+	
+	lte_get_all_server_data();
 
 	for (;;) {
 
@@ -471,14 +473,18 @@ void app_main() {
 		}
 		ESP_LOGI(TAG, "Created BLE TASK");
 	}
-	 
 
 	// #ifdef WALTER
 	if (walter_mode) {
 		if (!lte_init()) {
+			walter_mode = false; // ошибка инициализации, переход на
+								 // альтернативный режим wifi esp
 			ESP_LOGE(TAG, "LTE init failed ");
 			// esp_restart();
-		}
+		} /*else {
+
+			lte_get_all_server_data();
+		}*/
 	}
 	// #endif
 

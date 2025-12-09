@@ -763,10 +763,10 @@ extern "C" bool lte_init() {
 	ESP_LOGI(TAG, "LTE modem initialized and HTTP profile configured");
 
 	start_lte_sender_task();
-	
-	vTaskDelay(pdMS_TO_TICKS(2000));
+
+	/*vTaskDelay(pdMS_TO_TICKS(2000));
 
 	lte_get_all_server_data();
-
+*/
 	return true;
 }
