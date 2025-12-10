@@ -407,7 +407,50 @@ bool create_ble_task(void) {
 	return true;
 }
 
-bool ble_init() {
+
+
+/*void
+app_main(void)
+{
+    int rc;
+
+     Initialize NVS — it is used to store PHY calibration data 
+    esp_err_t ret = nvs_flash_init();
+    if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        ret = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(ret);
+
+    ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
+    wifi_init_sta();
+    do_ping_cmd();
+
+    ret = nimble_port_init();
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to init nimble %d ", ret);
+        return;
+    }
+     Initialize the NimBLE host configuration. 
+    ble_hs_cfg.reset_cb = bleprph_on_reset;
+    ble_hs_cfg.sync_cb = bleprph_on_sync;
+    ble_hs_cfg.gatts_register_cb = gatt_svr_register_cb;
+    ble_hs_cfg.store_status_cb = ble_store_util_status_rr;
+
+    rc = gatt_svr_init();
+    assert(rc == 0);
+
+     Set the default device name. 
+    rc = ble_svc_gap_device_name_set("nimble-bleprph");
+    assert(rc == 0);
+
+     XXX Need to have template for store 
+    ble_store_config_init();
+
+    nimble_port_freertos_init(bleprph_host_task);
+}
+*/
+ bool ble_init() {
 	int rc;
 	esp_err_t ret = nimble_port_init();
 	if (ret != ESP_OK) {
@@ -417,7 +460,7 @@ bool ble_init() {
 
 	// Устанавливаем предпочитаемое MTU (например 100)
 	ble_att_set_preferred_mtu(100);
-	/* Initialize the NimBLE host configuration. */
+	// Initialize the NimBLE host configuration. 
 	ble_hs_cfg.reset_cb = bleprph_on_reset;
 	ble_hs_cfg.sync_cb = bleprph_on_sync;
 	ble_hs_cfg.gatts_register_cb = my_gatt_svr_register_cb;
@@ -426,13 +469,13 @@ bool ble_init() {
 	rc = my_gatt_svr_init();
 	assert(rc == 0);
 
-	/* Set the default device name. */
+	 //Set the default device name. 
 	rc = ble_svc_gap_device_name_set("pump");
 	assert(rc == 0);
 
-	/* XXX Need to have template for store */
+	// XXX Need to have template for store 
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
 
 	return true;
-}
+} 

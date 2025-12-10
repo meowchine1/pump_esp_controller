@@ -12,6 +12,7 @@ set(requires
 	my_wifi
 	my_lte 
 	my_nvs
+	nvs_flash
 	common_types
 	#esp_stubs 
     esp_event 

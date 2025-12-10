@@ -10,6 +10,7 @@
 #include "aspep.h"
 #include <stdio.h>
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"
 #include "driver/gpio.h"
@@ -139,5 +140,5 @@ void my_gpio_init(void)
     gpio_set_level(GPIO_NUM_16, 0);
 */
     // Создаём задачу для обработки событий GPIO
-    xTaskCreate(gpio_task, "gpio_task", 3072, NULL, 10, NULL);
+    xTaskCreatePinnedToCore(gpio_task, "gpio_task", 3072, NULL, 10, NULL,1);
 }
