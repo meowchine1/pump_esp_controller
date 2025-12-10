@@ -32,8 +32,8 @@
 // -
 // etc
 
-char base_ssid[32] = "Verizon-RC400L-EA"; //"GTI - Guest";
-char base_pswd[64] = "44424f4f";		  //"Staffordguest";
+char base_ssid[32] = "WiFi-DOM.ru-8698";// "Verizon-RC400L-EA"; //"GTI - Guest";
+char base_pswd[64] = "cjbavXX72K";//"44424f4f";		  //"Staffordguest";
 
 static const char *TAG = "ESP WIFI";
 

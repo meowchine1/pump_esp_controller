@@ -14,9 +14,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../components/my_ble/bleprph.h"
-#include "../components/my_lte/my_lte.h"
+#include "bleprph.h"
 #include "core/lv_obj.h"
+#include "my_lte.h"
 
 // #include "driver/gpio.h"
 // #include "driver/uart.h"
@@ -43,6 +43,8 @@
 #include "my_nvs.h"
 #include "my_ota.h"
 #include "my_wifi.h"
+#include "nvs.h"
+#include "nvs_flash.h"
 #include "pump_data.h"
 #include "ui/ui.h"
 #include "wifi_types.h"
@@ -71,11 +73,10 @@
 // #define fwef CONFIG_LV_HOR_RES_MAX
 #define TAG_LVGL "LVGL:"
 
-// #define ORBIC
-// #define WALTER
-
-bool walter_mode = true; // Нужно динамически в коде определять наличие Walter и
+bool walter_mode = false; // Нужно динамически в коде определять наличие Walter и
 						 // для него работать по LTE
+
+void necessarily_for_ble_init_nvs(void);
 
 // extern request_status_t Requested;
 uint32_t *user_data;
@@ -83,10 +84,6 @@ extern uint16_t ZeroL;
 extern uint16_t AvLinear;
 extern void calib_init(void);
 
-/*
-extern "C" bool verify_updates(void);
-extern "C" bool download_firmware_ota(size_t *firmware_size);
-*/
 /**********************
  *  STATIC PROTOTYPES
  **********************/
@@ -124,12 +121,6 @@ void uart_write(const char *data) {
 
 */
 
-/**********************
- *   APPLICATION MAIN
- **********************/
-// extern char version_from_nvs[15];
-// char server_version[15];
-
 enum OTA_status_t {
 	WAIT_UPDATES,
 	START_UPDATE,
@@ -137,15 +128,12 @@ enum OTA_status_t {
 
 };
 
-// TASKS
 void check_ota_updates_task(void *pvParameter) {
 	(void)pvParameter;
 	bool ret = false;
 	enum OTA_status_t ota_state = WAIT_UPDATES;
 	enum OTA_Server_return_t ota_ret = NO_UPDATES;
 	int8_t timeout = 50;
-	
-	lte_get_all_server_data();
 
 	for (;;) {
 
@@ -273,137 +261,34 @@ void check_ota_updates_task(void *pvParameter) {
 	vTaskDelete(NULL);
 }
 
-void check_ota_updates_step(void) {
-	static enum OTA_status_t ota_state = WAIT_UPDATES;
-	static int8_t timeout = 50;
-
-	bool ret = false;
-	enum OTA_Server_return_t ota_ret = NO_UPDATES;
-
-	switch (ota_state) {
-
-	case WAIT_UPDATES: {
-
-		vTaskDelay(pdMS_TO_TICKS(5000));
-
-		ota_ret = NO_UPDATES;
-
-		// #ifdef ORBIC
-		if (walter_mode) {
-
-		} else {
-			ota_ret = esp_wifi_check_ota_updates();
-		}
-
-		// #endif
-
-		// #ifdef WALTER
-
-		ota_ret = lte_check_ota_updates();
-		// #endif
-		if (walter_mode) {
-			if (ota_ret == UPDATES) {
-				ESP_LOGI(TAG, "Start downloading updates");
-				ota_state = START_UPDATE;
-				timeout = 50;
-				break;
-			}
-		}
-
-		if (ota_ret != NO_UPDATES) {
-			timeout--;
-			ESP_LOGW(TAG, "check_ota_updates returned ERROR, timeout=%d",
-					 timeout);
-			if (timeout <= 0) {
-				ESP_LOGE(TAG, "check_ota_updates failed after few attempts");
-				esp_restart();
-			}
-		} else {
-			ESP_LOGI(TAG, "No updates");
-			timeout = 50;
-		}
-		break;
-	}
-
-	case START_UPDATE: {
-
-		// #ifdef WALTER
-		if (walter_mode) {
-			esp_wifi_init_sta();
-			timeout = 50;
-
-			ESP_LOGI(TAG, "Wait starting esp wifi ... ");
-			while (!esp_wifi_get_wifi_state() && timeout-- > 0) {
-				vTaskDelay(pdMS_TO_TICKS(500));
-			}
-
-			if (timeout <= 0) {
-				ESP_LOGE(TAG, "WiFi start timeout");
-				ota_state = WAIT_UPDATES;
-				break;
-			}
-		}
-		// #endif
-
-		bool ok = false;
-		for (uint8_t attempt = 0; attempt < 5; attempt++) {
-			ret = download_firmware_to_spiffs();
-			if (ret) {
-				ok = true;
-				ota_state = APPLY_NEW_FIRMWARE;
-				break;
-			}
-			vTaskDelay(pdMS_TO_TICKS(500));
-		}
-
-		if (!ok) {
-			ESP_LOGE(TAG, "download_firmware failed");
-			ota_state = WAIT_UPDATES;
-		}
-		break;
-	}
-
-	case APPLY_NEW_FIRMWARE: {
-
-		ESP_LOGI(TAG, "SHA OK, applying update...");
-
-		const esp_partition_t *ota_part =
-			esp_ota_get_next_update_partition(NULL);
-
-		if (ota_part) {
-			if (esp_ota_set_boot_partition(ota_part) == ESP_OK) {
-				ESP_LOGW(TAG, "Rebooting into new firmware");
-				esp_restart();
-			} else {
-				ESP_LOGE(TAG, "esp_ota_set_boot_partition failed");
-				ota_state = WAIT_UPDATES;
-			}
-		} else {
-			ESP_LOGE(TAG, "No next OTA partition found");
-			ota_state = WAIT_UPDATES;
-		}
-		break;
-	}
-
-	default:
-		ESP_LOGW(TAG, "Unhandled ota_state=%d", ota_state);
-		ota_state = WAIT_UPDATES;
-		break;
-	}
-}
 static lv_color_t *buf1;
 static lv_color_t *buf2;
 
+void necessarily_for_ble_init_nvs(void) {
+	/* Initialize NVS — it is used to store PHY calibration data */
+	esp_err_t ret = nvs_flash_init();
+	if (ret == ESP_ERR_NVS_NO_FREE_PAGES ||
+		ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+
+		ESP_LOGE(TAG, "NVS init failed, try to erase and init again");
+		ESP_ERROR_CHECK(nvs_flash_erase());
+		ret = nvs_flash_init();
+	}
+	ESP_ERROR_CHECK(ret);
+}
+
 void app_main() {
 	ESP_LOGI(TAG, "START MAIN");
+	necessarily_for_ble_init_nvs();
+
 	// ранний инит буфера, иначе непрерывной памяти не хватает
 	buf1 = heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
-							MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+							MALLOC_CAP_SPIRAM| MALLOC_CAP_DMA);
 
 	assert(buf1 != NULL);
 
 	buf2 = heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
-							MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+							MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA);
 	assert(buf2 != NULL);
 
 	// только ДЛЯ ДЕБАГА
@@ -462,6 +347,22 @@ void app_main() {
 	xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3,
 				NULL);
 
+	// Wifi init firstly
+	if (walter_mode) {
+		if (!lte_init()) {
+			walter_mode = false; // ошибка инициализации, переход на
+								 // альтернативный режим wifi esp
+			ESP_LOGE(TAG, "LTE init failed ");
+			// esp_restart();
+		}
+	}
+	if (walter_mode) {
+	} else {
+		ESP_LOGI(TAG, "No LTE, turn on esp-wifi ");
+		esp_wifi_init_sta();
+	}
+
+	// Secondly, after wifi init -- ble
 	if (!ble_init()) {
 		ESP_LOGE(TAG, "BLE init failed ");
 		// esp_restart();
@@ -474,27 +375,6 @@ void app_main() {
 		ESP_LOGI(TAG, "Created BLE TASK");
 	}
 
-	// #ifdef WALTER
-	if (walter_mode) {
-		if (!lte_init()) {
-			walter_mode = false; // ошибка инициализации, переход на
-								 // альтернативный режим wifi esp
-			ESP_LOGE(TAG, "LTE init failed ");
-			// esp_restart();
-		} /*else {
-
-			lte_get_all_server_data();
-		}*/
-	}
-	// #endif
-
-	// #ifdef ORBIC
-	if (walter_mode) {
-	} else {
-		esp_wifi_init_sta();
-	}
-	// #endif
-
 	BaseType_t xReturned = xTaskCreate(
 		check_ota_updates_task, "check_ota_updates_task", 8192, NULL, 5, NULL);
 
@@ -503,19 +383,11 @@ void app_main() {
 				 xReturned);
 	}
 
-	/*if (nvs_init() != ESP_OK) {
-		ESP_LOGE(TAG, "NVS init failed ");
-		esp_restart();
-	}*/
-
-	// nvs_get_firmware_version();
-
-	// update_wifi_credentials();
-
-	while (1) {
-		check_ota_updates_step();
-		vTaskDelay(500);
+	if (walter_mode) {
+		lte_get_all_server_data();
 	}
+	// else --> wifi_get_all_server_data(); calls in my_wifi.h handler when ip
+	// is gotten
 }
 
 /* Creates a semaphore to handle concurrent call to lvgl stuff
