@@ -49,6 +49,8 @@
 #include "ui/ui.h"
 #include "wifi_types.h"
 
+#include "nvs.h"
+#include "nvs_flash.h"
 #ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
 #if defined CONFIG_LV_USE_DEMO_WIDGETS
 #include "widgets/lv_demo_widgets.h"
@@ -340,6 +342,11 @@ void app_main() {
 	// DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
 
 	init_timezone_texas_central();
+	ESP_LOGI(TAG, "before GPIO Free HEAP: %u", esp_get_free_heap_size());
+	ESP_LOGI(TAG, "Before GPIO Largest free block: %u",
+         heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
+         	ESP_LOGI(TAG, "Largest DMA block: %u", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+
 	my_gpio_init();
 	calib_init();
 	xTaskCreatePinnedToCore(guiTask, "gui", 8092, NULL, 0, NULL, 1);
@@ -370,7 +377,7 @@ void app_main() {
 		ESP_LOGI(TAG, "BLE init successed ");
 		if (!create_ble_task()) {
 			ESP_LOGE(TAG, "create_ble_task failed ");
-			/*esp_restart();*/
+			//esp_restart();
 		}
 		ESP_LOGI(TAG, "Created BLE TASK");
 	}
