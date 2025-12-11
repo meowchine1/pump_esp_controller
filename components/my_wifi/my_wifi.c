@@ -126,13 +126,13 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 
 		wifi_connected = true;
 
-		if (wifi_listener_task_handle == NULL) {
+	/*	if (wifi_listener_task_handle == NULL) {
 			start_wifi_listener_task();
-		}
+		}*/
 
-		if (wifi_sender_task_handle == NULL) {
+		/*if (wifi_sender_task_handle == NULL) {
 			start_wifi_sender_task();
-		}
+		}*/ // We should send telemetry without task
 
 		wifi_get_all_server_data();
 	}
@@ -171,7 +171,7 @@ void wifi_listener_task(void *arg) {
 
 bool start_wifi_sender_task(void) {
 	BaseType_t xReturned = xTaskCreate(wifi_sender_task, "wifi_sender_task",
-									   8192, NULL, 5, &wifi_sender_task_handle);
+									   4192, NULL, 5, &wifi_sender_task_handle);
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create HTTP http_sender_task %d", xReturned);
 		return false;
@@ -183,7 +183,7 @@ bool start_wifi_sender_task(void) {
 bool start_wifi_listener_task(void) {
 
 	BaseType_t xReturned =
-		xTaskCreate(wifi_listener_task, "wifi_listener_task", 8192, NULL, 5,
+		xTaskCreate(wifi_listener_task, "wifi_listener_task", 4192, NULL, 5,
 					&wifi_listener_task_handle);
 	if (xReturned != pdPASS) {
 		ESP_LOGE(TAG, "Failed to create HTTP http_sender_task %d", xReturned);

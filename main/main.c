@@ -16,6 +16,7 @@
 
 #include "bleprph.h"
 #include "core/lv_obj.h"
+#include "freertos/projdefs.h"
 #include "my_lte.h"
 
 // #include "driver/gpio.h"
@@ -75,8 +76,8 @@
 // #define fwef CONFIG_LV_HOR_RES_MAX
 #define TAG_LVGL "LVGL:"
 
-bool walter_mode = false; // Нужно динамически в коде определять наличие Walter и
-						 // для него работать по LTE
+bool walter_mode = false; // Нужно динамически в коде определять наличие Walter
+						  // и для него работать по LTE
 
 void necessarily_for_ble_init_nvs(void);
 
@@ -123,6 +124,7 @@ void uart_write(const char *data) {
 
 */
 
+// ----------- to my_ota
 enum OTA_status_t {
 	WAIT_UPDATES,
 	START_UPDATE,
@@ -130,6 +132,7 @@ enum OTA_status_t {
 
 };
 
+extern bool wifi_connected;
 void check_ota_updates_task(void *pvParameter) {
 	(void)pvParameter;
 	bool ret = false;
@@ -138,6 +141,14 @@ void check_ota_updates_task(void *pvParameter) {
 	int8_t timeout = 50;
 
 	for (;;) {
+
+		if (!walter_mode) {
+
+			while (!wifi_connected) {
+				vTaskDelay(pdMS_TO_TICKS(500));
+				// Wait ip getting by esp-wifi
+			}
+		}
 
 		switch (ota_state) {
 
@@ -285,7 +296,7 @@ void app_main() {
 
 	// ранний инит буфера, иначе непрерывной памяти не хватает
 	buf1 = heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
-							MALLOC_CAP_SPIRAM| MALLOC_CAP_DMA);
+							MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA);
 
 	assert(buf1 != NULL);
 
@@ -344,15 +355,19 @@ void app_main() {
 	init_timezone_texas_central();
 	ESP_LOGI(TAG, "before GPIO Free HEAP: %u", esp_get_free_heap_size());
 	ESP_LOGI(TAG, "Before GPIO Largest free block: %u",
-         heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
-         	ESP_LOGI(TAG, "Largest DMA block: %u", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
+	ESP_LOGI(TAG, "Largest DMA block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
 
 	my_gpio_init();
 	calib_init();
 	xTaskCreatePinnedToCore(guiTask, "gui", 8092, NULL, 0, NULL, 1);
 	mcp_uart_init();
-	xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3,
-				NULL);
+	/*xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3,
+				NULL);*/
+
+	xTaskCreatePinnedToCore(mcp_transaction_task, "mcp_transaction_task", 3072,
+							NULL, 3, NULL, 1);
 
 	// Wifi init firstly
 	if (walter_mode) {
@@ -368,6 +383,8 @@ void app_main() {
 		ESP_LOGI(TAG, "No LTE, turn on esp-wifi ");
 		esp_wifi_init_sta();
 	}
+	
+	vTaskDelay(pdMS_TO_TICKS(500));
 
 	// Secondly, after wifi init -- ble
 	if (!ble_init()) {
@@ -377,7 +394,7 @@ void app_main() {
 		ESP_LOGI(TAG, "BLE init successed ");
 		if (!create_ble_task()) {
 			ESP_LOGE(TAG, "create_ble_task failed ");
-			//esp_restart();
+			// esp_restart();
 		}
 		ESP_LOGI(TAG, "Created BLE TASK");
 	}
