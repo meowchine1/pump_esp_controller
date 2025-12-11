@@ -32,8 +32,8 @@
 // -
 // etc
 
-char base_ssid[32] = "WiFi-DOM.ru-8698";// "Verizon-RC400L-EA"; //"GTI - Guest";
-char base_pswd[64] = "cjbavXX72K";//"44424f4f";		  //"Staffordguest";
+char base_ssid[32] = "GTI - Guest"; //"WiFi-DOM.ru-8698";// "Verizon-RC400L-EA"; //"GTI - Guest";
+char base_pswd[64] = "Staffordguest"; //"cjbavXX72K";//"44424f4f";		  //"Staffordguest";
 
 static const char *TAG = "ESP WIFI";
 
@@ -134,7 +134,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			start_wifi_sender_task();
 		}*/ // We should send telemetry without task
 
-		wifi_get_all_server_data();
+		 
 	}
 }
 

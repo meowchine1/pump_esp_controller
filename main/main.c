@@ -148,8 +148,16 @@ void check_ota_updates_task(void *pvParameter) {
 				vTaskDelay(pdMS_TO_TICKS(500));
 				// Wait ip getting by esp-wifi
 			}
+			
+			wifi_get_all_server_data();
+			
+		} else {
+			lte_get_all_server_data();
 		}
-
+		
+		
+		
+		
 		switch (ota_state) {
 
 		case WAIT_UPDATES: {
@@ -384,7 +392,7 @@ void app_main() {
 		esp_wifi_init_sta();
 	}
 	
-	vTaskDelay(pdMS_TO_TICKS(500));
+	vTaskDelay(pdMS_TO_TICKS(5000));
 
 	// Secondly, after wifi init -- ble
 	if (!ble_init()) {
