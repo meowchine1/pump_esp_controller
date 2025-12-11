@@ -75,7 +75,7 @@
 #define portTICK_RATE_MS 30
 // #define fwef CONFIG_LV_HOR_RES_MAX
 #define TAG_LVGL "LVGL:"
-
+#define show_usage_memory 1
 bool walter_mode = false; // Нужно динамически в коде определять наличие Walter
 						  // и для него работать по LTE
 
@@ -282,8 +282,8 @@ void check_ota_updates_task(void *pvParameter) {
 	vTaskDelete(NULL);
 }
 
-static lv_color_t *buf1;
-static lv_color_t *buf2;
+/*static lv_color_t *buf1;
+static lv_color_t *buf2;*/
 
 void necessarily_for_ble_init_nvs(void) {
 	/* Initialize NVS — it is used to store PHY calibration data */
@@ -303,14 +303,14 @@ void app_main() {
 	necessarily_for_ble_init_nvs();
 
 	// ранний инит буфера, иначе непрерывной памяти не хватает
-	buf1 = heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
-							MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA);
+	/*buf1 = heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
+							MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
 
 	assert(buf1 != NULL);
 
 	buf2 = heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
-							MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA);
-	assert(buf2 != NULL);
+							MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+	assert(buf2 != NULL);*/
 
 	// только ДЛЯ ДЕБАГА
 	vTaskDelay(pdMS_TO_TICKS(1500));
@@ -354,30 +354,22 @@ void app_main() {
 	//  esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
 	//  esp_log_level_set("event", ESP_LOG_WARN);
 
-	// Memory usage debug
-	// ESP_LOGI("MEM", "Heap before CALIB init: %d",
-	// esp_get_free_heap_size()); ESP_LOGI("MEM", "DMA heap: %d",
-	// heap_caps_get_free_size(MALLOC_CAP_DMA)); ESP_LOGI("MEM", "Largest
-	// DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
 
+	 //Memory usage debug
+#ifdef show_usage_memory_example
+	 ESP_LOGI("MEM", "Heap before CALIB init: %d",esp_get_free_heap_size());
+	 ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA)); 
+	 ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+#endif
 	init_timezone_texas_central();
+#ifdef show_usage_memory
 	ESP_LOGI(TAG, "before GPIO Free HEAP: %u", esp_get_free_heap_size());
 	ESP_LOGI(TAG, "Before GPIO Largest free block: %u",
 			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
 	ESP_LOGI(TAG, "Largest DMA block: %u",
 			 heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
-
-	my_gpio_init();
-	calib_init();
-	xTaskCreatePinnedToCore(guiTask, "gui", 8092, NULL, 0, NULL, 1);
-	mcp_uart_init();
-	/*xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3,
-				NULL);*/
-
-	xTaskCreatePinnedToCore(mcp_transaction_task, "mcp_transaction_task", 3072,
-							NULL, 3, NULL, 1);
-
-	// Wifi init firstly
+#endif
+// Wifi init firstly
 	if (walter_mode) {
 		if (!lte_init()) {
 			walter_mode = false; // ошибка инициализации, переход на
@@ -386,15 +378,35 @@ void app_main() {
 			// esp_restart();
 		}
 	}
+	
+	my_gpio_init();
+	calib_init();
+	xTaskCreatePinnedToCore(guiTask, "gui", 8192, NULL, 0, NULL, 1);
+	mcp_uart_init();
+	xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3,
+				NULL);
+
+	/*xTaskCreatePinnedToCore(mcp_transaction_task, "mcp_transaction_task", 3072,
+							NULL, 3, NULL, 1);*/
+
+	
+	#ifdef show_usage_memory
+	ESP_LOGI(TAG, "before ota Free HEAP: %u", esp_get_free_heap_size());
+	ESP_LOGI(TAG, "Before ota Largest free block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
+	ESP_LOGI(TAG, "Largest DMA block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+#endif
+	// RF started------------------------------------------------	
 	if (walter_mode) {
 	} else {
 		ESP_LOGI(TAG, "No LTE, turn on esp-wifi ");
 		esp_wifi_init_sta();
 	}
-	
+// Secondly, after wifi init -- ble
 	vTaskDelay(pdMS_TO_TICKS(5000));
 
-	// Secondly, after wifi init -- ble
+
 	if (!ble_init()) {
 		ESP_LOGE(TAG, "BLE init failed ");
 		// esp_restart();
@@ -405,7 +417,12 @@ void app_main() {
 			// esp_restart();
 		}
 		ESP_LOGI(TAG, "Created BLE TASK");
-	}
+	}	
+// RF finised------------------------------------------------
+
+	//vTaskDelay(pdMS_TO_TICKS(5000));
+
+	
 
 	BaseType_t xReturned = xTaskCreate(
 		check_ota_updates_task, "check_ota_updates_task", 8192, NULL, 5, NULL);
@@ -414,12 +431,13 @@ void app_main() {
 		ESP_LOGE(TAG, "Failed to create HTTP check_ota_updates_task %d",
 				 xReturned);
 	}
-
-	if (walter_mode) {
-		lte_get_all_server_data();
-	}
-	// else --> wifi_get_all_server_data(); calls in my_wifi.h handler when ip
-	// is gotten
+#ifdef show_usage_memory
+	ESP_LOGI(TAG, "before lte_deta Free HEAP: %u", esp_get_free_heap_size());
+	ESP_LOGI(TAG, "Before lte_deta Largest free block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
+	ESP_LOGI(TAG, "Largest DMA block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+#endif
 }
 
 /* Creates a semaphore to handle concurrent call to lvgl stuff
@@ -437,17 +455,16 @@ static void guiTask(void *pvParameter) {
 	/* Initialize SPI or I2C bus used by the drivers */
 	lvgl_driver_init();
 
-	/*lv_color_t *buf1 =
-		heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_DMA);
+	lv_color_t *buf1 =
+		heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
 
-	assert(buf1 != NULL)*/
-	;
+	assert(buf1 != NULL);
 
 	/* Use double buffered when not working with monochrome displays */
 #ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
-	/*lv_color_t *buf2 =
-		heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_DMA);
-	assert(buf2 != NULL);*/
+	lv_color_t *buf2 =
+		heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+	assert(buf2 != NULL);
 #else
 	static lv_color_t *buf2 = NULL;
 #endif
