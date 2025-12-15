@@ -2,13 +2,16 @@
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_wifi.h"
-#include "freertos/FreeRTOS.h"
+ 
 #include "freertos/event_groups.h"
 #include "freertos/task.h"
-#include <inttypes.h>
+/*#include <inttypes.h>*/
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "cJSON.h"
+#include "esp_mac.h"
 
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT BIT1
@@ -27,7 +30,7 @@ http://162.214.96.65:8000/api?mac=AA:BB:CC:DD:EE:FF
 
 */
 
-#define MAX_HTTP_OUTPUT_BUFFER 2048
+/*#define MAX_HTTP_OUTPUT_BUFFER 2048*/
 static const char *TAG = "HTTP";
 extern void utc_update(uint32_t unix_time);
 
@@ -37,68 +40,20 @@ extern bool http_data_ready;*/
 
 #define GET_CREDENTIALS "http://162.214.96.65:8000/api?mac="
 
-#include "cJSON.h"
-#include "esp_mac.h"
-#include "mbedtls/aes.h"
-#include "mbedtls/base64.h"
-#define AES_KEY_LEN 16
-
-
 #define GET_URL "http://162.214.96.65:8000"
 
 #define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 #define HOST_POST "thingsboard.cloud"
 #define PORT_POST 80
-extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb, TorqueNm;
+/*extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb, TorqueNm;
 extern uint32_t TimeStamp;
 extern uint32_t DALLASKEY;
 extern uint32_t ElongTime;
 extern float MaxLflow;
-extern uint8_t mac[6]; 
-extern char token[64]; 
-extern char mac_value[18];
+extern uint8_t mac[6];
+extern char token[64];
+extern char mac_value[18];*/
 
-const uint8_t AES_KEY[AES_KEY_LEN] = {'h', 'Z', '4', 'i', 't', '2',
-									  '0', 'a', 'b', 'c', '4', '8',
-									  '9', 'd', '1', 'e'}; // 16 байт
-
-int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output,
-						   size_t *olen) {
-	size_t b64_len = strlen(b64_input);
-	uint8_t buf[256]; // буфер для base64 decode
-	size_t decoded_len = 0;
-
-	if (mbedtls_base64_decode(buf, sizeof(buf), &decoded_len,
-							  (const uint8_t *)b64_input, b64_len) != 0)
-		return -1;
-
-	if (decoded_len < 8) // минимум nonce
-		return -1;
-
-	// первые 8 байт — nonce
-	uint8_t nonce_counter[16] = {0};
-	memcpy(nonce_counter, buf, 8); // nonce
-	// вторые 8 байт = счётчик = 0 (начальное значение Counter.new)
-
-	mbedtls_aes_context aes;
-	mbedtls_aes_init(&aes);
-	mbedtls_aes_setkey_enc(&aes, AES_KEY, 128);
-
-	uint8_t stream_block[16] = {0};
-	size_t nc_off = 0;
-
-	// всё после nonce = ciphertext
-	if (mbedtls_aes_crypt_ctr(&aes, decoded_len - 8, &nc_off, nonce_counter,
-							  stream_block, buf + 8, output) != 0) {
-		mbedtls_aes_free(&aes);
-		return -1;
-	}
-
-	*olen = decoded_len - 8;
-	mbedtls_aes_free(&aes);
-	return 0;
-}
-  
 bool http_get_all_server_data(server_data_t *server_data) {
 	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to get MAC");
@@ -106,14 +61,13 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	}
 
 	// Преобразуем MAC в строку
-      // "XX:XX:XX:XX:XX:XX" + \0
-    snprintf(mac_value, sizeof(mac_value),
-             "%02X:%02X:%02X:%02X:%02X:%02X",
-             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+	// "XX:XX:XX:XX:XX:XX" + \0
+	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
+			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
-    char url[256];
-    snprintf(url, sizeof(url), "%s%s", GET_CREDENTIALS, mac_value);
-    ESP_LOGI(TAG, "Request URL: %s", url);
+	char url[256];
+	snprintf(url, sizeof(url), "%s%s", GET_CREDENTIALS, mac_value);
+	ESP_LOGI(TAG, "Request URL: %s", url);
 
 	esp_http_client_config_t config = {.url = url, .method = HTTP_METHOD_GET};
 	esp_http_client_handle_t client = esp_http_client_init(&config);
@@ -166,7 +120,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 			server_data->field[maxlen - 1] = '\0';                             \
 		}                                                                      \
 	} while (0)
-	//COPY_STR_FIELD("mac", mac_val);
+	// COPY_STR_FIELD("mac", mac_val);
 	COPY_STR_FIELD("location", location);
 	COPY_STR_FIELD("pumpname", pumpname);
 	COPY_STR_FIELD("sernum", sernum);
@@ -249,27 +203,10 @@ esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 	}
 	return ESP_OK;
 }
+
  
 
-void get_http_pump_data(char *payload, size_t payload_size) {
-    // Формируем JSON-строку
-    snprintf(payload, payload_size,
-             "{\"ID\":\"%s\",\"F\":%.2f,\"P\":%d,\"To\":%d,"
-             "\"Tm\":%d,\"Tb\":%.2f,\"Nm\":%.2f,\"U\":%d,\"t\":%.2f,\"UTC\":%lu,\"DS\":%08lX}",
-             mac_value,
-             MaxLflow,
-             MaxPressure,
-             To,
-             Tm,
-             ((float)Tb * 9.0f / 5.0f) + 32.0f,   // °C → °F
-             (float)TorqueNm,                      // мН·м → Н·м
-             MaxV,
-             (float)ElongTime / 1000.0f,          // мс → сек
-             (unsigned long)TimeStamp,
-             (unsigned long)DALLASKEY);
-}
-
-static void http_rest_with_url(void) {
+void http_rest_with_url(void) {
 	char response[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};
 
 	esp_http_client_config_t config = {

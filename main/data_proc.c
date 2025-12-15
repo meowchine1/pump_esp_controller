@@ -28,7 +28,7 @@ REGISTERS → COMMAND_REQUESTED → COMMAND_PREPARED → WAS_SENT → RECIVED �
 #include "freertos/timers.h"
  #include "pump_data.h"
 //#include "bleprph.h"
- 
+#include "my_http.h"
 
 #define DATA_POINTS 120
 bool Data_CRC_Valid = false;
@@ -75,7 +75,7 @@ static const char *LOG_TAG = "DATA";
 char unix_time_str[32];
 extern bool command_pending;
 extern uint16_t pending_command;
-extern int run_internet_task(void);
+//extern int run_internet_task(void);
 void utc_update(uint32_t UnixTime);
 
 //static const char *LOG_TAG1 = "presstest";
@@ -596,7 +596,7 @@ void ElongStopted(void){
 	TorqueNm = temp.torque;
 	ElongTime = temp.elong_time_millis;
 	TimeStamp = temp.unix_time;
-	run_internet_task();
+	http_rest_with_url();
  
 	ESP_LOGD(LOG_TAG,"%d %d %d %d %.2f %d %d %d %d %d", temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV, MaxLflow, To, Tm, Tb, TorqueNm, ElongTime);
 }

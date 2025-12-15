@@ -1,4 +1,10 @@
 dependencies:
+  dptechnics/walter-modem:
+    dependencies: []
+    source:
+      path: C:\AC6\espws\pump_disp_esp\components\dptechnics__walter-modem
+      type: local
+    version: 1.4.2
   espressif/esp_lvgl_port:
     component_hash: 7aa8ec9fd418b90efe2d89164b758893c5dad47628ed1d578c52b3b7e89000b9
     dependencies:
@@ -16,7 +22,7 @@ dependencies:
   idf:
     source:
       type: idf
-    version: 5.5.0
+    version: 5.5.1
   lvgl/lvgl:
     component_hash: d7c1ac037ae6e85d94897f807d6e7ba0946a83e720074fc95a4f6241da9f9f53
     dependencies: []
@@ -27,7 +33,7 @@ dependencies:
   protocol_examples_common:
     dependencies: []
     source:
-      path: C:\Espressif\frameworks\esp-idf-v5.5\examples\common_components\protocol_examples_common
+      path: C:\Espressif\frameworks\esp-idf-v5.5.1\examples\common_components\protocol_examples_common
       type: local
     version: '*'
   vitoralho/lvgl_esp32_drivers:
@@ -38,11 +44,12 @@ dependencies:
       type: service
     version: 1.0.5
 direct_dependencies:
+- dptechnics/walter-modem
 - espressif/esp_lvgl_port
 - idf
 - lvgl/lvgl
 - protocol_examples_common
 - vitoralho/lvgl_esp32_drivers
-manifest_hash: 37322f85ec8cc359ebd16b561789ad25039ac0bd5eb19b37c1773708e74df980
+manifest_hash: bcf08740d25f63d37b0b636dc9d894fcb414d9d98d130c4447755a6bb4940949
 target: esp32s3
 version: 2.0.0
