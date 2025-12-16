@@ -67,7 +67,7 @@
 
 #include "my_lte.h"
 // #include "my_nvs.h"
-#include "pump_data.h"
+ 
 
 enum OTA_Server_return_t lte_check_server_for_update(void);
 bool lte_send_pump_telemetry(void);
@@ -762,7 +762,7 @@ extern "C" bool lte_init() {
 
 	ESP_LOGI(TAG, "LTE modem initialized and HTTP profile configured");
 
-	start_lte_sender_task();
+	//start_lte_sender_task();
 
 	/*vTaskDelay(pdMS_TO_TICKS(2000));
 
