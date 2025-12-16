@@ -169,12 +169,12 @@ CONFIG_UINT8(WALTER_MODEM_COMMAND_MAX_ELEMS, 63)
 /**
  * @brief The size of an AT response buffer.
  */
-CONFIG_UINT32(WALTER_MODEM_RSP_BUF_SIZE, 1536)
+CONFIG_UINT32(WALTER_MODEM_RSP_BUF_SIZE, 768)
 
 /**
  * @brief The number of buffers in the buffer pool.
  */
-CONFIG_UINT8(WALTER_MODEM_BUFFER_POOL_SIZE, 8)
+CONFIG_UINT8(WALTER_MODEM_BUFFER_POOL_SIZE, 3)
 
 /**
  * @brief The maximum numbers of characters of the APN.
@@ -242,7 +242,7 @@ CONFIG_UINT8(WALTER_MODEM_MAX_HTTP_PROFILES, 3)
 /**
  * @brief The maximum number of TLS profiles that the library can support.
  */
-CONFIG_UINT8(WALTER_MODEM_MAX_TLS_PROFILES, 6)
+CONFIG_UINT8(WALTER_MODEM_MAX_TLS_PROFILES, 3)
 #if CONFIG_WALTER_MODEM_ENABLE_SOCKETS
 /**
  * @brief The maximum number of sockets.
@@ -2834,22 +2834,15 @@ typedef struct {
     uint8_t mem[WALTER_MODEM_TASK_QUEUE_SIZE] = {0};
 } WalterModemTaskQueue;
 
+#if CONFIG_WALTER_MODEM_ENABLE_SOCKETS
+
 typedef struct {
-    /**
-     * @brief The queue handle.
-     */
     QueueHandle_t handle;
-
-    /**
-     * @brief The memory handle.
-     */
     StaticQueue_t memHandle;
-
-    /**
-     * @brief The statically allocated queue memory.
-     */
-    uint8_t mem[WALTER_MODEM_SOCKET_RING_QUEUE_SIZE] = {0};
+    uint8_t mem[WALTER_MODEM_SOCKET_RING_QUEUE_SIZE];
 } WalterModemSocketRingQueue;
+
+#endif // CONFIG_WALTER_MODEM_ENABLE_SOCKETS
 
 /**
  * @brief This structure represents the command queue. This queue is used inside the libraries

@@ -977,20 +977,8 @@ void WalterModem::_loadRTCPdpContextSet(WalterModemPDPContext *_pdpCtxSetRTC)
 
 WalterModemBuffer *WalterModem::_getFreeBuffer(void)
 {
-    /*
-    _bufferPool = (WalterModemBuffer*) heap_caps_malloc(
-        sizeof(WalterModemBuffer) * WALTER_MODEM_BUFFER_POOL_SIZE,
-        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 
-assert(_bufferPool != nullptr);
-
-// Инициализация
-for (int i = 0; i < WALTER_MODEM_BUFFER_POOL_SIZE; i++) {
-    _bufferPool[i].size = 0;
-    _bufferPool[i].free = true;
-    memset(_bufferPool[i].data, 0, WALTER_MODEM_RSP_BUF_SIZE);
-}
-    */
+    
     WalterModemBuffer *chosenBuf = NULL;
 
     for (int i = 0; i < WALTER_MODEM_BUFFER_POOL_SIZE; ++i) {
@@ -3594,11 +3582,15 @@ bool WalterModem::begin(uart_port_t uartNo, uint16_t watchdogTimeout)
         _taskQueue.mem,
         &(_taskQueue.memHandle));
 
+
+#if CONFIG_WALTER_MODEM_ENABLE_SOCKETS
     _ringQueue.handle = xQueueCreateStatic(
         WALTER_MODEM_MAX_SOCKET_RINGS,
         sizeof(WalterModemSocketRing),
         _ringQueue.mem,
-        &(_ringQueue.memHandle));
+        &_ringQueue.memHandle
+    );
+#endif
 
     gpio_set_direction((gpio_num_t)WALTER_MODEM_PIN_RESET, GPIO_MODE_OUTPUT);
     gpio_set_pull_mode((gpio_num_t)WALTER_MODEM_PIN_RESET, GPIO_FLOATING);

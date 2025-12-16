@@ -44,6 +44,8 @@
 #include <string.h>
 
 #include "gatt_svr.h"
+
+#include "my_lte.h"
 /*
 You should define in sdkconfig this parameters:
 
