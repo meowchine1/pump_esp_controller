@@ -5,31 +5,47 @@
  *      Author: katev
  */
 
- 
 #pragma once
- #ifndef COMPONENTS_COMMON_TYPES_WIFI_TYPES_H_
+#ifndef COMPONENTS_COMMON_TYPES_WIFI_TYPES_H_
 #define COMPONENTS_COMMON_TYPES_WIFI_TYPES_H_
 
+#include <stddef.h>
 #include <stdint.h>
-
 #define MAX_SSID_LEN 32
 #define MAX_PASSWORD_LEN 256
 #define MAX_WIFI 5
+
+#define MAX_HTTP_OUTPUT_BUFFER 2048
+
+extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb;
+extern uint32_t TorqueNm;
+extern uint32_t TimeStamp;
+extern uint32_t DALLASKEY;
+extern uint32_t ElongTime;
+extern float MaxLflow;
+extern uint8_t mac[6];
+extern char token[64];
+extern char mac_value[18];
+
 typedef struct {
-    char ssid[MAX_SSID_LEN];
-    char password[MAX_PASSWORD_LEN];
+	char ssid[MAX_SSID_LEN];
+	char password[MAX_PASSWORD_LEN];
 } wifi_cred_t;
 
-
 typedef struct {
-    wifi_cred_t wifi_credentials[MAX_WIFI];  
-    int cred_count;  
-    char location[64];  
-    char mac_val[32];  
-    char pumpname[64];  
-    char sernum[64];  
-    char token[64];  
-    uint32_t utc;  
+	wifi_cred_t wifi_credentials[MAX_WIFI];
+	int cred_count;
+	char location[64];
+	char mac_val[32];
+	char pumpname[64];
+	char sernum[64];
+	char token[64];
+	uint32_t utc;
 } server_data_t;
+
+int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output,
+						   size_t *olen);
+
+void get_http_pump_data(char *payload, size_t payload_size);
 
 #endif /* COMPONENTS_COMMON_TYPES_WIFI_TYPES_H_ */

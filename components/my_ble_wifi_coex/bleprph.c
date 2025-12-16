@@ -34,6 +34,8 @@
 #include "lwip/sys.h"
 #include "networkInterface.h"
 
+#include"my_http.h"
+
 #include "nvc.h"
 #include "ping/ping_sock.h"
 #include "pump_data.h"
@@ -92,7 +94,7 @@ void switch_to_availiable_wifi() {
 	server_data_t server_data;
 	memset(&server_data, 0, sizeof(server_data));
 
-	if (update_wifi_credentials(&server_data)) {
+	if (http_get_all_server_data(&server_data)) {
 		got_credentials = true;
 		//write_server_data_to_nvc(&server_data);
 	} else {

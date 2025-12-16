@@ -10,7 +10,8 @@ set(requires
 	my_http
 	#esp_stubs 
     esp_event 
-    esp-tls 
+    esp-tls
+    my_lte
     #esp_http_client 
     #protocol_examples_common 
     #nvs_flash 

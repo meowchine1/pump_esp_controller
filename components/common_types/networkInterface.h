@@ -20,9 +20,9 @@
 extern wifi_cred_t wifi_credentials[MAX_WIFI];
 extern int cred_count;
  
-extern char token[64];
+/*extern char token[64];*/
   
-int run_internet_task(void);
+//int run_internet_task(void);
 
 bool update_wifi_credentials(server_data_t *server_data);
  

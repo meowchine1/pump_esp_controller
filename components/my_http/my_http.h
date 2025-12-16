@@ -11,14 +11,13 @@
 // components/my_http/my_http.h
 #pragma once
 
-#include <stdbool.h>
-#include <stdint.h>
 #include "wifi_types.h"
+#include <stdbool.h>
+ 
 
-
-int http_create_task (void) ;
-void http_task(void *pvParameters); 
+// int http_create_task (void) ;
+// void http_task(void *pvParameters);
 bool http_get_all_server_data(server_data_t *server_data);
-  
+void http_rest_with_url(void);
 
 #endif /* COMPONENTS_MY_HTTP_MY_HTTP_H_ */
