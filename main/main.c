@@ -55,11 +55,12 @@
 /*********************
  *      DEFINES
  *********************/
-#define TAG                     "MAIN:"
+#define TAG                     "MAIN"
 #define LV_TICK_PERIOD_MS       1
 #define portTICK_RATE_MS        30
 // #define fwef CONFIG_LV_HOR_RES_MAX
-#define TAG_LVGL                     "LVGL:"
+#define TAG_LVGL                     "LVGL"
+#define show_usage_memory 1
 //extern request_status_t Requested;
 uint32_t  * user_data;
 extern uint16_t ZeroL;
@@ -115,6 +116,7 @@ void app_main() {
 //	esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG); 
 	//esp_log_level_set("GATT", ESP_LOG_INFO);   
 	esp_log_level_set("HTTP", ESP_LOG_DEBUG); 
+	esp_log_level_set("MAIN", ESP_LOG_DEBUG); 
 	esp_log_level_set("DISP", ESP_LOG_DEBUG);  
 //	esp_log_level_set("GATT", ESP_LOG_DEBUG);
 	/*dimerm logs*/
@@ -140,17 +142,72 @@ void app_main() {
 	//ESP_LOGI("MEM", "Heap before CALIB init: %d", esp_get_free_heap_size());
 	//ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
 	//ESP_LOGI("MEM", "Largest DMA block: %d", heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
-	
+#ifdef show_usage_memory
+	ESP_LOGI(TAG, "before GPIO Free HEAP: %u", esp_get_free_heap_size());
+	ESP_LOGI(TAG, "Before GPIO Largest free block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
+	ESP_LOGI(TAG, "Largest DMA block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+ 	ESP_LOGI(TAG,"PSRAM total: %d free: %d\n",
+			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
+   			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+#endif
 	init_timezone_texas_central();
 	my_gpio_init();
 	calib_init();
 	//response_sem = xSemaphoreCreateBinary();
+#ifdef show_usage_memory
+	ESP_LOGI(TAG, "before ble Free HEAP: %u", esp_get_free_heap_size());
+	ESP_LOGI(TAG, "Largest free block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
+	ESP_LOGI(TAG, "Largest DMA block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+ 	ESP_LOGI(TAG,"PSRAM total: %d free: %d\n",
+			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
+   			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+#endif
 	 
 
 	ble_wifi_coex_init(); 
+	
+#ifdef show_usage_memory
+	ESP_LOGI(TAG, "before GUI Free HEAP: %u", esp_get_free_heap_size());
+	ESP_LOGI(TAG, "Largest free block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
+	ESP_LOGI(TAG, "Largest DMA block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+ 	ESP_LOGI(TAG,"PSRAM total: %d free: %d\n",
+			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
+   			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+#endif
+	
 	xTaskCreatePinnedToCore(guiTask, "gui", 8092 , NULL, 0, NULL, 1);
 	mcp_uart_init();
+	
+#ifdef show_usage_memory
+	ESP_LOGI(TAG, "before MCP Free HEAP: %u", esp_get_free_heap_size());
+	ESP_LOGI(TAG, "Largest free block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
+	ESP_LOGI(TAG, "Largest DMA block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+ 	ESP_LOGI(TAG,"PSRAM total: %d free: %d\n",
+			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
+   			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+#endif
+
     xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3, NULL);
+    
+#ifdef show_usage_memory
+	ESP_LOGI(TAG, "before END Free HEAP: %u", esp_get_free_heap_size());
+	ESP_LOGI(TAG, "Largest free block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
+	ESP_LOGI(TAG, "Largest DMA block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+ 	ESP_LOGI(TAG,"PSRAM total: %d free: %d\n",
+			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
+   			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+#endif
+
 }
 
 /* Creates a semaphore to handle concurrent call to lvgl stuff
