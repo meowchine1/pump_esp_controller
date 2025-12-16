@@ -62,6 +62,7 @@
 #define TAG_LVGL                     "LVGL"
 #define show_usage_memory 1
 //extern request_status_t Requested;
+bool walter_mode = false;
 uint32_t  * user_data;
 extern uint16_t ZeroL;
 extern uint16_t AvLinear;
@@ -166,6 +167,9 @@ void app_main() {
 			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
    			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 #endif
+
+	//определить есть ли walter 
+	// walter_mode = find_walte(); // TODO
 	 
 
 	ble_wifi_coex_init(); 

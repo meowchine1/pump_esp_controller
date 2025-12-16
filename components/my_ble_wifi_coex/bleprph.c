@@ -9,6 +9,7 @@
 
 #include "esp_log.h"
 #include "esp_log_timestamp.h"
+#include "freertos/idf_additions.h"
 #include "nvs_flash.h"
 /* BLE */
 #include "bleprph.h"
@@ -34,7 +35,7 @@
 #include "lwip/sys.h"
 #include "networkInterface.h"
 
-#include"my_http.h"
+#include "my_http.h"
 
 #include "nvc.h"
 #include "ping/ping_sock.h"
@@ -70,12 +71,14 @@ char actual_ssid[32] = "Verizon-RC400L-EA"; //"GTI - Guest";
 char actual_pswd[64] = "44424f4f";			//"Staffordguest";
 extern TaskHandle_t internet_task_handle;
 
+extern bool walter_mode;
+
 extern bool pumpData_bleNotify_enabled[MAX_CLIENTS];
 extern uint16_t conn_handles[MAX_CLIENTS];
 extern void wifi_disp(bool sign);
 static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
 static uint8_t own_addr_type;
- 
+
 wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list, uint16_t ap_count);
 // esp_err_t connect_to_wifi(const char *ssid, const char *password);
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
@@ -96,7 +99,7 @@ void switch_to_availiable_wifi() {
 
 	if (http_get_all_server_data(&server_data)) {
 		got_credentials = true;
-		//write_server_data_to_nvc(&server_data);
+		// write_server_data_to_nvc(&server_data);
 	} else {
 		ESP_LOGE(TAG, "Error in update_wifi_credentials");
 	}
@@ -114,12 +117,12 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			esp_wifi_connect();
 			break;
 		case WIFI_EVENT_STA_CONNECTED:
-			
+
 			ESP_LOGI(TAG, "Wi-Fi connected to AP");
 			wifi_connected = true;
 			break;
 		case WIFI_EVENT_STA_DISCONNECTED:
-			
+
 			ESP_LOGW(TAG, "Wi-Fi disconnected");
 			xEventGroupClearBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
 
@@ -188,7 +191,6 @@ void wifi_init_sta(void) {
 	esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
 	esp_wifi_set_max_tx_power(40);
 	esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW_HT20);
-
 
 	ESP_LOGI(TAG, "wifi_init_sta finished.");
 }
@@ -434,13 +436,12 @@ static void bleprph_advertise(void) {
 		return;
 	}
 }
-static void restart_adv()
-{
-    if (ble_gap_adv_active()) {
-        ble_gap_adv_stop();
-    }
+static void restart_adv() {
+	if (ble_gap_adv_active()) {
+		ble_gap_adv_stop();
+	}
 
-    bleprph_advertise();
+	bleprph_advertise();
 }
 /**
  * The nimble host executes this callback when a GAP event occurs.  The
@@ -489,36 +490,36 @@ static int bleprph_gap_event(struct ble_gap_event *event, void *arg) {
 	int rc;
 
 	switch (event->type) {
-case BLE_GAP_EVENT_LINK_ESTAB:
-    ESP_LOGI(TAG, "connection %s; status=%d",
-             event->connect.status == 0 ? "established" : "failed",
-             event->connect.status);
+	case BLE_GAP_EVENT_LINK_ESTAB:
+		ESP_LOGI(TAG, "connection %s; status=%d",
+				 event->connect.status == 0 ? "established" : "failed",
+				 event->connect.status);
 
-    if (event->connect.status == 0) {
-        rc = ble_gap_conn_find(event->connect.conn_handle, &desc);
-        assert(rc == 0);
-        bleprph_print_conn_desc(&desc);
+		if (event->connect.status == 0) {
+			rc = ble_gap_conn_find(event->connect.conn_handle, &desc);
+			assert(rc == 0);
+			bleprph_print_conn_desc(&desc);
 
-        add_conn_handle(event->connect.conn_handle);
+			add_conn_handle(event->connect.conn_handle);
 
-        // ★★★ ВАЖНО: обновляем параметры соединения ★★★
-        struct ble_gap_upd_params params = {
-            .itvl_min = 24,     // 30 ms
-            .itvl_max = 40,     // 50 ms
-            .latency = 0,
-            .supervision_timeout = 600,  // 6 sec (увеличиваем надёжность)
-        };
+			// ★★★ ВАЖНО: обновляем параметры соединения ★★★
+			struct ble_gap_upd_params params = {
+				.itvl_min = 24, // 30 ms
+				.itvl_max = 40, // 50 ms
+				.latency = 0,
+				.supervision_timeout = 600, // 6 sec (увеличиваем надёжность)
+			};
 
-        rc = ble_gap_update_params(event->connect.conn_handle, &params);
-        if (rc != 0) {
-            ESP_LOGW(TAG, "ble_gap_update_params failed; rc=%d", rc);
-        }
-    }
+			rc = ble_gap_update_params(event->connect.conn_handle, &params);
+			if (rc != 0) {
+				ESP_LOGW(TAG, "ble_gap_update_params failed; rc=%d", rc);
+			}
+		}
 
-    // ★★★ ВАЖНО: рекламу продолжать ТОЛЬКО если хотим многоподключения ★★★
-    restart_adv();
+		// ★★★ ВАЖНО: рекламу продолжать ТОЛЬКО если хотим многоподключения ★★★
+		restart_adv();
 
-    return 0;
+		return 0;
 
 	case BLE_GAP_EVENT_DISCONNECT:
 		ESP_LOGI(TAG, "disconnect; reason=%d", event->disconnect.reason);
@@ -544,7 +545,7 @@ case BLE_GAP_EVENT_LINK_ESTAB:
 				 event->adv_complete.reason);
 		if (event->adv_complete.reason != BLE_HS_EALREADY) {
 			restart_adv();
-			}
+		}
 		return 0;
 
 	case BLE_GAP_EVENT_ENC_CHANGE:
@@ -798,10 +799,20 @@ void ble_wifi_coex_init() {
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
 
-	ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
-	wifi_init_sta();
-	// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не блокировать
-	xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
+	if (walter_mode) {
+		if (!lte_init()) {
+			walter_mode = false;
+			ESP_LOGI(TAG, "lte_init failed, switch to wifi sta");
+		}
+		ESP_LOGI(TAG, "lte_init successed");
+	}
+	if (!walter_mode) {
+		ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
+		wifi_init_sta();
+		// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не
+		// блокировать
+		xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
+	}
 
 #ifdef TEST_NVS
 	test_nvs_write_ONLY_FOR_TEST();

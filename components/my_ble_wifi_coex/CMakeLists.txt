@@ -1,5 +1,5 @@
 idf_component_register(
 		SRCS "bleprph.c"  "gatt_svr.c"   
 		INCLUDE_DIRS "."
-		REQUIRES   bt my_http  nvc common_types
+		REQUIRES   bt my_http  nvc common_types my_lte
 	)
