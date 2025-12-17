@@ -2949,7 +2949,7 @@ private:
     /**
      * @brief The number of the hardware UART used by the modem.
      */
-    static inline uart_port_t _uartNo = uart_port_t::UART_NUM_1;
+    static inline uart_port_t _uartNo = uart_port_t::UART_NUM_2;
 
     /**
      * @brief The modem UART receive task stack memory.
