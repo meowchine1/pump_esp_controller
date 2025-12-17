@@ -71,7 +71,7 @@
 
 // enum OTA_Server_return_t lte_check_server_for_update(void);
 bool lte_send_pump_telemetry(void);
-bool lte_get_all_server_data(void);
+//bool lte_get_all_server_data(void);
 
 extern "C" void utc_update(uint32_t UnixTime);
 /**

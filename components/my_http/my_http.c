@@ -2,7 +2,7 @@
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_wifi.h"
- 
+
 #include "freertos/event_groups.h"
 #include "freertos/task.h"
 /*#include <inttypes.h>*/
@@ -102,6 +102,8 @@ bool http_get_all_server_data(server_data_t *server_data) {
 		return false;
 	}
 	response[read_len] = '\0';
+
+	ESP_LOGI(TAG, "response: %s", (char *)response);
 
 	cJSON *root = cJSON_Parse(response);
 	if (!root) {
@@ -203,8 +205,6 @@ esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 	}
 	return ESP_OK;
 }
-
- 
 
 void http_rest_with_url(void) {
 	char response[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};
