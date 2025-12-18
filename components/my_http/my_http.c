@@ -206,7 +206,7 @@ esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 	return ESP_OK;
 }
 
-void http_rest_with_url(void) {
+void http_send_pump_telemetry(void) {
 	char response[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};
 
 	esp_http_client_config_t config = {
@@ -246,7 +246,7 @@ void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }
 
 void http_sender_task(void *arg) {
 	ESP_LOGI(TAG, "http_sender_task start");
-	http_rest_with_url();
+	http_send_pump_telemetry();
 
 	/*	EventBits_t bits =
 			xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
