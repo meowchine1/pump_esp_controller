@@ -42,7 +42,7 @@
 #include "pump_data.h"
 #include <stdbool.h>
 #include <string.h>
-
+#include "my_lte.h"
 #include "gatt_svr.h"
 /*
 You should define in sdkconfig this parameters:
