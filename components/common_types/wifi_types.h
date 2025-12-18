@@ -8,6 +8,9 @@
 #pragma once
 #ifndef COMPONENTS_COMMON_TYPES_WIFI_TYPES_H_
 #define COMPONENTS_COMMON_TYPES_WIFI_TYPES_H_
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 #include <stddef.h>
 #include <stdint.h>
@@ -47,5 +50,8 @@ int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output,
 						   size_t *olen);
 
 void get_http_pump_data(char *payload, size_t payload_size);
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* COMPONENTS_COMMON_TYPES_WIFI_TYPES_H_ */
