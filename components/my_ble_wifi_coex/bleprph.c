@@ -5,11 +5,13 @@
  *      Author: katev
  */
 
+#include <stdint.h>
 #include <stdbool.h>
 
 #include "esp_log.h"
 #include "esp_log_timestamp.h"
 #include "freertos/idf_additions.h"
+#include "lwip/netif.h"
 #include "nvs_flash.h"
 /* BLE */
 #include "bleprph.h"
@@ -46,6 +48,7 @@
 #include "gatt_svr.h"
 
 #include "my_lte.h"
+//#include "wifi_types.h"
 /*
 You should define in sdkconfig this parameters:
 
@@ -72,6 +75,19 @@ bool got_credentials = false;
 char actual_ssid[32] = "Verizon-RC400L-EA"; //"GTI - Guest";
 char actual_pswd[64] = "44424f4f";			//"Staffordguest";
 extern TaskHandle_t internet_task_handle;
+
+
+
+
+typedef enum {
+    INTERNET_STATE_INIT = 0,
+    INTERNET_STATE_SEND_TELEMETRY,
+    INTERNET_STATE_WAITING,
+    INTERNET_STATE_ERROR,
+    INTERNET_STATE_STOPPED
+} Internet_state_t;
+
+Internet_state_t internet_state = INTERNET_STATE_INIT;
 
 extern bool walter_mode;
 
@@ -764,6 +780,66 @@ static void wifi_init_task(void *pvParameters) {
 	}
 }
 
+void send_telemetry(void) { internet_state = INTERNET_STATE_SEND_TELEMETRY; }
+
+void internet_task(void *args) {
+
+	while (1) {
+		switch (internet_state) {
+
+		case INTERNET_STATE_INIT:
+
+			if (walter_mode) {
+				if (!lte_init()) {
+					walter_mode = false;
+					ESP_LOGI(TAG, "lte_init failed, switch to wifi sta");
+				} else {
+				lte_get_all_server_data();
+				ESP_LOGI(TAG, "lte_init successed");
+				}
+			}
+			if (!walter_mode) {
+				ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
+				wifi_init_sta();
+				// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не
+				// блокировать
+				xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5,
+							NULL);
+			}
+			internet_state = INTERNET_STATE_WAITING;
+
+			break;
+
+		case INTERNET_STATE_SEND_TELEMETRY:
+			// отправка телеметрии
+			bool ret = false;;
+			if (walter_mode) {
+				ret = lte_send_pump_telemetry();
+				if (!ret){
+					ESP_LOGE(TAG,"Failed send telemetry");
+				}
+
+			} else {
+				http_send_pump_telemetry();
+			}
+
+			internet_state = INTERNET_STATE_WAITING;
+			break;
+
+		case INTERNET_STATE_WAITING:
+
+
+		break;
+				
+		default:
+		
+		break;
+		}
+		// защитная задержка, чтобы не крутиться в tight loop
+		vTaskDelay(pdMS_TO_TICKS(100));
+	}
+}
+
 void ble_wifi_coex_init() {
 	int rc;
 
@@ -801,20 +877,22 @@ void ble_wifi_coex_init() {
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
 
-	if (walter_mode) {
-		if (!lte_init()) {
-			walter_mode = false;
-			ESP_LOGI(TAG, "lte_init failed, switch to wifi sta");
+	xTaskCreate(internet_task, "internet_task", 4096, NULL, 0, NULL);
+
+	/*	if (walter_mode) {
+			if (!lte_init()) {
+				walter_mode = false;
+				ESP_LOGI(TAG, "lte_init failed, switch to wifi sta");
+			}
+			ESP_LOGI(TAG, "lte_init successed");
 		}
-		ESP_LOGI(TAG, "lte_init successed");
-	}
-	if (!walter_mode) {
-		ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
-		wifi_init_sta();
-		// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не
-		// блокировать
-		xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
-	}
+		if (!walter_mode) {
+			ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
+			wifi_init_sta();
+			// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не
+			// блокировать
+			xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
+		}*/
 
 #ifdef TEST_NVS
 	test_nvs_write_ONLY_FOR_TEST();

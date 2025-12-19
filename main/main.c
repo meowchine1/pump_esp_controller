@@ -64,7 +64,7 @@
 #define TAG_LVGL "LVGL"
 #define show_usage_memory 1
 // extern request_status_t Requested;
-bool walter_mode = false;
+bool walter_mode = true;
 uint32_t *user_data;
 extern uint16_t ZeroL;
 extern uint16_t AvLinear;
@@ -109,6 +109,7 @@ void uart_write(const char *data) {
 /**********************
  *   APPLICATION MAIN
  **********************/
+ 
 
 void app_main() {
 	ESP_LOGI(TAG, "START MAIN");
@@ -123,7 +124,7 @@ void app_main() {
 	/*dimerm logs*/
 	//	esp_log_level_set("ble_cent", ESP_LOG_DEBUG);
 
-	esp_log_level_set("aspep", ESP_LOG_DEBUG);
+	// esp_log_level_set("aspep", ESP_LOG_DEBUG);
 	esp_log_level_set("DATA", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
 	//	esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
@@ -172,7 +173,8 @@ void app_main() {
 	// определить есть ли walter
 	//  walter_mode = find_walte(); // TODO
 
-	ble_wifi_coex_init();
+	ble_wifi_coex_init();  
+ 
 
 #ifdef show_usage_memory
 	ESP_LOGI(TAG, "before GUI Free HEAP: %u", esp_get_free_heap_size());
@@ -199,8 +201,8 @@ void app_main() {
 			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 #endif
 
-	xTaskCreate(mcp_transaction_task, "mcp_transaction_task", 3072, NULL, 3,
-				NULL);
+	xTaskCreatePinnedToCore(mcp_transaction_task, "mcp_transaction_task", 6144,
+							NULL, 3, NULL, 1);
 
 #ifdef show_usage_memory
 	ESP_LOGI(TAG, "before END Free HEAP: %u", esp_get_free_heap_size());
@@ -212,9 +214,9 @@ void app_main() {
 			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
 			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 #endif
-	if (walter_mode) {
+	/*if (walter_mode) {
 		lte_get_all_server_data();
-	}
+	}*/
 }
 
 /* Creates a semaphore to handle concurrent call to lvgl stuff

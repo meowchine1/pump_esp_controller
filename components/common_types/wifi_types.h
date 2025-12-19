@@ -45,6 +45,15 @@ typedef struct {
 	char token[64];
 	uint32_t utc;
 } server_data_t;
+/*
+typedef enum {
+    INTERNET_STATE_INIT = 0,
+    INTERNET_STATE_SEND_TELEMETRY,
+    INTERNET_STATE_WAITING,
+    INTERNET_STATE_ERROR,
+    INTERNET_STATE_STOPPED
+} Internet_state_t;*/
+
 
 int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output,
 						   size_t *olen);
