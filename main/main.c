@@ -231,21 +231,29 @@ static void guiTask(void *pvParameter) {
 
 	/* Initialize SPI or I2C bus used by the drivers */
 	lvgl_driver_init();
+	// Инициируем один непрерывный сегмент под два буфера
+	lv_color_t *buf =
+	    heap_caps_malloc(2 * DISP_BUF_SIZE * sizeof(lv_color_t),
+	                     MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+	assert(buf);
+	
+	lv_color_t *buf1 = buf;
+	lv_color_t *buf2 = buf + DISP_BUF_SIZE;
 
-	lv_color_t *buf1 =
+/*	lv_color_t *buf1 =
 		heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_DMA);
 
 	assert(buf1 != NULL);
-
+*/
 	/* Use double buffered when not working with monochrome displays */
-#ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
+/*#ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
 	lv_color_t *buf2 =
 		heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_DMA);
 	assert(buf2 != NULL);
 #else
 	static lv_color_t *buf2 = NULL;
 #endif
-
+*/
 	static lv_disp_draw_buf_t disp_buf;
 
 	uint32_t size_in_px = DISP_BUF_SIZE;
