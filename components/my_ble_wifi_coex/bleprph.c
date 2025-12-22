@@ -904,8 +904,7 @@ void ble_wifi_coex_init() {
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
 
-	xTaskCreate(internet_task, "internet_task", 4096, NULL, 0, NULL);
-
+	xTaskCreate(internet_task, "internet_task", 6144, NULL, 0, NULL);
 	/*	if (walter_mode) {
 			if (!lte_init()) {
 				walter_mode = false;

@@ -419,7 +419,7 @@ void dataProc(void) {
 		ui_data = temp;
 		ui_data_ready = true;
 
-		run_ble_task(&ui_data);
+		//run_ble_task(&ui_data);
 		lv_async_call(ui_update_callback, NULL);
 		if (Requested.status == COMMAND_REQUESTED) {
 			Requested.type = COMMAND;

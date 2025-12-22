@@ -86,18 +86,17 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	if (content_length <= 0)
 		content_length = 1024;
 
-	char *response = malloc(content_length + 1);
+	char *response = heap_caps_malloc(content_length + 1, MALLOC_CAP_SPIRAM);
 	if (!response) {
-		ESP_LOGE(TAG, "Malloc failed");
-		esp_http_client_cleanup(client);
-		return false;
+		ESP_LOGE(TAG, "PSRAM alloc failed, len=%d", content_length);
+		return ESP_ERR_NO_MEM;
 	}
 
 	int read_len =
 		esp_http_client_read_response(client, response, content_length);
 	if (read_len <= 0) {
 		ESP_LOGE(TAG, "Failed to read response");
-		free(response);
+		heap_caps_free(response);
 		esp_http_client_cleanup(client);
 		return false;
 	}
@@ -108,7 +107,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	cJSON *root = cJSON_Parse(response);
 	if (!root) {
 		ESP_LOGE(TAG, "JSON parse failed");
-		free(response);
+		heap_caps_free(response);
 		esp_http_client_cleanup(client);
 		return false;
 	}
@@ -175,7 +174,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	}
 
 	cJSON_Delete(root);
-	free(response);
+	heap_caps_free(response);
 	esp_http_client_cleanup(client);
 	return true;
 }
