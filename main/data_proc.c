@@ -50,6 +50,9 @@ extern void ChangeButtonsStates(void);
 extern void digit_enter(uint16_t to_MC);
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
+
+extern void send_telemetry(void);
+
 uint32_t DALLASKEY = 0;
 bool MaxPressureFlag = 0;
 bool calib_pressure_editing;
@@ -625,13 +628,14 @@ void ElongStopted(void) {
 	TorqueNm = temp.torque;
 	ElongTime = temp.elong_time_millis;
 	TimeStamp = temp.unix_time;
- 
-	if (walter_mode) {
+
+	/*if (walter_mode) {
 		lte_send_pump_telemetry();
 
 	} else {
 		http_send_pump_telemetry();
-	}
+	}*/
+	send_telemetry();
 
 	ESP_LOGD(LOG_TAG, "%d %d %d %d %.2f %d %d %d %d %d",
 			 temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV,

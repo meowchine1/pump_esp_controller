@@ -591,7 +591,7 @@ bool lte_send_pump_telemetry(void) {
 	uint8_t *respBuf = new uint8_t[MAX_HTTP_OUTPUT_BUFFER + 1](); // нули
 
 	// Формируем тело запроса
-	char body[128];
+	char body[144];
 	get_http_pump_data(body, sizeof(body));
 	ESP_LOGI(TAG, "HTTP body: %s", body);
 
@@ -627,7 +627,7 @@ bool lte_send_pump_telemetry(void) {
 			delete[] respBuf;
 			return true;
 		}
-		vTaskDelay(pdMS_TO_TICKS(SEND_DELAY_MS));
+		vTaskDelay(pdMS_TO_TICKS(100));
 	}
 
 	ESP_LOGW(TAG, "POST %s no response", token);
