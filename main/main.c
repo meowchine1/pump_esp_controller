@@ -64,7 +64,7 @@
 #define TAG_LVGL "LVGL"
 #define show_usage_memory 1
 // extern request_status_t Requested;
-bool walter_mode = true;
+bool walter_mode = false;
 uint32_t *user_data;
 extern uint16_t ZeroL;
 extern uint16_t AvLinear;

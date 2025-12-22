@@ -71,7 +71,7 @@ You should define in sdkconfig this parameters:
 #define EXAMPLE_PING_INTERVAL 1
 #define MAX_CLIENTS 3
 #define MAX_WIFI_APs 20
-bool got_credentials = false;
+bool got_server_data = false;
 char actual_ssid[32] = "Verizon-RC400L-EA"; //"GTI - Guest";
 char actual_pswd[64] = "44424f4f";			//"Staffordguest";
 extern TaskHandle_t internet_task_handle;
@@ -108,18 +108,31 @@ static int s_retry_num = 0;
 
 bool wifi_connected = false;
 
-void switch_to_availiable_wifi() {
-	server_data_t server_data;
-	memset(&server_data, 0, sizeof(server_data));
+void switch_to_availiable_wifi(void *args) {
+	server_data_t server_data = {0};
 
-	if (http_get_all_server_data(&server_data)) {
-		got_credentials = true;
+	int retries = 10;
+	bool ret = false;
+
+	while (!ret && retries > 0) {
+		ret = http_get_all_server_data(&server_data);
+		if (!ret) {
+			retries--;
+			ESP_LOGE(TAG, "Failed get server data, %d attempts left", retries);
+		}
+	}
+
+	if (ret) {
+		got_server_data = true;
+		ESP_LOGI(TAG, "Successfully got server data");
 		// write_server_data_to_nvc(&server_data);
 	} else {
-		ESP_LOGE(TAG, "Error in update_wifi_credentials");
+		ESP_LOGE(TAG, "Failed get server data after retries");
 	}
+
 	vTaskDelete(NULL);
 }
+
 static void event_handler(void *arg, esp_event_base_t event_base,
 						  int32_t event_id, void *event_data) {
 	ESP_LOGW(TAG, "event_handler called");
@@ -170,9 +183,13 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 		s_retry_num = 0;
 		xEventGroupClearBits(s_wifi_event_group, WIFI_FAIL_BIT);
 		xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
-		if (!got_credentials) {
-			xTaskCreate(switch_to_availiable_wifi,
-						"switch_to_availiable_wifi_task", 8192, NULL, 5, NULL);
+		if (!got_server_data) {
+			BaseType_t xReturned = xTaskCreate(switch_to_availiable_wifi,
+											   "switch_to_availiable_wifi_task",
+											   8192, NULL, 5, NULL);
+			if (xReturned != pdPASS) {
+				ESP_LOGE(TAG, "Failed to create switch_to_availiable_wifi");
+			}
 		}
 	}
 }
@@ -792,20 +809,19 @@ void internet_task(void *args) {
 					ESP_LOGI(TAG, "lte_init failed, switch to wifi sta");
 				} else {
 					ESP_LOGI(TAG, "lte_init successed");
-					bool ret = lte_get_all_server_data();
+					bool ret = false;
+
+					int8_t timeout = 10;
+					while (!ret && timeout-- > 0) {
+						ret = lte_get_all_server_data();
+						ESP_LOGI(TAG,
+								 "get server data failed, %d attempts left",
+								 timeout);
+					}
 					if (!ret) {
-						int8_t timeout = 10;
-						while (!ret && timeout-- > 0) {
-							ESP_LOGI(TAG,
-									 "get server data failed, %d attempts left",
-									 timeout);
-							ret = lte_get_all_server_data();
-						}
-						if (!ret) {
-							ESP_LOGE(TAG,
-									 "unable to get server data after retries");
-							// what should we do? restart?
-						}
+						ESP_LOGE(TAG,
+								 "unable to get server data after retries");
+						// what should we do? restart?
 					}
 				}
 			}
