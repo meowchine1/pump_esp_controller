@@ -280,7 +280,7 @@ bool lte_get_all_server_data(void) {
 
 	ESP_LOGI(TAG, "GET %s sent, waiting response...", url);
 
-	short attempts = 50;
+	short attempts = 150;
 	bool ok = false;
 
 	while (attempts--) {
@@ -403,6 +403,11 @@ bool lte_get_all_server_data(void) {
 
 		ok = true;
 		break;
+	}
+	
+	if (!ok){
+		
+		ESP_LOGE(TAG, "No response timeout");
 	}
 
 	heap_caps_free(respBuf); // обязательно освободить

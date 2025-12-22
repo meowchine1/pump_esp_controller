@@ -5,8 +5,8 @@
  *      Author: katev
  */
 
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "esp_log.h"
 #include "esp_log_timestamp.h"
@@ -48,7 +48,7 @@
 #include "gatt_svr.h"
 
 #include "my_lte.h"
-//#include "wifi_types.h"
+// #include "wifi_types.h"
 /*
 You should define in sdkconfig this parameters:
 
@@ -76,15 +76,12 @@ char actual_ssid[32] = "Verizon-RC400L-EA"; //"GTI - Guest";
 char actual_pswd[64] = "44424f4f";			//"Staffordguest";
 extern TaskHandle_t internet_task_handle;
 
-
-
-
 typedef enum {
-    INTERNET_STATE_INIT = 0,
-    INTERNET_STATE_SEND_TELEMETRY,
-    INTERNET_STATE_WAITING,
-    INTERNET_STATE_ERROR,
-    INTERNET_STATE_STOPPED
+	INTERNET_STATE_INIT = 0,
+	INTERNET_STATE_SEND_TELEMETRY,
+	INTERNET_STATE_WAITING,
+	INTERNET_STATE_ERROR,
+	INTERNET_STATE_STOPPED
 } Internet_state_t;
 
 Internet_state_t internet_state = INTERNET_STATE_INIT;
@@ -794,8 +791,22 @@ void internet_task(void *args) {
 					walter_mode = false;
 					ESP_LOGI(TAG, "lte_init failed, switch to wifi sta");
 				} else {
-				lte_get_all_server_data();
-				ESP_LOGI(TAG, "lte_init successed");
+					ESP_LOGI(TAG, "lte_init successed");
+					bool ret = lte_get_all_server_data();
+					if (!ret) {
+						int8_t timeout = 10;
+						while (!ret && timeout-- > 0) {
+							ESP_LOGI(TAG,
+									 "get server data failed, %d attempts left",
+									 timeout);
+							ret = lte_get_all_server_data();
+						}
+						if (!ret) {
+							ESP_LOGE(TAG,
+									 "unable to get server data after retries");
+							// what should we do? restart?
+						}
+					}
 				}
 			}
 			if (!walter_mode) {
@@ -812,11 +823,12 @@ void internet_task(void *args) {
 
 		case INTERNET_STATE_SEND_TELEMETRY:
 			// отправка телеметрии
-			bool ret = false;;
+			bool ret = false;
+			;
 			if (walter_mode) {
 				ret = lte_send_pump_telemetry();
-				if (!ret){
-					ESP_LOGE(TAG,"Failed send telemetry");
+				if (!ret) {
+					ESP_LOGE(TAG, "Failed send telemetry");
 				}
 
 			} else {
@@ -828,12 +840,11 @@ void internet_task(void *args) {
 
 		case INTERNET_STATE_WAITING:
 
+			break;
 
-		break;
-				
 		default:
-		
-		break;
+
+			break;
 		}
 		// защитная задержка, чтобы не крутиться в tight loop
 		vTaskDelay(pdMS_TO_TICKS(100));
