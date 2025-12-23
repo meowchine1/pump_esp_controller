@@ -201,7 +201,7 @@ void app_main() {
 			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 #endif
 
-	xTaskCreatePinnedToCore(mcp_transaction_task, "mcp_transaction_task", 6144,
+	xTaskCreatePinnedToCore(mcp_transaction_task, "mcp_transaction_task", 3072,
 							NULL, 3, NULL, 1);
 
 #ifdef show_usage_memory
