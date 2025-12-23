@@ -147,6 +147,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 
 			ESP_LOGI(TAG, "Wi-Fi connected to AP");
 			wifi_connected = true;
+			s_retry_num = 0;
 			break;
 		case WIFI_EVENT_STA_DISCONNECTED:
 
@@ -820,24 +821,19 @@ void internet_task(void *args) {
 
 		case INTERNET_STATE_SEND_TELEMETRY:
 			if (wifi_connected) {
-				// отправка телеметрии
-				bool ret = false;
 
-				if (walter_mode) {
-					ret = lte_send_pump_telemetry();
+				bool ret = walter_mode ? lte_send_pump_telemetry()
+									   : http_send_pump_telemetry();
 
-				} else {
-
-					ret = http_send_pump_telemetry();
-				}
 				if (!ret) {
 					ESP_LOGE(TAG, "Failed send telemetry");
 				}
 
-				internet_state = INTERNET_STATE_WAITING;
 			} else {
 				ESP_LOGE(TAG, "Failed send telemetry: no internet");
 			}
+
+			internet_state = INTERNET_STATE_WAITING;
 
 			break;
 
@@ -861,7 +857,7 @@ void internet_task(void *args) {
 
 			break;
 		}
-		// защитная задержка, чтобы не крутиться в tight loop
+	 
 		vTaskDelay(pdMS_TO_TICKS(100));
 	}
 }
