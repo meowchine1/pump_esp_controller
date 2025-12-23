@@ -774,7 +774,7 @@ static void wifi_init_task(void *pvParameters) {
 void send_telemetry(void) { internet_state = INTERNET_STATE_SEND_TELEMETRY; }
 
 extern UiData_t ui_data;
-void create_ble_task() { internet_state = INTERNET_STATE_SEND_BLE_TELEMETRY; } 
+void create_ble_task() { internet_state = INTERNET_STATE_SEND_BLE_TELEMETRY; }
 
 void internet_task(void *args) {
 
@@ -788,6 +788,7 @@ void internet_task(void *args) {
 					walter_mode = false;
 					ESP_LOGI(TAG, "lte_init failed, switch to wifi sta");
 				} else {
+
 					ESP_LOGI(TAG, "lte_init successed");
 					bool ret = false;
 
@@ -818,20 +819,26 @@ void internet_task(void *args) {
 			break;
 
 		case INTERNET_STATE_SEND_TELEMETRY:
-			// отправка телеметрии
-			bool ret = false;
-			;
-			if (walter_mode) {
-				ret = lte_send_pump_telemetry();
+			if (wifi_connected) {
+				// отправка телеметрии
+				bool ret = false;
+
+				if (walter_mode) {
+					ret = lte_send_pump_telemetry();
+
+				} else {
+
+					ret = http_send_pump_telemetry();
+				}
 				if (!ret) {
 					ESP_LOGE(TAG, "Failed send telemetry");
 				}
 
+				internet_state = INTERNET_STATE_WAITING;
 			} else {
-				http_send_pump_telemetry();
+				ESP_LOGE(TAG, "Failed send telemetry: no internet");
 			}
 
-			internet_state = INTERNET_STATE_WAITING;
 			break;
 
 		case INTERNET_STATE_SEND_BLE_TELEMETRY:
@@ -841,7 +848,7 @@ void internet_task(void *args) {
 
 			// Отправка на чтение (если есть такая функция)
 			send_pumpData_bleRead(&ui_data);
-			
+
 			internet_state = INTERNET_STATE_WAITING;
 
 			break;
@@ -897,6 +904,4 @@ void ble_wifi_coex_init() {
 	nimble_port_freertos_init(bleprph_host_task);
 
 	xTaskCreate(internet_task, "internet_task", 6144, NULL, 0, NULL);
- 
- 
 }

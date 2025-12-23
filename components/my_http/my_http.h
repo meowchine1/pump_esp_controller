@@ -18,6 +18,6 @@
 // int http_create_task (void) ;
 // void http_task(void *pvParameters);
 bool http_get_all_server_data(server_data_t *server_data);
-void http_send_pump_telemetry(void);
+bool http_send_pump_telemetry(void);
 
 #endif /* COMPONENTS_MY_HTTP_MY_HTTP_H_ */

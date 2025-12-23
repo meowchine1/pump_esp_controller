@@ -205,8 +205,9 @@ esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 	return ESP_OK;
 }
 
-void http_send_pump_telemetry(void) {
+bool http_send_pump_telemetry(void) {
 	char response[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};
+	bool ret = false;
 
 	esp_http_client_config_t config = {
 		.host = HOST_POST,
@@ -220,7 +221,7 @@ void http_send_pump_telemetry(void) {
 	esp_http_client_handle_t client = esp_http_client_init(&config);
 	if (client == NULL) {
 		ESP_LOGE(TAG, "Failed to init http client");
-		return;
+		return false;
 	}
 
 	esp_http_client_set_header(client, "Content-Type", "application/json");
@@ -234,11 +235,13 @@ void http_send_pump_telemetry(void) {
 	if (err == ESP_OK) {
 		ESP_LOGI(TAG, "HTTP Status = %d",
 				 esp_http_client_get_status_code(client));
+		ret = true;
 	} else {
 		ESP_LOGE(TAG, "HTTP POST failed: %s", esp_err_to_name(err));
 	}
 
 	esp_http_client_cleanup(client);
+	return ret;
 }
 
 void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }
