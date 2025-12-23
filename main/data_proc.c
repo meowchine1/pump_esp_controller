@@ -420,7 +420,7 @@ void dataProc(void) {
 		ui_data = temp;
 		ui_data_ready = true;
 
-		create_ble_task(); // Send ble telemetry 
+		send_ble_UIdata(); // Send ble telemetry 
 		
 		lv_async_call(ui_update_callback, NULL);
 		if (Requested.status == COMMAND_REQUESTED) {

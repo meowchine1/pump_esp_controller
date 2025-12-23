@@ -12,7 +12,7 @@ extern "C" {
 #endif
 
 void ble_wifi_coex_init(void);
-void create_ble_task(void);
+void send_ble_UIdata(void);
 // void send_telemetry(void);
 
 #ifdef __cplusplus

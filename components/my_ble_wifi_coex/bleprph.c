@@ -77,7 +77,6 @@ extern TaskHandle_t internet_task_handle;
 typedef enum {
 	INTERNET_STATE_INIT = 0,
 	INTERNET_STATE_SEND_TELEMETRY,
-	INTERNET_STATE_SEND_BLE_TELEMETRY,
 	INTERNET_STATE_WAITING,
 	INTERNET_STATE_ERROR,
 	INTERNET_STATE_STOPPED
@@ -775,7 +774,12 @@ static void wifi_init_task(void *pvParameters) {
 void send_telemetry(void) { internet_state = INTERNET_STATE_SEND_TELEMETRY; }
 
 extern UiData_t ui_data;
-void create_ble_task() { internet_state = INTERNET_STATE_SEND_BLE_TELEMETRY; }
+void send_ble_UIdata() { // Многоклиентский Notify
+	send_pumpData_bleNotify(&ui_data);
+
+	// Отправка на чтение (если есть такая функция)
+	send_pumpData_bleRead(&ui_data);
+}
 
 void internet_task(void *args) {
 
@@ -820,6 +824,7 @@ void internet_task(void *args) {
 			break;
 
 		case INTERNET_STATE_SEND_TELEMETRY:
+			ESP_LOGI(TAG, "case INTERNET_STATE_SEND_TELEMETRY");
 			if (wifi_connected) {
 
 				bool ret = walter_mode ? lte_send_pump_telemetry()
@@ -827,23 +832,13 @@ void internet_task(void *args) {
 
 				if (!ret) {
 					ESP_LOGE(TAG, "Failed send telemetry");
+				} else {
+					ESP_LOGI(TAG, "Sucessfully sent telemetry");
 				}
 
 			} else {
 				ESP_LOGE(TAG, "Failed send telemetry: no internet");
 			}
-
-			internet_state = INTERNET_STATE_WAITING;
-
-			break;
-
-		case INTERNET_STATE_SEND_BLE_TELEMETRY:
-
-			// Многоклиентский Notify
-			send_pumpData_bleNotify(&ui_data);
-
-			// Отправка на чтение (если есть такая функция)
-			send_pumpData_bleRead(&ui_data);
 
 			internet_state = INTERNET_STATE_WAITING;
 
@@ -857,7 +852,7 @@ void internet_task(void *args) {
 
 			break;
 		}
-	 
+
 		vTaskDelay(pdMS_TO_TICKS(100));
 	}
 }
