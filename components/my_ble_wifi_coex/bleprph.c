@@ -37,16 +37,14 @@
 #include "lwip/sys.h"
 #include "networkInterface.h"
 
-#include "my_http.h"
-
 #include "nvc.h"
 #include "ping/ping_sock.h"
 #include "pump_data.h"
 #include <stdbool.h>
 #include <string.h>
-#include "my_lte.h"
-#include "gatt_svr.h"
 
+#include "gatt_svr.h"
+#include "my_http.h"
 #include "my_lte.h"
 // #include "wifi_types.h"
 /*
@@ -79,6 +77,7 @@ extern TaskHandle_t internet_task_handle;
 typedef enum {
 	INTERNET_STATE_INIT = 0,
 	INTERNET_STATE_SEND_TELEMETRY,
+	INTERNET_STATE_SEND_BLE_TELEMETRY,
 	INTERNET_STATE_WAITING,
 	INTERNET_STATE_ERROR,
 	INTERNET_STATE_STOPPED
@@ -669,28 +668,6 @@ void bleprph_host_task(void *param) {
 	nimble_port_freertos_deinit();
 }
 
-void send_ble_task(void *arg) {
-	UiData_t *ui_data = (UiData_t *)arg;
-
-	// Многоклиентский Notify
-	send_pumpData_bleNotify(ui_data);
-
-	// Отправка на чтение (если есть такая функция)
-	send_pumpData_bleRead(ui_data);
-
-	// Удаляем задачу
-	vTaskDelete(NULL);
-}
-
-void run_ble_task(UiData_t *ui_data) {
-
-	BaseType_t xReturned =
-		xTaskCreate(send_ble_task, "ble_sender_task", 4096, ui_data, 5, NULL);
-	if (xReturned != pdPASS) {
-		ESP_LOGE(TAG, "Failed to create BLE send_ble_task");
-	}
-}
-
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count) {
 	wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
 	ESP_ERROR_CHECK(esp_wifi_init(&cfg));
@@ -796,6 +773,9 @@ static void wifi_init_task(void *pvParameters) {
 
 void send_telemetry(void) { internet_state = INTERNET_STATE_SEND_TELEMETRY; }
 
+extern UiData_t ui_data;
+void create_ble_task() { internet_state = INTERNET_STATE_SEND_BLE_TELEMETRY; } 
+
 void internet_task(void *args) {
 
 	while (1) {
@@ -854,6 +834,18 @@ void internet_task(void *args) {
 			internet_state = INTERNET_STATE_WAITING;
 			break;
 
+		case INTERNET_STATE_SEND_BLE_TELEMETRY:
+
+			// Многоклиентский Notify
+			send_pumpData_bleNotify(&ui_data);
+
+			// Отправка на чтение (если есть такая функция)
+			send_pumpData_bleRead(&ui_data);
+			
+			internet_state = INTERNET_STATE_WAITING;
+
+			break;
+
 		case INTERNET_STATE_WAITING:
 
 			break;
@@ -905,22 +897,6 @@ void ble_wifi_coex_init() {
 	nimble_port_freertos_init(bleprph_host_task);
 
 	xTaskCreate(internet_task, "internet_task", 6144, NULL, 0, NULL);
-	/*	if (walter_mode) {
-			if (!lte_init()) {
-				walter_mode = false;
-				ESP_LOGI(TAG, "lte_init failed, switch to wifi sta");
-			}
-			ESP_LOGI(TAG, "lte_init successed");
-		}
-		if (!walter_mode) {
-			ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
-			wifi_init_sta();
-			// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не
-			// блокировать
-			xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
-		}*/
-
-#ifdef TEST_NVS
-	test_nvs_write_ONLY_FOR_TEST();
-#endif
+ 
+ 
 }

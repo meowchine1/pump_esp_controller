@@ -30,6 +30,7 @@ REGISTERS
 // #include "bleprph.h"
 #include "my_http.h"
 #include "my_lte.h"
+#include "bleprph.h"
 
 extern bool walter_mode;
 #define DATA_POINTS 120
@@ -332,7 +333,7 @@ static void ui_update_callback(void *user_data) {
 	ui_data_ready = false; // сброс флага
 }
 
-extern void run_ble_task(UiData_t *ui_data);
+ 
 void dataProc(void) {
 	static uint16_t temp_state = 0;
 	switch (Requested.type) {
@@ -419,7 +420,8 @@ void dataProc(void) {
 		ui_data = temp;
 		ui_data_ready = true;
 
-		//run_ble_task(&ui_data);
+		create_ble_task(); // Send ble telemetry 
+		
 		lv_async_call(ui_update_callback, NULL);
 		if (Requested.status == COMMAND_REQUESTED) {
 			Requested.type = COMMAND;

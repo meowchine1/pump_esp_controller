@@ -11,10 +11,9 @@
 extern "C" {
 #endif
 
-
 void ble_wifi_coex_init(void);
-//void send_telemetry(void);
-
+void create_ble_task(void);
+// void send_telemetry(void);
 
 #ifdef __cplusplus
 }
