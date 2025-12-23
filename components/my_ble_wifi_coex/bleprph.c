@@ -6,10 +6,12 @@
  */
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "esp_log.h"
 #include "esp_log_timestamp.h"
 #include "freertos/idf_additions.h"
+#include "lwip/netif.h"
 #include "nvs_flash.h"
 /* BLE */
 #include "bleprph.h"
@@ -46,6 +48,7 @@
 #include "gatt_svr.h"
 
 #include "my_lte.h"
+// #include "wifi_types.h"
 /*
 You should define in sdkconfig this parameters:
 
@@ -68,10 +71,20 @@ You should define in sdkconfig this parameters:
 #define EXAMPLE_PING_INTERVAL 1
 #define MAX_CLIENTS 3
 #define MAX_WIFI_APs 20
-bool got_credentials = false;
+bool got_server_data = false;
 char actual_ssid[32] = "Verizon-RC400L-EA"; //"GTI - Guest";
 char actual_pswd[64] = "44424f4f";			//"Staffordguest";
 extern TaskHandle_t internet_task_handle;
+
+typedef enum {
+	INTERNET_STATE_INIT = 0,
+	INTERNET_STATE_SEND_TELEMETRY,
+	INTERNET_STATE_WAITING,
+	INTERNET_STATE_ERROR,
+	INTERNET_STATE_STOPPED
+} Internet_state_t;
+
+Internet_state_t internet_state = INTERNET_STATE_INIT;
 
 extern bool walter_mode;
 
@@ -95,18 +108,31 @@ static int s_retry_num = 0;
 
 bool wifi_connected = false;
 
-void switch_to_availiable_wifi() {
-	server_data_t server_data;
-	memset(&server_data, 0, sizeof(server_data));
+void switch_to_availiable_wifi(void *args) {
+	server_data_t server_data = {0};
 
-	if (http_get_all_server_data(&server_data)) {
-		got_credentials = true;
+	int retries = 10;
+	bool ret = false;
+
+	while (!ret && retries > 0) {
+		ret = http_get_all_server_data(&server_data);
+		if (!ret) {
+			retries--;
+			ESP_LOGE(TAG, "Failed get server data, %d attempts left", retries);
+		}
+	}
+
+	if (ret) {
+		got_server_data = true;
+		ESP_LOGI(TAG, "Successfully got server data");
 		// write_server_data_to_nvc(&server_data);
 	} else {
-		ESP_LOGE(TAG, "Error in update_wifi_credentials");
+		ESP_LOGE(TAG, "Failed get server data after retries");
 	}
+
 	vTaskDelete(NULL);
 }
+
 static void event_handler(void *arg, esp_event_base_t event_base,
 						  int32_t event_id, void *event_data) {
 	ESP_LOGW(TAG, "event_handler called");
@@ -157,9 +183,13 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 		s_retry_num = 0;
 		xEventGroupClearBits(s_wifi_event_group, WIFI_FAIL_BIT);
 		xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
-		if (!got_credentials) {
-			xTaskCreate(switch_to_availiable_wifi,
-						"switch_to_availiable_wifi_task", 8192, NULL, 5, NULL);
+		if (!got_server_data) {
+			BaseType_t xReturned = xTaskCreate(switch_to_availiable_wifi,
+											   "switch_to_availiable_wifi_task",
+											   6144, NULL, 5, NULL);
+			if (xReturned != pdPASS) {
+				ESP_LOGE(TAG, "Failed to create switch_to_availiable_wifi");
+			}
 		}
 	}
 }
@@ -764,6 +794,79 @@ static void wifi_init_task(void *pvParameters) {
 	}
 }
 
+void send_telemetry(void) { internet_state = INTERNET_STATE_SEND_TELEMETRY; }
+
+void internet_task(void *args) {
+
+	while (1) {
+		switch (internet_state) {
+
+		case INTERNET_STATE_INIT:
+
+			if (walter_mode) {
+				if (!lte_init()) {
+					walter_mode = false;
+					ESP_LOGI(TAG, "lte_init failed, switch to wifi sta");
+				} else {
+					ESP_LOGI(TAG, "lte_init successed");
+					bool ret = false;
+
+					int8_t timeout = 10;
+					while (!ret && timeout-- > 0) {
+						ret = lte_get_all_server_data();
+						ESP_LOGI(TAG,
+								 "get server data failed, %d attempts left",
+								 timeout);
+					}
+					if (!ret) {
+						ESP_LOGE(TAG,
+								 "unable to get server data after retries");
+						// what should we do? restart?
+					}
+				}
+			}
+			if (!walter_mode) {
+				ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
+				wifi_init_sta();
+				// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не
+				// блокировать
+				xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5,
+							NULL);
+			}
+			internet_state = INTERNET_STATE_WAITING;
+
+			break;
+
+		case INTERNET_STATE_SEND_TELEMETRY:
+			// отправка телеметрии
+			bool ret = false;
+			;
+			if (walter_mode) {
+				ret = lte_send_pump_telemetry();
+				if (!ret) {
+					ESP_LOGE(TAG, "Failed send telemetry");
+				}
+
+			} else {
+				http_send_pump_telemetry();
+			}
+
+			internet_state = INTERNET_STATE_WAITING;
+			break;
+
+		case INTERNET_STATE_WAITING:
+
+			break;
+
+		default:
+
+			break;
+		}
+		// защитная задержка, чтобы не крутиться в tight loop
+		vTaskDelay(pdMS_TO_TICKS(100));
+	}
+}
+
 void ble_wifi_coex_init() {
 	int rc;
 
@@ -801,20 +904,21 @@ void ble_wifi_coex_init() {
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
 
-	if (walter_mode) {
-		if (!lte_init()) {
-			walter_mode = false;
-			ESP_LOGI(TAG, "lte_init failed, switch to wifi sta");
+	xTaskCreate(internet_task, "internet_task", 6144, NULL, 0, NULL);
+	/*	if (walter_mode) {
+			if (!lte_init()) {
+				walter_mode = false;
+				ESP_LOGI(TAG, "lte_init failed, switch to wifi sta");
+			}
+			ESP_LOGI(TAG, "lte_init successed");
 		}
-		ESP_LOGI(TAG, "lte_init successed");
-	}
-	if (!walter_mode) {
-		ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
-		wifi_init_sta();
-		// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не
-		// блокировать
-		xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
-	}
+		if (!walter_mode) {
+			ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
+			wifi_init_sta();
+			// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не
+			// блокировать
+			xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
+		}*/
 
 #ifdef TEST_NVS
 	test_nvs_write_ONLY_FOR_TEST();

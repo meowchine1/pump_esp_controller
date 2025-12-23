@@ -339,8 +339,8 @@ typedef struct {
   uint16_t tx_data_length;
   uint16_t rx_data_length;
   uint8_t tx_header[4];
-  uint8_t tx_data[255];
-  uint8_t rx_data[255];
+  uint8_t tx_data[128];
+  uint8_t rx_data[128];
   aspep_state_t state;
   aspep_regs_t regs[MAX_REG];
   uint8_t regs_nums;

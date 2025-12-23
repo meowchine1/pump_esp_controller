@@ -404,7 +404,7 @@ uint8_t decode_reg_values(void) {
 
 void mcp_transaction_task(void *arg) {
     uart_event_t event;
-    uint8_t rx_buffer[128];
+    //uint8_t rx_buffer[128];
     bool wait_response = true;
     static TickType_t last_tx_time = 0;
 
@@ -421,14 +421,16 @@ void mcp_transaction_task(void *arg) {
 
         if (xQueueReceive(uart_evt_queue, &event, pdMS_TO_TICKS(20))) {
             if (event.type == UART_DATA) {
-                int len = uart_read_bytes(UART_NUM, rx_buffer, sizeof(rx_buffer), pdMS_TO_TICKS(250));
+                //int len = uart_read_bytes(UART_NUM, rx_buffer, sizeof(rx_buffer), pdMS_TO_TICKS(250));
+                uint8_t len = uart_read_bytes(UART_NUM, aspep_packet.rx_data, sizeof(aspep_packet.rx_data), pdMS_TO_TICKS(250));
                 if (len > 0) {
                     aspep_packet.rx_data_length = len;
-                    memcpy(aspep_packet.rx_data, rx_buffer, len);
-                    aspep_packet.rx_data_type = (uint32_t)(rx_buffer[0] & 0x0F);
+                    //memcpy(aspep_packet.rx_data, rx_buffer, len);
+                    //aspep_packet.rx_data_type = (uint32_t)(rx_buffer[0] & 0x0F);
+                    aspep_packet.rx_data_type = (uint32_t)(aspep_packet.rx_data[0] & 0x0F);
                     wait_response = true;
                     ESP_LOGI(LOG_TAG, "Response received: %d bytes", len);
-                    crc = ASPEP_ComputeCRC4(rx_buffer + 4, len - 6);
+                    crc = ASPEP_ComputeCRC4(aspep_packet.rx_data + 4, len - 6);
                 } else {
                     ESP_LOGW(LOG_TAG, "UART_DATA event but no bytes read");
                 }

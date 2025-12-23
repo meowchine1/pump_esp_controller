@@ -7,8 +7,17 @@
 
 #ifndef MAIN_BLEPRPH_H_
 #define MAIN_BLEPRPH_H_
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 
-void ble_wifi_coex_init(void); 
+void ble_wifi_coex_init(void);
+//void send_telemetry(void);
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* MAIN_BLEPRPH_H_ */

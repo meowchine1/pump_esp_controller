@@ -86,18 +86,17 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	if (content_length <= 0)
 		content_length = 1024;
 
-	char *response = malloc(content_length + 1);
+	char *response = heap_caps_malloc(content_length + 1, MALLOC_CAP_SPIRAM);
 	if (!response) {
-		ESP_LOGE(TAG, "Malloc failed");
-		esp_http_client_cleanup(client);
-		return false;
+		ESP_LOGE(TAG, "PSRAM alloc failed, len=%d", content_length);
+		return ESP_ERR_NO_MEM;
 	}
 
 	int read_len =
 		esp_http_client_read_response(client, response, content_length);
 	if (read_len <= 0) {
 		ESP_LOGE(TAG, "Failed to read response");
-		free(response);
+		heap_caps_free(response);
 		esp_http_client_cleanup(client);
 		return false;
 	}
@@ -108,7 +107,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	cJSON *root = cJSON_Parse(response);
 	if (!root) {
 		ESP_LOGE(TAG, "JSON parse failed");
-		free(response);
+		heap_caps_free(response);
 		esp_http_client_cleanup(client);
 		return false;
 	}
@@ -175,7 +174,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	}
 
 	cJSON_Delete(root);
-	free(response);
+	heap_caps_free(response);
 	esp_http_client_cleanup(client);
 	return true;
 }
@@ -206,7 +205,7 @@ esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 	return ESP_OK;
 }
 
-void http_rest_with_url(void) {
+void http_send_pump_telemetry(void) {
 	char response[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};
 
 	esp_http_client_config_t config = {
@@ -246,7 +245,7 @@ void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }
 
 void http_sender_task(void *arg) {
 	ESP_LOGI(TAG, "http_sender_task start");
-	http_rest_with_url();
+	http_send_pump_telemetry();
 
 	/*	EventBits_t bits =
 			xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
