@@ -71,7 +71,7 @@
 
 // enum OTA_Server_return_t lte_check_server_for_update(void);
 bool lte_send_pump_telemetry(void);
-//bool lte_get_all_server_data(void);
+// bool lte_get_all_server_data(void);
 
 extern "C" void utc_update(uint32_t UnixTime);
 /**
@@ -404,9 +404,9 @@ bool lte_get_all_server_data(void) {
 		ok = true;
 		break;
 	}
-	
-	if (!ok){
-		
+
+	if (!ok) {
+
 		ESP_LOGE(TAG, "No response timeout");
 	}
 
@@ -641,6 +641,73 @@ bool lte_send_pump_telemetry(void) {
 	delete[] respBuf;
 	return false;
 }
+
+#define UPDATES_FLAG_RESPONSE_BUF_SIZE 20
+
+void lte_read_server_data(bool *ota_state) {
+	WalterModemRsp rsp;
+	char ct_dummy = 0; // content type буфер на 1 байт
+
+	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, CHECK_OTA_UPDATES,
+						 WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1, nullptr,
+						 &rsp)) {
+		ESP_LOGE(TAG, "CHECK_OTA_UPDATES HTTP-query failed %d", rsp.result);
+		// QUERY_ERROR;
+		delete rsp;
+
+	} else {
+
+		uint8_t respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE];
+		int attempts = 50;
+
+		bool got_response = false;
+
+		while (attempts--) {
+			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf,
+								  UPDATES_FLAG_RESPONSE_BUF_SIZE, &rsp)) {
+
+				got_response = true;
+
+				ESP_LOGI(TAG, "HTTP status: %d",
+						 rsp.data.httpResponse.httpStatus);
+
+				size_t len =
+					strnlen((char *)respBuf, UPDATES_FLAG_RESPONSE_BUF_SIZE);
+				if (len < UPDATES_FLAG_RESPONSE_BUF_SIZE) {
+					respBuf[len] = '\0';
+				} else {
+					respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE - 1] = '\0';
+				}
+
+				ESP_LOGI(TAG, "Response3: %s", (char *)respBuf);
+
+				cJSON *root = cJSON_Parse((char *)respBuf);
+				if (!root) {
+					ESP_LOGE(TAG, "JSON parse failed 2");
+					ret = JSON_ERROR;
+					break;
+				}
+
+				cJSON *need_update = cJSON_GetObjectItem(root, "updates");
+				if (!need_update || !cJSON_IsBool(need_update)) {
+					ESP_LOGE(TAG, "No 'updates' field in JSON");
+					ret = JSON_ERROR;
+					cJSON_Delete(root);
+					break;
+				}
+
+				ota_state = cJSON_IsTrue(need_update) ? true : false;
+				cJSON_Delete(root);
+				break;
+			}
+
+			vTaskDelay(pdMS_TO_TICKS(50));
+		}
+		delete rsp;
+		return ret;
+	}
+}
+
 /*
 #define UPDATES_FLAG_RESPONSE_BUF_SIZE 20
 enum OTA_Server_return_t lte_check_ota_updates(void) {
@@ -756,7 +823,7 @@ extern "C" bool lte_init() {
 
 	ESP_LOGI(TAG, "LTE modem initialized and HTTP profile configured");
 
-	//start_lte_sender_task();
+	// start_lte_sender_task();
 
 	/*vTaskDelay(pdMS_TO_TICKS(2000));
 

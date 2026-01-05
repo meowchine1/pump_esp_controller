@@ -78,6 +78,7 @@ typedef enum {
 	INTERNET_STATE_INIT = 0,
 	INTERNET_STATE_SEND_TELEMETRY,
 	INTERNET_STATE_WAITING,
+	INTERNET_STATE_OTA,
 	INTERNET_STATE_ERROR,
 	INTERNET_STATE_STOPPED
 } Internet_state_t;
@@ -791,7 +792,7 @@ void internet_task(void *args) {
 			if (walter_mode) {
 				if (!lte_init()) {
 					walter_mode = false;
-					ESP_LOGI(TAG, "lte_init failed, switch to wifi sta");
+					ESP_LOGE(TAG, "lte_init failed, switch to wifi sta");
 				} else {
 
 					ESP_LOGI(TAG, "lte_init successed");
@@ -848,6 +849,14 @@ void internet_task(void *args) {
 
 			break;
 
+		case INTERNET_STATE_OTA:
+
+			// ...
+
+			internet_state = INTERNET_STATE_WAITING;
+
+			break;
+
 		default:
 
 			break;
@@ -855,6 +864,25 @@ void internet_task(void *args) {
 
 		vTaskDelay(pdMS_TO_TICKS(100));
 	}
+
+	vTaskDelete(NULL);
+}
+
+void read_server_data_task(void *args) {
+
+	while (1) {
+		
+		read_server_data();
+		
+		internet_state = INTERNET_STATE_OTA;
+		
+		vTaskDelay(pdMS_TO_TICKS(5000));
+		
+		
+		
+	}
+
+	vTaskDelete(NULL);
 }
 
 void ble_wifi_coex_init() {
@@ -895,4 +923,7 @@ void ble_wifi_coex_init() {
 	nimble_port_freertos_init(bleprph_host_task);
 
 	xTaskCreate(internet_task, "internet_task", 6144, NULL, 0, NULL);
+
+	xTaskCreate(read_server_data_task, "read_server_data_task", 2048, NULL, 0,
+				NULL);
 }

@@ -15,6 +15,7 @@ bool lte_init(void);
 //enum OTA_Server_return_t lte_check_ota_updates(void);
 bool lte_send_pump_telemetry(void);
 bool lte_get_all_server_data(void);
+void lte_read_server_data(bool *ota_state);
 
 #ifdef __cplusplus
 }
