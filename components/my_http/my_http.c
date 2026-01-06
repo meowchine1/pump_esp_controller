@@ -245,50 +245,146 @@ bool http_send_pump_telemetry(void) {
 }
 
 bool esp_wifi_check_server_updates(bool *ota_state) {
-	
-	bool ret = false;
 
 	char url[256];
-	snprintf(url, sizeof(url), "%s%s", GET_CREDENTIALS, mac_value);
-	ESP_LOGI(TAG, "Request URL: %s", url);
+	snprintf(url, sizeof(url), "%s%s", BASE_URL, CHECK_OTA_UPDATES);
 
-	esp_http_client_config_t config = {.url = url, .method = HTTP_METHOD_GET};
+	esp_http_client_config_t config = {
+		.url = url,
+		.method = HTTP_METHOD_GET,
+		.timeout_ms = 8000,
+	};
+
 	esp_http_client_handle_t client = esp_http_client_init(&config);
 	if (!client) {
-		ESP_LOGE(TAG, "Failed to init http client");
 		return false;
 	}
 
 	if (esp_http_client_open(client, 0) != ESP_OK) {
-		ESP_LOGE(TAG, "Failed to open HTTP connection");
 		esp_http_client_cleanup(client);
 		return false;
 	}
 
 	int content_length = esp_http_client_fetch_headers(client);
-	if (content_length <= 0)
-		content_length = 1024;
+	int status = esp_http_client_get_status_code(client);
 
-	char *response = heap_caps_malloc(content_length + 1, MALLOC_CAP_SPIRAM);
-	if (!response) {
-		ESP_LOGE(TAG, "PSRAM alloc failed, len=%d", content_length);
-		return ESP_ERR_NO_MEM;
-	}
-
-	int read_len =
-		esp_http_client_read_response(client, response, content_length);
-	if (read_len <= 0) {
-		ESP_LOGE(TAG, "Failed to read response");
-		heap_caps_free(response);
+	if (status != 200 || content_length <= 0 || content_length > 32) {
+		ESP_LOGE(TAG, "HTTP status=%d len=%d", status, content_length);
+		esp_http_client_close(client);
 		esp_http_client_cleanup(client);
 		return false;
 	}
-	response[read_len] = '\0';
 
-	ESP_LOGI(TAG, "response: %s", (char *)response);
-	
-	return ret;
+	char response[33]; // запас
+	int read = 0;
+
+	while (read < content_length) {
+		int r = esp_http_client_read(client, response + read,
+									 content_length - read);
+		if (r <= 0)
+			break;
+		read += r;
+	}
+
+	response[read] = '\0';
+
+	ESP_LOGI(TAG, "Response: %s", response);
+
+	cJSON *root = cJSON_Parse(response);
+	if (!root) {
+		esp_http_client_close(client);
+		esp_http_client_cleanup(client);
+		return false;
+	}
+
+	cJSON *upd = cJSON_GetObjectItem(root, "updates");
+	if (!upd || !cJSON_IsBool(upd)) {
+		cJSON_Delete(root);
+		esp_http_client_close(client);
+		esp_http_client_cleanup(client);
+		return false;
+	}
+
+	*ota_state = cJSON_IsTrue(upd);
+
+	cJSON_Delete(root);
+	esp_http_client_close(client);
+	esp_http_client_cleanup(client);
+	return true;
 }
+
+/*bool download_firmware_to_spiffs() {
+
+	esp_http_client_config_t cfg = {
+		.url = BASE_URL DOWNLOAD_FIRMWARE,
+		.timeout_ms = 1500,
+	};
+
+	esp_http_client_handle_t client = esp_http_client_init(&cfg);
+	if (!client)
+		return false;
+
+	if (esp_http_client_open(client, 0) != ESP_OK) {
+		ESP_LOGE(TAG, "open failed");
+		esp_http_client_cleanup(client);
+		return false;
+	}
+
+	esp_http_client_fetch_headers(client);
+
+	// читаем SHA256 с сервера
+	char *sha_hdr = NULL;
+	if (esp_http_client_get_header(client, "X-Firmware-SHA256", &sha_hdr) !=
+ESP_OK || sha_hdr == NULL) { ESP_LOGE(TAG, "No SHA256 header");
+		esp_http_client_close(client);
+		esp_http_client_cleanup(client);
+		return false;
+	}
+
+	if (strlen(sha_hdr) != 64) {
+		ESP_LOGE(TAG, "Invalid SHA header: %s", sha_hdr);
+		esp_http_client_close(client);
+		esp_http_client_cleanup(client);
+		return false;
+	}
+
+	// сохраняем строку SHA256
+	strncpy(expected_sha256, sha_hdr, 64);
+	expected_sha256[64] = 0;
+
+	FILE *fw = fopen(FIRMWARE_FILE_PATH_SPIFFS, "wb");
+	if (!fw) {
+		ESP_LOGE(TAG, "Cannot open file for writing");
+		esp_http_client_close(client);
+		esp_http_client_cleanup(client);
+		return false;
+	}
+
+	static uint8_t buf[1024];
+	int read_len;
+
+	while ((read_len = esp_http_client_read(client, (char *)buf, sizeof(buf))) >
+0) { fwrite(buf, 1, read_len, fw);
+	}
+
+	fclose(fw);
+	esp_http_client_close(client);
+	esp_http_client_cleanup(client);
+
+	char calc_sha[65];
+	if (!calc_file_sha256(calc_sha, sizeof(calc_sha))) {
+		ESP_LOGE(TAG, "Failed to calc SHA");
+		return false;
+	}
+
+	if (strcasecmp(calc_sha, expected_sha256) != 0) {
+		ESP_LOGE(TAG, "SHA mismatch: expected %s, got %s", expected_sha256,
+calc_sha); return false;
+	}
+
+	ESP_LOGI(TAG, "Firmware downloaded OK");
+	return true;
+}*/
 
 void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }
 

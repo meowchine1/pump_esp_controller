@@ -849,15 +849,6 @@ void internet_task(void *args) {
 
 			break;
 
-		case INTERNET_STATE_OTA:
-
-			// ...
-			ESP_LOGI(TAG, "INTERNET_STATE_OTA");
-
-			internet_state = INTERNET_STATE_WAITING;
-
-			break;
-
 		default:
 
 			break;
@@ -878,11 +869,34 @@ void read_server_data_task(void *args) {
 		} else {
 			esp_wifi_check_server_updates(&ota_state);
 		}
-		
-		if (ota_state){
-			internet_state = INTERNET_STATE_OTA;
+
+		if (ota_state) {
+
+			ESP_LOGI(TAG, "Start OTA");
+
+			// ...
+			/*
+			if (walter_mode) {
+		// Инициализируем Wi-Fi (если требуется) и ждём его готовности
+		esp_wifi_init_sta();
+		timeout = 50;
+		ESP_LOGI(TAG, "Wait starting esp wifi ... ");
+		while (!esp_wifi_get_wifi_state() && timeout-- > 0) {
+		  vTaskDelay(pdMS_TO_TICKS(500));
 		}
-		 
+		if (timeout <= 0) {
+		  ESP_LOGE(TAG, "WiFi start timeout");
+		  ota_state = WAIT_UPDATES;
+		  break;
+		}
+	  }
+			*/
+			vTaskDelay(pdMS_TO_TICKS(100));
+
+			ESP_LOGI(TAG, "Finish OTA");
+
+			ota_state = false;
+		}
 
 		vTaskDelay(pdMS_TO_TICKS(5000));
 	}
