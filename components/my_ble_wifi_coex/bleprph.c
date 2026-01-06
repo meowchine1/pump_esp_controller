@@ -865,6 +865,7 @@ void internet_task(void *args) {
 }
 
 void read_server_data_task(void *args) {
+	vTaskDelay(pdMS_TO_TICKS(5000));
 	bool ota_state = false;
 
 	while (1) {
@@ -947,6 +948,6 @@ void ble_wifi_coex_init() {
 
 	xTaskCreate(internet_task, "internet_task", 6144, NULL, 0, NULL);
 
-	xTaskCreate(read_server_data_task, "read_server_data_task", 2048, NULL, 0,
+	xTaskCreate(read_server_data_task, "read_server_data_task", 4096, NULL, 0,
 				NULL);
 }
