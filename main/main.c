@@ -23,7 +23,7 @@
 // #include "esp_system.h"
 #include "esp_log.h"
 #include "esp_timer.h"
-
+#include "logger.h"
 #include "aspep.h"
 #include "data_proc.h"
 #include "disp_proc.h"
@@ -145,7 +145,7 @@ void app_main() {
 	// ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
 	// ESP_LOGI("MEM", "Largest DMA block: %d",
 	// heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
-#ifdef show_usage_memory
+#if show_usage_memory
 	ESP_LOGI(TAG, "before GPIO Free HEAP: %u", esp_get_free_heap_size());
 	ESP_LOGI(TAG, "Before GPIO Largest free block: %u",
 			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
@@ -159,7 +159,7 @@ void app_main() {
 	my_gpio_init();
 	calib_init();
 	// response_sem = xSemaphoreCreateBinary();
-#ifdef show_usage_memory
+#if show_usage_memory
 	ESP_LOGI(TAG, "before ble Free HEAP: %u", esp_get_free_heap_size());
 	ESP_LOGI(TAG, "Largest free block: %u",
 			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
@@ -176,7 +176,7 @@ void app_main() {
 	ble_wifi_coex_init();  
  
 
-#ifdef show_usage_memory
+#if show_usage_memory
 	ESP_LOGI(TAG, "before GUI Free HEAP: %u", esp_get_free_heap_size());
 	ESP_LOGI(TAG, "Largest free block: %u",
 			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
@@ -190,7 +190,7 @@ void app_main() {
 	xTaskCreatePinnedToCore(guiTask, "gui", 8092, NULL, 0, NULL, 1);
 	mcp_uart_init();
 
-#ifdef show_usage_memory
+#if show_usage_memory
 	ESP_LOGI(TAG, "before MCP Free HEAP: %u", esp_get_free_heap_size());
 	ESP_LOGI(TAG, "Largest free block: %u",
 			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
@@ -203,8 +203,9 @@ void app_main() {
 
 	xTaskCreatePinnedToCore(mcp_transaction_task, "mcp_transaction_task", 3072,
 							NULL, 3, NULL, 1);
+	logger_init();							
 
-#ifdef show_usage_memory
+#if show_usage_memory
 	ESP_LOGI(TAG, "before END Free HEAP: %u", esp_get_free_heap_size());
 	ESP_LOGI(TAG, "Largest free block: %u",
 			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));

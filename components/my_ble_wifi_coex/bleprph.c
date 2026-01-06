@@ -40,6 +40,7 @@
 #include "nvc.h"
 #include "ping/ping_sock.h"
 #include "pump_data.h"
+#include "../../main/logger.h"
 #include <stdbool.h>
 #include <string.h>
 
@@ -772,7 +773,10 @@ static void wifi_init_task(void *pvParameters) {
 	}
 }
 
-void send_telemetry(void) { internet_state = INTERNET_STATE_SEND_TELEMETRY; }
+void send_telemetry(void) {
+	 internet_state = INTERNET_STATE_SEND_TELEMETRY; 
+	 logger_write();
+}
 
 extern UiData_t ui_data;
 void send_ble_UIdata() { // Многоклиентский Notify
