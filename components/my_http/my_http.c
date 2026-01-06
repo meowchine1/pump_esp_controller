@@ -244,6 +244,11 @@ bool http_send_pump_telemetry(void) {
 	return ret;
 }
 
+
+void esp_wifi_read_server_data(bool *ota_state){
+	
+}
+
 void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }
 
 void http_sender_task(void *arg) {
