@@ -644,7 +644,8 @@ bool lte_send_pump_telemetry(void) {
 
 #define UPDATES_FLAG_RESPONSE_BUF_SIZE 20
 
-void lte_read_server_data(bool *ota_state) {
+bool lte_check_server_updates(bool *ota_state) {
+	bool ret = false;
 	WalterModemRsp rsp;
 	char ct_dummy = 0; // content type буфер на 1 байт
 
@@ -652,21 +653,15 @@ void lte_read_server_data(bool *ota_state) {
 						 WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1, nullptr,
 						 &rsp)) {
 		ESP_LOGE(TAG, "CHECK_OTA_UPDATES HTTP-query failed %d", rsp.result);
-		// QUERY_ERROR;
-		delete rsp;
+		// QUERY_ERROR; 
 
 	} else {
-
 		uint8_t respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE];
 		int attempts = 50;
-
-		bool got_response = false;
 
 		while (attempts--) {
 			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf,
 								  UPDATES_FLAG_RESPONSE_BUF_SIZE, &rsp)) {
-
-				got_response = true;
 
 				ESP_LOGI(TAG, "HTTP status: %d",
 						 rsp.data.httpResponse.httpStatus);
@@ -679,33 +674,31 @@ void lte_read_server_data(bool *ota_state) {
 					respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE - 1] = '\0';
 				}
 
-				ESP_LOGI(TAG, "Response3: %s", (char *)respBuf);
+				ESP_LOGI(TAG, "Response: %s", (char *)respBuf);
 
 				cJSON *root = cJSON_Parse((char *)respBuf);
 				if (!root) {
-					ESP_LOGE(TAG, "JSON parse failed 2");
-					ret = JSON_ERROR;
+					ESP_LOGE(TAG, "JSON parse failed"); 
 					break;
 				}
 
 				cJSON *need_update = cJSON_GetObjectItem(root, "updates");
 				if (!need_update || !cJSON_IsBool(need_update)) {
-					ESP_LOGE(TAG, "No 'updates' field in JSON");
-					ret = JSON_ERROR;
+					ESP_LOGE(TAG, "No 'updates' field in JSON"); 
 					cJSON_Delete(root);
 					break;
 				}
 
-				ota_state = cJSON_IsTrue(need_update) ? true : false;
+				*ota_state = cJSON_IsTrue(need_update) ? true : false;
+				ret = true;
 				cJSON_Delete(root);
 				break;
 			}
 
-			vTaskDelay(pdMS_TO_TICKS(50));
+			vTaskDelay(pdMS_TO_TICKS(100));
 		}
-		delete rsp;
-		return ret;
 	}
+	return ret;
 }
 
 /*

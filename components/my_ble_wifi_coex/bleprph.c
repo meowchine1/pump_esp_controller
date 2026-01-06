@@ -852,6 +852,7 @@ void internet_task(void *args) {
 		case INTERNET_STATE_OTA:
 
 			// ...
+			ESP_LOGI(TAG, "INTERNET_STATE_OTA");
 
 			internet_state = INTERNET_STATE_WAITING;
 
@@ -869,17 +870,21 @@ void internet_task(void *args) {
 }
 
 void read_server_data_task(void *args) {
+	bool ota_state = false;
 
 	while (1) {
+		if (walter_mode) {
+			lte_check_server_updates(&ota_state);
+		} else {
+			esp_wifi_check_server_updates(&ota_state);
+		}
 		
-		read_server_data();
-		
-		internet_state = INTERNET_STATE_OTA;
-		
+		if (ota_state){
+			internet_state = INTERNET_STATE_OTA;
+		}
+		 
+
 		vTaskDelay(pdMS_TO_TICKS(5000));
-		
-		
-		
 	}
 
 	vTaskDelete(NULL);

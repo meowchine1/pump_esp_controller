@@ -20,6 +20,6 @@
 bool http_get_all_server_data(server_data_t *server_data);
 bool http_send_pump_telemetry(void);
 
-void esp_wifi_read_server_data(bool *ota_state);
+bool esp_wifi_check_server_updates(bool *ota_state);
 
 #endif /* COMPONENTS_MY_HTTP_MY_HTTP_H_ */

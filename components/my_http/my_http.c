@@ -244,9 +244,50 @@ bool http_send_pump_telemetry(void) {
 	return ret;
 }
 
-
-void esp_wifi_read_server_data(bool *ota_state){
+bool esp_wifi_check_server_updates(bool *ota_state) {
 	
+	bool ret = false;
+
+	char url[256];
+	snprintf(url, sizeof(url), "%s%s", GET_CREDENTIALS, mac_value);
+	ESP_LOGI(TAG, "Request URL: %s", url);
+
+	esp_http_client_config_t config = {.url = url, .method = HTTP_METHOD_GET};
+	esp_http_client_handle_t client = esp_http_client_init(&config);
+	if (!client) {
+		ESP_LOGE(TAG, "Failed to init http client");
+		return false;
+	}
+
+	if (esp_http_client_open(client, 0) != ESP_OK) {
+		ESP_LOGE(TAG, "Failed to open HTTP connection");
+		esp_http_client_cleanup(client);
+		return false;
+	}
+
+	int content_length = esp_http_client_fetch_headers(client);
+	if (content_length <= 0)
+		content_length = 1024;
+
+	char *response = heap_caps_malloc(content_length + 1, MALLOC_CAP_SPIRAM);
+	if (!response) {
+		ESP_LOGE(TAG, "PSRAM alloc failed, len=%d", content_length);
+		return ESP_ERR_NO_MEM;
+	}
+
+	int read_len =
+		esp_http_client_read_response(client, response, content_length);
+	if (read_len <= 0) {
+		ESP_LOGE(TAG, "Failed to read response");
+		heap_caps_free(response);
+		esp_http_client_cleanup(client);
+		return false;
+	}
+	response[read_len] = '\0';
+
+	ESP_LOGI(TAG, "response: %s", (char *)response);
+	
+	return ret;
 }
 
 void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }

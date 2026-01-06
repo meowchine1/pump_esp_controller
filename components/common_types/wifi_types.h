@@ -20,6 +20,9 @@ extern "C" {
 
 #define MAX_HTTP_OUTPUT_BUFFER 2048
 
+
+#define CHECK_OTA_UPDATES " "
+
 extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb;
 extern uint32_t TorqueNm;
 extern uint32_t TimeStamp;
