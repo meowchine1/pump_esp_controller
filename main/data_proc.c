@@ -61,8 +61,8 @@ static bool CalibInit = 0;
 bool time_update_flag = 0;
 extern uint16_t pending_command_reg;
 static bool CalibAlarm = 0;
-uint8_t mac[6];
-char mac_value[18];
+EXT_RAM_BSS_ATTR uint8_t mac[6];
+EXT_RAM_BSS_ATTR char mac_value[18];
 uint32_t ElongTime = 0;
 int16_t MaxPressure = 0;
 uint32_t TorqueNm = 0;
@@ -78,7 +78,7 @@ uint16_t mc_reg_name;
 // uint16_t temp_pressure = 0;
 TimerHandle_t timer;
 static const char *LOG_TAG = "DATA";
-char unix_time_str[32];
+EXT_RAM_BSS_ATTR char unix_time_str[32];
 extern bool command_pending;
 extern uint16_t pending_command;
 // extern int run_internet_task(void);
@@ -103,8 +103,8 @@ bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time, char *out,
 // LV_CHART_AXIS_SECONDARY_Y);; linear_series = lv_chart_add_series(ui_Chart1,
 // lv_color_hex(0x0C00FF), LV_CHART_AXIS_PRIMARY_Y);;
 
-UiData_t ui_data; // shared data
-UiData_t temp;	  // as buffer
+EXT_RAM_BSS_ATTR UiData_t ui_data; // shared data
+EXT_RAM_BSS_ATTR UiData_t temp;	  // as buffer
 extern bool wifi_connected;
 static volatile bool ui_data_ready = false;
 // static volatile bool ui_btn_ready = false;
@@ -123,12 +123,14 @@ void wifi_disp(bool sign) {
 											LV_PART_MAIN | LV_STATE_DEFAULT);
 	}
 }
+
+EXT_RAM_BSS_ATTR char str[64];
 static void ui_update_callback(void *user_data) {
 	if (!ui_data_ready)
 		return;
 
 	static typeof(ui_data) prev_data = {0};
-	char str[64];
+	//char str[64];
 
 	sprintf(str, "%d", (int)aspep_packet.regs[5].value);
 	lv_label_set_text(ui_Label6, str);

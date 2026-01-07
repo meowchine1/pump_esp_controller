@@ -6,6 +6,7 @@
 #include "freertos/event_groups.h"
 #include "freertos/task.h"
 /*#include <inttypes.h>*/
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -45,6 +46,7 @@ extern bool http_data_ready;*/
 #define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 #define HOST_POST "thingsboard.cloud"
 #define PORT_POST 80
+#define URL_BUF_LEN 256
 /*extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb, TorqueNm;
 extern uint32_t TimeStamp;
 extern uint32_t DALLASKEY;
@@ -53,6 +55,7 @@ extern float MaxLflow;
 extern uint8_t mac[6];
 extern char token[64];
 extern char mac_value[18];*/
+
 
 bool http_get_all_server_data(server_data_t *server_data) {
 	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
@@ -65,11 +68,23 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
-	char url[256];
-	snprintf(url, sizeof(url), "%s%s", GET_CREDENTIALS, mac_value);
+	//char url[256];
+	char *url = (char *)heap_caps_malloc(URL_BUF_LEN,
+    MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	
+	if (!url) {
+	    ESP_LOGE("HTTP", "No PSRAM for payload");
+	    return false;
+	}
+
+	snprintf(url, URL_BUF_LEN, "%s%s", GET_CREDENTIALS, mac_value);
 	ESP_LOGI(TAG, "Request URL: %s", url);
 
-	esp_http_client_config_t config = {.url = url, .method = HTTP_METHOD_GET};
+	esp_http_client_config_t config = {
+		.url = url,     
+		.buffer_size = 1024,
+    	.buffer_size_tx = 1024,
+		.method = HTTP_METHOD_GET};
 	esp_http_client_handle_t client = esp_http_client_init(&config);
 	if (!client) {
 		ESP_LOGE(TAG, "Failed to init http client");
@@ -86,7 +101,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	if (content_length <= 0)
 		content_length = 1024;
 
-	char *response = heap_caps_malloc(content_length + 1, MALLOC_CAP_SPIRAM);
+	char *response = heap_caps_malloc(content_length + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 	if (!response) {
 		ESP_LOGE(TAG, "PSRAM alloc failed, len=%d", content_length);
 		return ESP_ERR_NO_MEM;
@@ -212,6 +227,8 @@ bool http_send_pump_telemetry(void) {
 	esp_http_client_config_t config = {
 		.host = HOST_POST,
 		.port = PORT_POST,
+		.buffer_size = 1024,
+    	.buffer_size_tx = 1024,
 		.path = token,
 		.method = HTTP_METHOD_POST,
 		.event_handler = _http_event_handler,
@@ -225,9 +242,17 @@ bool http_send_pump_telemetry(void) {
 	}
 
 	esp_http_client_set_header(client, "Content-Type", "application/json");
-
+/*
 	char body[150];
-	get_http_pump_data(body, sizeof(body));
+*/	
+	char *body = (char *)heap_caps_malloc(URL_BUF_LEN,
+	    MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	
+	if (!body) {
+	    ESP_LOGE("HTTP", "No PSRAM for payload");
+	    return false;
+	}
+	get_http_pump_data(body, URL_BUF_LEN);
 	ESP_LOGI(TAG, "HTTP body: %s", body);
 	esp_http_client_set_post_field(client, body, strlen(body));
 
