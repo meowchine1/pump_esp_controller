@@ -865,7 +865,7 @@ void internet_task(void *args) {
 }
 
 void read_server_data_task(void *args) {
-	vTaskDelay(pdMS_TO_TICKS(5000));
+	vTaskDelay(pdMS_TO_TICKS(10000));
 	bool ota_state = false;
 
 	while (1) {
