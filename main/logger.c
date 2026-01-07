@@ -10,8 +10,11 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "esp_attr.h"
 #include "esp_log.h"
 #include "esp_err.h"
+
+#include "esp_heap_caps.h"
 
 #include "nvs.h"
 #include "nvs_flash.h"
@@ -157,9 +160,12 @@ void logger_init (void)
 	
 }
 
+EXT_RAM_BSS_ATTR static char record[256];
 void logger_write (void)
 { 
-	char record[144];
+	
+	//char record[144];
+
 	get_http_pump_data(record, sizeof(record));
 	logger_write_record(record, sizeof(record) - 1);
 	

@@ -596,7 +596,16 @@ bool lte_send_pump_telemetry(void) {
 	uint8_t *respBuf = new uint8_t[MAX_HTTP_OUTPUT_BUFFER + 1](); // нули
 
 	// Формируем тело запроса
+/*	
 	char body[144];
+*/	
+	char *body = (char *)heap_caps_malloc(512,
+	    MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	
+	if (!body) {
+	    ESP_LOGE("HTTP", "No PSRAM for payload");
+	    return false;
+	}
 	get_http_pump_data(body, sizeof(body));
 	ESP_LOGI(TAG, "HTTP body: %s", body);
 

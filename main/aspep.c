@@ -168,7 +168,7 @@ static uint8_t const CRC4_Lookup4[] = {
     0x00, 0x07, 0x0e, 0x09, 0x0b, 0x0c, 0x05, 0x02,
     0x01, 0x06, 0x0f, 0x08, 0x0a, 0x0d, 0x04, 0x03};
 
-aspep_t aspep_packet;
+EXT_RAM_BSS_ATTR aspep_t aspep_packet;
 
 static const char *LOG_TAG = "aspep";
 sensors_t sensors[SENSOR_LAST];
@@ -312,13 +312,14 @@ __attribute__((weak)) void check_command(void) { //ToDataProc
 __attribute__((weak)) void create_data(void) { //ToDataProc
   // empty request
 }
+EXT_RAM_BSS_ATTR char hexstring[255];
 
 uint8_t send_mcp_packet(void) {
   uint8_t sent = 0;
   if (aspep_packet.tx_data_length == 0) {
     return sent;
   }
-  char hexstring[255] = "";
+  //char hexstring[255] = "";
   if (DATA_PACKET == aspep_packet.tx_data_type) {
     for (int i = 0; i < sizeof(aspep_packet.tx_header); i++) {
       sprintf(&hexstring[i * 2], "%02x", aspep_packet.tx_header[i]);

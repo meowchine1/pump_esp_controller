@@ -8,6 +8,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "esp_heap_caps.h"
+
+#include "esp_attr.h"
 #include "esp_log.h"
 #include "esp_log_timestamp.h"
 #include "freertos/idf_additions.h"
@@ -108,9 +111,9 @@ static int s_retry_num = 0;
 
 bool wifi_connected = false;
 
-void switch_to_availiable_wifi(void *args) {
-	server_data_t server_data = {0};
+EXT_RAM_BSS_ATTR static server_data_t server_data;
 
+void switch_to_availiable_wifi(void *args) {
 	int retries = 10;
 	bool ret = false;
 
