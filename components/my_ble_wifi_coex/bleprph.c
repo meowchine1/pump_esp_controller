@@ -812,7 +812,7 @@ void internet_task(void *args) {
 
 					int8_t timeout = 10;
 					while (!ret && timeout-- > 0) {
-						ret = lte_get_all_server_data();
+						ret = lte_get_all_server_data(&server_data);
 						ESP_LOGI(TAG,
 								 "get server data failed, %d attempts left",
 								 timeout);

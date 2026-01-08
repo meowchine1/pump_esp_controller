@@ -238,7 +238,7 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 		return false;
 	}
 
-	if (server_data->valid)){
+	if (server_data->valid){
 			ESP_LOGE(TAG, "server_data has already been fetched");
 			return true;
 		}

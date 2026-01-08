@@ -66,10 +66,10 @@ bool http_get_all_server_data(server_data_t *server_data) {
 		return false;
 	}
 
-	if (server_data->valid){
-			ESP_LOGE(TAG, "server_data has already been fetched");
-			return true;
-		}
+	if (server_data->valid) {
+		ESP_LOGE(TAG, "server_data has already been fetched");
+		return true;
+	}
 
 	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to get MAC");
@@ -159,8 +159,8 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	token[sizeof(token) - 1] = '\0';
 
 	cJSON *utc_item = cJSON_GetObjectItem(root, "utc");
-	if (utc_item && cJSON_IsNumber(utc_item))
-		server_data->utc = (uint32_t)utc_item->valuedouble;
+	if (utc_item && cJSON_IsNumber(utc_item)){
+		server_data->utc = (uint32_t)utc_item->valuedouble;}
 
 	utc_update(server_data->utc);
 
@@ -200,13 +200,15 @@ bool http_get_all_server_data(server_data_t *server_data) {
 			server_data->cred_count++;
 		}
 	}
-	
+
 	server_data->valid = true;
 
 	cJSON_Delete(root);
 	heap_caps_free(response);
 	esp_http_client_cleanup(client);
+	return true;
 }
+
 
 // esp_err_t _http_event_handler(esp_http_client_event_t *evt) { return ESP_OK;
 // }
@@ -356,39 +358,39 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 static char expected_sha256[65] = {0};
 
 bool calc_file_sha256(char *out_hex, size_t out_len) {
-    if (!out_hex || out_len < 65)  // проверяем корректность буфера
-        return false;
+	if (!out_hex || out_len < 65) // проверяем корректность буфера
+		return false;
 
-    FILE *f = fopen(FIRMWARE_FILE_PATH_SPIFFS, "rb");
-    if (!f)
-        return false;
+	FILE *f = fopen(FIRMWARE_FILE_PATH_SPIFFS, "rb");
+	if (!f)
+		return false;
 
-    mbedtls_sha256_context ctx;
-    mbedtls_sha256_init(&ctx);
-    mbedtls_sha256_starts(&ctx, 0);  // 0 = SHA-256, 1 = SHA-224
+	mbedtls_sha256_context ctx;
+	mbedtls_sha256_init(&ctx);
+	mbedtls_sha256_starts(&ctx, 0); // 0 = SHA-256, 1 = SHA-224
 
-    unsigned char *buf = (unsigned char *)malloc(1024);
-    if (!buf) {
-        fclose(f);
-        return false;
-    }
+	unsigned char *buf = (unsigned char *)malloc(1024);
+	if (!buf) {
+		fclose(f);
+		return false;
+	}
 
-    size_t r;
-    while ((r = fread(buf, 1, 1024, f)) > 0) {
-        mbedtls_sha256_update(&ctx, buf, r);
-    }
+	size_t r;
+	while ((r = fread(buf, 1, 1024, f)) > 0) {
+		mbedtls_sha256_update(&ctx, buf, r);
+	}
 
-    free(buf);
-    fclose(f);
+	free(buf);
+	fclose(f);
 
-    uint8_t hash[32];
-    mbedtls_sha256_finish(&ctx, hash);
+	uint8_t hash[32];
+	mbedtls_sha256_finish(&ctx, hash);
 
-    for (int i = 0; i < 32; i++) {
-        sprintf(out_hex + i * 2, "%02x", hash[i]);
-    }
-    out_hex[64] = '\0';  // нуль-терминатор
-    return true;
+	for (int i = 0; i < 32; i++) {
+		sprintf(out_hex + i * 2, "%02x", hash[i]);
+	}
+	out_hex[64] = '\0'; // нуль-терминатор
+	return true;
 }
 
 bool download_firmware_to_spiffs() {

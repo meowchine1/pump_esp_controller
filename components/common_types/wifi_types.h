@@ -14,6 +14,7 @@ extern "C" {
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdbool.h>
 #define MAX_SSID_LEN 32
 #define MAX_PASSWORD_LEN 256
 #define MAX_WIFI 5
