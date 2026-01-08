@@ -14,6 +14,9 @@
 #include "cJSON.h"
 #include "esp_mac.h"
 
+#include "esp_spiffs.h"
+#include "mbedtls/sha256.h"
+
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT BIT1
 
@@ -56,7 +59,6 @@ extern uint8_t mac[6];
 extern char token[64];
 extern char mac_value[18];*/
 
-
 bool http_get_all_server_data(server_data_t *server_data) {
 	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to get MAC");
@@ -68,23 +70,22 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
-	//char url[256];
+	// char url[256];
 	char *url = (char *)heap_caps_malloc(URL_BUF_LEN,
-    MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-	
+										 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+
 	if (!url) {
-	    ESP_LOGE("HTTP", "No PSRAM for payload");
-	    return false;
+		ESP_LOGE("HTTP", "No PSRAM for payload");
+		return false;
 	}
 
 	snprintf(url, URL_BUF_LEN, "%s%s", GET_CREDENTIALS, mac_value);
 	ESP_LOGI(TAG, "Request URL: %s", url);
 
-	esp_http_client_config_t config = {
-		.url = url,     
-		.buffer_size = 1024,
-    	.buffer_size_tx = 1024,
-		.method = HTTP_METHOD_GET};
+	esp_http_client_config_t config = {.url = url,
+									   .buffer_size = 1024,
+									   .buffer_size_tx = 1024,
+									   .method = HTTP_METHOD_GET};
 	esp_http_client_handle_t client = esp_http_client_init(&config);
 	if (!client) {
 		ESP_LOGE(TAG, "Failed to init http client");
@@ -101,7 +102,8 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	if (content_length <= 0)
 		content_length = 1024;
 
-	char *response = heap_caps_malloc(content_length + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	char *response = heap_caps_malloc(content_length + 1,
+									  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 	if (!response) {
 		ESP_LOGE(TAG, "PSRAM alloc failed, len=%d", content_length);
 		return ESP_ERR_NO_MEM;
@@ -228,7 +230,7 @@ bool http_send_pump_telemetry(void) {
 		.host = HOST_POST,
 		.port = PORT_POST,
 		.buffer_size = 1024,
-    	.buffer_size_tx = 1024,
+		.buffer_size_tx = 1024,
 		.path = token,
 		.method = HTTP_METHOD_POST,
 		.event_handler = _http_event_handler,
@@ -242,15 +244,15 @@ bool http_send_pump_telemetry(void) {
 	}
 
 	esp_http_client_set_header(client, "Content-Type", "application/json");
-/*
-	char body[150];
-*/	
+	/*
+		char body[150];
+	*/
 	char *body = (char *)heap_caps_malloc(URL_BUF_LEN,
-	    MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-	
+										  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+
 	if (!body) {
-	    ESP_LOGE("HTTP", "No PSRAM for payload");
-	    return false;
+		ESP_LOGE("HTTP", "No PSRAM for payload");
+		return false;
 	}
 	get_http_pump_data(body, URL_BUF_LEN);
 	ESP_LOGI(TAG, "HTTP body: %s", body);
@@ -338,7 +340,46 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 	return true;
 }
 
-/*bool download_firmware_to_spiffs() {
+// Храним ожидаемый SHA256 в виде строки (64 hex + '\0')
+static char expected_sha256[65] = {0};
+
+bool calc_file_sha256(char *out_hex, size_t out_len) {
+    if (!out_hex || out_len < 65)  // проверяем корректность буфера
+        return false;
+
+    FILE *f = fopen(FIRMWARE_FILE_PATH_SPIFFS, "rb");
+    if (!f)
+        return false;
+
+    mbedtls_sha256_context ctx;
+    mbedtls_sha256_init(&ctx);
+    mbedtls_sha256_starts(&ctx, 0);  // 0 = SHA-256, 1 = SHA-224
+
+    unsigned char *buf = (unsigned char *)malloc(1024);
+    if (!buf) {
+        fclose(f);
+        return false;
+    }
+
+    size_t r;
+    while ((r = fread(buf, 1, 1024, f)) > 0) {
+        mbedtls_sha256_update(&ctx, buf, r);
+    }
+
+    free(buf);
+    fclose(f);
+
+    uint8_t hash[32];
+    mbedtls_sha256_finish(&ctx, hash);
+
+    for (int i = 0; i < 32; i++) {
+        sprintf(out_hex + i * 2, "%02x", hash[i]);
+    }
+    out_hex[64] = '\0';  // нуль-терминатор
+    return true;
+}
+
+bool download_firmware_to_spiffs() {
 
 	esp_http_client_config_t cfg = {
 		.url = BASE_URL DOWNLOAD_FIRMWARE,
@@ -360,7 +401,9 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 	// читаем SHA256 с сервера
 	char *sha_hdr = NULL;
 	if (esp_http_client_get_header(client, "X-Firmware-SHA256", &sha_hdr) !=
-ESP_OK || sha_hdr == NULL) { ESP_LOGE(TAG, "No SHA256 header");
+			ESP_OK &&
+		sha_hdr == NULL) {
+		ESP_LOGE(TAG, "No SHA256 header");
 		esp_http_client_close(client);
 		esp_http_client_cleanup(client);
 		return false;
@@ -385,13 +428,14 @@ ESP_OK || sha_hdr == NULL) { ESP_LOGE(TAG, "No SHA256 header");
 		return false;
 	}
 
-	static uint8_t buf[1024];
+	char *buf = (char *)malloc(1024);
 	int read_len;
 
-	while ((read_len = esp_http_client_read(client, (char *)buf, sizeof(buf))) >
-0) { fwrite(buf, 1, read_len, fw);
+	while ((read_len = esp_http_client_read(client, buf, 1024)) > 0) {
+		fwrite(buf, 1, read_len, fw);
 	}
 
+	free(buf);
 	fclose(fw);
 	esp_http_client_close(client);
 	esp_http_client_cleanup(client);
@@ -404,12 +448,13 @@ ESP_OK || sha_hdr == NULL) { ESP_LOGE(TAG, "No SHA256 header");
 
 	if (strcasecmp(calc_sha, expected_sha256) != 0) {
 		ESP_LOGE(TAG, "SHA mismatch: expected %s, got %s", expected_sha256,
-calc_sha); return false;
+				 calc_sha);
+		return false;
 	}
 
 	ESP_LOGI(TAG, "Firmware downloaded OK");
 	return true;
-}*/
+}
 
 void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }
 

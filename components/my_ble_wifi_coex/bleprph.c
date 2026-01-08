@@ -40,10 +40,10 @@
 #include "lwip/sys.h"
 #include "networkInterface.h"
 
+#include "../../main/logger.h"
 #include "nvc.h"
 #include "ping/ping_sock.h"
 #include "pump_data.h"
-#include "../../main/logger.h"
 #include <stdbool.h>
 #include <string.h>
 
@@ -113,6 +113,19 @@ bool wifi_connected = false;
 
 EXT_RAM_BSS_ATTR static server_data_t server_data;
 
+// постоянная проверка подключения к wifi
+void wifi_init_task(void *pvParameters) {
+	while (1) {
+		EventBits_t bits =
+			xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
+								pdTRUE, pdMS_TO_TICKS(10000));
+		if (!(bits & WIFI_CONNECTED_BIT)) {
+			esp_wifi_connect();
+		}
+		vTaskDelay(5000);
+	}
+}
+
 void switch_to_availiable_wifi(void *args) {
 	int retries = 10;
 	bool ret = false;
@@ -150,7 +163,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 		case WIFI_EVENT_STA_CONNECTED:
 
 			ESP_LOGI(TAG, "Wi-Fi connected to AP");
-			wifi_connected = true;
+
 			s_retry_num = 0;
 			break;
 		case WIFI_EVENT_STA_DISCONNECTED:
@@ -182,6 +195,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			break;
 		}
 	} else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
+		wifi_connected = true;
 		ip_event_got_ip_t *event = (ip_event_got_ip_t *)event_data;
 		ESP_LOGI(TAG, "Got IP Address: " IPSTR, IP2STR(&event->ip_info.ip));
 		s_retry_num = 0;
@@ -229,6 +243,9 @@ void wifi_init_sta(void) {
 	esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW_HT20);
 
 	ESP_LOGI(TAG, "wifi_init_sta finished.");
+
+	// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не блокировать
+	xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
 }
 
 // отдельная функция для повторного подключения
@@ -749,7 +766,7 @@ void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count) {
 	return ESP_OK;
 }*/
 
-wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list,
+/*wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list,
 								uint16_t ap_count) {
 	for (int i = 0; i < ap_count; i++) {
 		for (int j = 0; j < cred_count; j++) {
@@ -762,23 +779,11 @@ wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list,
 		}
 	}
 	return NULL; // совпадений нет
-}
-
-static void wifi_init_task(void *pvParameters) {
-	while (1) {
-		EventBits_t bits =
-			xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
-								pdTRUE, pdMS_TO_TICKS(10000));
-		if (!(bits & WIFI_CONNECTED_BIT)) {
-			esp_wifi_connect();
-		}
-		vTaskDelay(5000);
-	}
-}
+}*/
 
 void send_telemetry(void) {
-	 internet_state = INTERNET_STATE_SEND_TELEMETRY; 
-	 logger_write();
+	internet_state = INTERNET_STATE_SEND_TELEMETRY;
+	logger_write();
 }
 
 extern UiData_t ui_data;
@@ -811,6 +816,7 @@ void internet_task(void *args) {
 						ESP_LOGI(TAG,
 								 "get server data failed, %d attempts left",
 								 timeout);
+						vTaskDelay(pdMS_TO_TICKS(100));
 					}
 					if (!ret) {
 						ESP_LOGE(TAG,
@@ -823,10 +829,11 @@ void internet_task(void *args) {
 				ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
 				wifi_init_sta();
 				// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не
-				// блокировать
-				xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5,
-							NULL);
+				// блокировать. теперь внутри wifi_init_sta
+				/*xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5,
+							NULL);*/
 			}
+
 			internet_state = INTERNET_STATE_WAITING;
 
 			break;
@@ -870,10 +877,12 @@ void internet_task(void *args) {
 void read_server_data_task(void *args) {
 	vTaskDelay(pdMS_TO_TICKS(10000));
 	bool ota_state = false;
+	int8_t timeout;
 
 	while (1) {
 		if (walter_mode) {
 			lte_check_server_updates(&ota_state);
+
 		} else {
 			esp_wifi_check_server_updates(&ota_state);
 		}
@@ -882,28 +891,27 @@ void read_server_data_task(void *args) {
 
 			ESP_LOGI(TAG, "Start OTA");
 
-			// ...
-			/*
+			// Инициализируем Wi-Fi так как через walter долго качать
 			if (walter_mode) {
-		// Инициализируем Wi-Fi (если требуется) и ждём его готовности
-		esp_wifi_init_sta();
-		timeout = 50;
-		ESP_LOGI(TAG, "Wait starting esp wifi ... ");
-		while (!esp_wifi_get_wifi_state() && timeout-- > 0) {
-		  vTaskDelay(pdMS_TO_TICKS(500));
-		}
-		if (timeout <= 0) {
-		  ESP_LOGE(TAG, "WiFi start timeout");
-		  ota_state = WAIT_UPDATES;
-		  break;
-		}
-	  }
-			*/
-			vTaskDelay(pdMS_TO_TICKS(100));
+				wifi_init_sta();
+				timeout = 50;
+				ESP_LOGI(TAG, "Wait starting esp wifi ... ");
+				while (!wifi_connected && timeout-- > 0) {
+					vTaskDelay(pdMS_TO_TICKS(500));
+				}
+			}
 
+			if (!wifi_connected) {
+				ESP_LOGE(TAG, "Wifi init failed");
+				ota_state = false;
+
+			} else {
+				download_firmware_to_spiffs();
+				// set up new firmware
+			}
+
+			ota_state = false; 
 			ESP_LOGI(TAG, "Finish OTA");
-
-			ota_state = false;
 		}
 
 		vTaskDelay(pdMS_TO_TICKS(5000));
