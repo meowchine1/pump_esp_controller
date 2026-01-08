@@ -596,15 +596,15 @@ bool lte_send_pump_telemetry(void) {
 	uint8_t *respBuf = new uint8_t[MAX_HTTP_OUTPUT_BUFFER + 1](); // нули
 
 	// Формируем тело запроса
-/*	
-	char body[144];
-*/	
-	char *body = (char *)heap_caps_malloc(512,
-	    MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-	
+	/*
+		char body[144];
+	*/
+	char *body =
+		(char *)heap_caps_malloc(512, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+
 	if (!body) {
-	    ESP_LOGE("HTTP", "No PSRAM for payload");
-	    return false;
+		ESP_LOGE("HTTP", "No PSRAM for payload");
+		return false;
 	}
 	get_http_pump_data(body, sizeof(body));
 	ESP_LOGI(TAG, "HTTP body: %s", body);
@@ -658,54 +658,69 @@ bool lte_check_server_updates(bool *ota_state) {
 	WalterModemRsp rsp;
 	char ct_dummy = 0; // content type буфер на 1 байт
 
-	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, CHECK_OTA_UPDATES,
+	/*if (!modem.httpQuery(PYTHON_SERVER_PROFILE, CHECK_OTA_UPDATES,
 						 WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1, nullptr,
 						 &rsp)) {
 		ESP_LOGE(TAG, "CHECK_OTA_UPDATES HTTP-query failed %d", rsp.result);
-		// QUERY_ERROR; 
+		// QUERY_ERROR; WALTER_MODEM_STATE_BUSY,
 
-	} else {
-		uint8_t respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE];
-		int attempts = 50;
+	} else {*/
 
-		while (attempts--) {
-			if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf,
-								  UPDATES_FLAG_RESPONSE_BUF_SIZE, &rsp)) {
+	int retries = 50; // ждем до 5 секунд
+	while (retries-- > 0) {
+		if (modem.httpQuery(PYTHON_SERVER_PROFILE, CHECK_OTA_UPDATES,
+							WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1,
+							nullptr, &rsp)) {
+			// команда принята
+			break;
+		} else if (rsp.result == WALTER_MODEM_STATE_BUSY) {
+			// модем занят — ждем
+			vTaskDelay(pdMS_TO_TICKS(100));
+		} else {
+			ESP_LOGE(TAG, "CHECK_OTA_UPDATES HTTP-query failed %d", rsp.result);
+			return false;
+		}
+	}
 
-				ESP_LOGI(TAG, "HTTP status: %d",
-						 rsp.data.httpResponse.httpStatus);
+	uint8_t respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE];
+	int attempts = 50;
 
-				size_t len =
-					strnlen((char *)respBuf, UPDATES_FLAG_RESPONSE_BUF_SIZE);
-				if (len < UPDATES_FLAG_RESPONSE_BUF_SIZE) {
-					respBuf[len] = '\0';
-				} else {
-					respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE - 1] = '\0';
-				}
+	while (attempts--) {
+		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf,
+							  UPDATES_FLAG_RESPONSE_BUF_SIZE, &rsp)) {
 
-				ESP_LOGI(TAG, "Response: %s", (char *)respBuf);
+			ESP_LOGI(TAG, "HTTP status: %d", rsp.data.httpResponse.httpStatus);
 
-				cJSON *root = cJSON_Parse((char *)respBuf);
-				if (!root) {
-					ESP_LOGE(TAG, "JSON parse failed"); 
-					break;
-				}
+			size_t len =
+				strnlen((char *)respBuf, UPDATES_FLAG_RESPONSE_BUF_SIZE);
+			if (len < UPDATES_FLAG_RESPONSE_BUF_SIZE) {
+				respBuf[len] = '\0';
+			} else {
+				respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE - 1] = '\0';
+			}
 
-				cJSON *need_update = cJSON_GetObjectItem(root, "updates");
-				if (!need_update || !cJSON_IsBool(need_update)) {
-					ESP_LOGE(TAG, "No 'updates' field in JSON"); 
-					cJSON_Delete(root);
-					break;
-				}
+			ESP_LOGI(TAG, "Response: %s", (char *)respBuf);
 
-				*ota_state = cJSON_IsTrue(need_update) ? true : false;
-				ret = true;
+			cJSON *root = cJSON_Parse((char *)respBuf);
+			if (!root) {
+				ESP_LOGE(TAG, "JSON parse failed");
+				break;
+			}
+
+			cJSON *need_update = cJSON_GetObjectItem(root, "updates");
+			if (!need_update || !cJSON_IsBool(need_update)) {
+				ESP_LOGE(TAG, "No 'updates' field in JSON");
 				cJSON_Delete(root);
 				break;
 			}
 
-			vTaskDelay(pdMS_TO_TICKS(100));
+			*ota_state = cJSON_IsTrue(need_update) ? true : false;
+			ret = true;
+			cJSON_Delete(root);
+			break;
 		}
+
+		vTaskDelay(pdMS_TO_TICKS(100));
 	}
 	return ret;
 }
