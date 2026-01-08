@@ -82,6 +82,7 @@ typedef struct {
 	char sernum[64];
 	char token[64];
 	uint32_t utc;
+	bool valid;
 } server_data_t;
 /*
 typedef enum {

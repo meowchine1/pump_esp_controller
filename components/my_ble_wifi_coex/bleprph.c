@@ -201,7 +201,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 		s_retry_num = 0;
 		xEventGroupClearBits(s_wifi_event_group, WIFI_FAIL_BIT);
 		xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
-		if (!got_server_data) {
+		if ( !server_data.valid) {
 			BaseType_t xReturned = xTaskCreate(switch_to_availiable_wifi,
 											   "switch_to_availiable_wifi_task",
 											   6144, NULL, 5, NULL);
@@ -878,6 +878,7 @@ void read_server_data_task(void *args) {
 	vTaskDelay(pdMS_TO_TICKS(10000));
 	bool ota_state = false;
 	int8_t timeout;
+	bool ret = false;
 
 	while (1) {
 		if (walter_mode) {
@@ -894,7 +895,7 @@ void read_server_data_task(void *args) {
 			// Инициализируем Wi-Fi так как через walter долго качать
 			if (walter_mode) {
 				wifi_init_sta();
-				timeout = 50;
+				timeout = 100;
 				ESP_LOGI(TAG, "Wait starting esp wifi ... ");
 				while (!wifi_connected && timeout-- > 0) {
 					vTaskDelay(pdMS_TO_TICKS(500));
@@ -904,13 +905,19 @@ void read_server_data_task(void *args) {
 			if (!wifi_connected) {
 				ESP_LOGE(TAG, "Wifi init failed");
 				ota_state = false;
+				continue;
+			}
+			
+			if (!download_firmware_to_spiffs()) {
+				ESP_LOGE(TAG, " firmware downloading to spiffs is failed");
 
-			} else {
-				download_firmware_to_spiffs();
+			} else { 
 				// set up new firmware
+				ESP_LOGI(TAG, "Finish OTA");
 			}
 
-			ota_state = false; 
+			ota_state = false;
+			ret = false;
 			ESP_LOGI(TAG, "Finish OTA");
 		}
 

@@ -60,6 +60,17 @@ extern char token[64];
 extern char mac_value[18];*/
 
 bool http_get_all_server_data(server_data_t *server_data) {
+
+	if (!server_data) {
+		ESP_LOGE(TAG, "server_data is NULL");
+		return false;
+	}
+
+	if (server_data->valid){
+			ESP_LOGE(TAG, "server_data has already been fetched");
+			return true;
+		}
+
 	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to get MAC");
 		return false;
@@ -189,11 +200,12 @@ bool http_get_all_server_data(server_data_t *server_data) {
 			server_data->cred_count++;
 		}
 	}
+	
+	server_data->valid = true;
 
 	cJSON_Delete(root);
 	heap_caps_free(response);
 	esp_http_client_cleanup(client);
-	return true;
 }
 
 // esp_err_t _http_event_handler(esp_http_client_event_t *evt) { return ESP_OK;

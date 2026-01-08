@@ -230,17 +230,18 @@ extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb, TorqueNm;
 extern uint32_t TimeStamp;
 extern uint32_t DALLASKEY;
 extern uint32_t ElongTime;*/
-static std::unique_ptr<server_data_t>
-	g_server_data; // глобальное хранилище данных сервера
-bool lte_get_all_server_data(void) {
 
-	// server_data на куче (RAII)
-	auto server_data = std::make_unique<server_data_t>();
+bool lte_get_all_server_data(server_data_t *server_data) {
+
 	if (!server_data) {
-		ESP_LOGE(TAG, "No memory for server_data");
+		ESP_LOGE(TAG, "server_data is NULL");
 		return false;
 	}
-	memset(server_data.get(), 0, sizeof(server_data_t));
+
+	if (server_data->valid)){
+			ESP_LOGE(TAG, "server_data has already been fetched");
+			return true;
+		}
 
 	// Получаем MAC
 	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
@@ -398,8 +399,7 @@ bool lte_get_all_server_data(void) {
 
 		cJSON_Delete(root);
 
-		// сохраняем данные глобально, чтобы они не были утрачены при выходе
-		g_server_data = std::move(server_data); // теперь глобально доступно
+		server_data->valid = true;
 
 		ok = true;
 		break;

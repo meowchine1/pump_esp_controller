@@ -6,7 +6,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-//#include "wifi_types.h"
+#include "wifi_types.h"
 #include <stdbool.h>
 
 /* Функции, доступные из С */
@@ -14,7 +14,7 @@ extern "C" {
 bool lte_init(void);
 //enum OTA_Server_return_t lte_check_ota_updates(void);
 bool lte_send_pump_telemetry(void);
-bool lte_get_all_server_data(void);
+bool lte_get_all_server_data(server_data_t *server_data);
 bool lte_check_server_updates(bool *ota_state);
 
 #ifdef __cplusplus
