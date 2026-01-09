@@ -808,8 +808,8 @@ void internet_task(void *args) {
 				} else {
 
 					ESP_LOGI(TAG, "lte_init successed");
-					bool ret = false;
 
+					bool ret = false;
 					int8_t timeout = 10;
 					while (!ret && timeout-- > 0) {
 						ret = lte_get_all_server_data(&server_data);
@@ -840,19 +840,19 @@ void internet_task(void *args) {
 
 		case INTERNET_STATE_SEND_TELEMETRY:
 			ESP_LOGI(TAG, "case INTERNET_STATE_SEND_TELEMETRY");
-			if (wifi_connected) {
-
-				bool ret = walter_mode ? lte_send_pump_telemetry()
-									   : http_send_pump_telemetry();
-
-				if (!ret) {
-					ESP_LOGE(TAG, "Failed send telemetry");
-				} else {
-					ESP_LOGI(TAG, "Sucessfully sent telemetry");
-				}
-
+			bool ret = false;
+			if (walter_mode) {
+				ret = lte_send_pump_telemetry();
 			} else {
-				ESP_LOGE(TAG, "Failed send telemetry: no internet");
+				if (wifi_connected) {
+					ret = http_send_pump_telemetry();
+				}
+			}
+
+			if (!ret) {
+				ESP_LOGE(TAG, "Failed send telemetry");
+			} else {
+				ESP_LOGI(TAG, "Sucessfully sent telemetry");
 			}
 
 			internet_state = INTERNET_STATE_WAITING;

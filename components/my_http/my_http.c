@@ -159,8 +159,9 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	token[sizeof(token) - 1] = '\0';
 
 	cJSON *utc_item = cJSON_GetObjectItem(root, "utc");
-	if (utc_item && cJSON_IsNumber(utc_item)){
-		server_data->utc = (uint32_t)utc_item->valuedouble;}
+	if (utc_item && cJSON_IsNumber(utc_item)) {
+		server_data->utc = (uint32_t)utc_item->valuedouble;
+	}
 
 	utc_update(server_data->utc);
 
@@ -208,7 +209,6 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	esp_http_client_cleanup(client);
 	return true;
 }
-
 
 // esp_err_t _http_event_handler(esp_http_client_event_t *evt) { return ESP_OK;
 // }
@@ -394,9 +394,8 @@ bool calc_file_sha256(char *out_hex, size_t out_len) {
 }
 
 bool download_firmware_to_spiffs() {
-
 	esp_http_client_config_t cfg = {
-		.url = BASE_URL DOWNLOAD_FIRMWARE,
+		.url = BASE_URL GET_SHA256_FIRMWARE,
 		.timeout_ms = 1500,
 	};
 
@@ -410,28 +409,40 @@ bool download_firmware_to_spiffs() {
 		return false;
 	}
 
-	esp_http_client_fetch_headers(client);
+	// читаем SHA256 из body
+	char sha_buf[65] = {0};
+	int read_len = esp_http_client_read(client, sha_buf, 64);
 
-	// читаем SHA256 с сервера
-	char *sha_hdr = NULL;
-	if (esp_http_client_get_header(client, "X-Firmware-SHA256", &sha_hdr) !=
-			ESP_OK || sha_hdr == NULL) {
-		ESP_LOGE(TAG, "No SHA256 header");
+	if (read_len != 64) {
+		ESP_LOGE(TAG, "Invalid SHA length: %d", read_len);
 		esp_http_client_close(client);
 		esp_http_client_cleanup(client);
 		return false;
 	}
+	
+	ESP_LOGE(TAG, "Invalid SHA: '%s'", sha_buf);
 
-	if (strlen(sha_hdr) != 64) {
-		ESP_LOGE(TAG, "Invalid SHA header: %s", sha_hdr);
-		esp_http_client_close(client);
+	sha_buf[64] = 0;
+	strncpy(expected_sha256, sha_buf, 65);
+
+	esp_http_client_close(client);
+	esp_http_client_cleanup(client);
+
+	// теперь скачиваем бинарник
+	esp_http_client_config_t cfg2 = {
+		.url = BASE_URL DOWNLOAD_FIRMWARE,
+		.timeout_ms = 5000,
+	};
+
+	client = esp_http_client_init(&cfg2);
+	if (!client)
+		return false;
+
+	if (esp_http_client_open(client, 0) != ESP_OK) {
+		ESP_LOGE(TAG, "open fw failed");
 		esp_http_client_cleanup(client);
 		return false;
 	}
-
-	// сохраняем строку SHA256
-	strncpy(expected_sha256, sha_hdr, 64);
-	expected_sha256[64] = 0;
 
 	FILE *fw = fopen(FIRMWARE_FILE_PATH_SPIFFS, "wb");
 	if (!fw) {
@@ -441,8 +452,13 @@ bool download_firmware_to_spiffs() {
 		return false;
 	}
 
-	char *buf = (char *)malloc(1024);
-	int read_len;
+	char *buf = malloc(1024);
+	if (!buf) {
+		fclose(fw);
+		esp_http_client_close(client);
+		esp_http_client_cleanup(client);
+		return false;
+	}
 
 	while ((read_len = esp_http_client_read(client, buf, 1024)) > 0) {
 		fwrite(buf, 1, read_len, fw);
