@@ -237,12 +237,12 @@ static void guiTask(void *pvParameter) {
 	lvgl_driver_init();
 	// Инициируем один непрерывный сегмент под два буфера
 	lv_color_t *buf =
-	    heap_caps_malloc(2 * DISP_BUF_SIZE * sizeof(lv_color_t),
+	    heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
 	                     MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
 	assert(buf);
 	
 	lv_color_t *buf1 = buf;
-	lv_color_t *buf2 = buf + DISP_BUF_SIZE;
+	lv_color_t *buf2 = NULL;
 
 /*	lv_color_t *buf1 =
 		heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_DMA);
