@@ -415,8 +415,7 @@ bool download_firmware_to_spiffs() {
 	// читаем SHA256 с сервера
 	char *sha_hdr = NULL;
 	if (esp_http_client_get_header(client, "X-Firmware-SHA256", &sha_hdr) !=
-			ESP_OK &&
-		sha_hdr == NULL) {
+			ESP_OK || sha_hdr == NULL) {
 		ESP_LOGE(TAG, "No SHA256 header");
 		esp_http_client_close(client);
 		esp_http_client_cleanup(client);
