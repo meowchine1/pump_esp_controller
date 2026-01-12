@@ -935,7 +935,7 @@ void read_server_data_task(void *args) {
 	bool ret = false;*/
 
 	while (1) {
-		 internet_state = INTERNET_STATE_CHECK_SERVER_UPDATES;
+		// internet_state = INTERNET_STATE_CHECK_SERVER_UPDATES;
 
 
 	/*	while (telemetry_waiting) {
