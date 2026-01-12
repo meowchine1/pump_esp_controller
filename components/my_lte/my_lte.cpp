@@ -68,7 +68,7 @@
 #include "my_lte.h"
 // #include "my_nvs.h"
 #include "wifi_types.h"
-
+#define URL_BUF_LEN 256
 // enum OTA_Server_return_t lte_check_server_for_update(void);
 bool lte_send_pump_telemetry(void);
 // bool lte_get_all_server_data(void);
@@ -600,13 +600,13 @@ bool lte_send_pump_telemetry(void) {
 		char body[144];
 	*/
 	char *body =
-		(char *)heap_caps_malloc(512, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+		(char *)heap_caps_malloc(URL_BUF_LEN, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 
 	if (!body) {
 		ESP_LOGE("HTTP", "No PSRAM for payload");
 		return false;
 	}
-	get_http_pump_data(body, sizeof(body));
+	get_http_pump_data(body, URL_BUF_LEN);
 	ESP_LOGI(TAG, "HTTP body: %s", body);
 
 	// Отправляем POST
