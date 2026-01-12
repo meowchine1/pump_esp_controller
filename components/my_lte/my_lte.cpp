@@ -631,7 +631,7 @@ bool lte_send_pump_telemetry(void) {
 
 	ESP_LOGI(TAG, "POST %s sent, waiting response...", token);
 
-	short attempts = 100;
+	short attempts = 50;
 	while (attempts--) {
 		if (modem.httpDidRing(THINGSBOARD_PROFILE, respBuf,
 							  MAX_HTTP_OUTPUT_BUFFER + 1, rsp)) {
