@@ -591,52 +591,66 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 }*/
 
 bool lte_send_pump_telemetry(void) {
-    WalterModemRsp *rsp = new WalterModemRsp(); 
-    char *ctbuf = new char[32]();              
-    char *body = (char *)heap_caps_malloc(URL_BUF_LEN, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	WalterModemRsp *rsp = new WalterModemRsp(); // нули автоматически
+	char *ctbuf = new char[32]();				// нули
+	uint8_t *respBuf = new uint8_t[MAX_HTTP_OUTPUT_BUFFER + 1](); // нули
 
-    if (!body) {
-        ESP_LOGE(TAG, "No PSRAM for payload");
-        delete rsp;
-        delete[] ctbuf;
-        return false;
-    }
+	// Формируем тело запроса
+	/*
+		char body[144];
+	*/
+	char *body =
+		(char *)heap_caps_malloc(URL_BUF_LEN, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 
-    get_http_pump_data(body, URL_BUF_LEN);
-    ESP_LOGI(TAG, "HTTP body: %s", body);
+	if (!body) {
+		ESP_LOGE("HTTP", "No PSRAM for payload");
+		return false;
+	}
+	get_http_pump_data(body, URL_BUF_LEN);
+	ESP_LOGI(TAG, "HTTP body: %s", body);
 
-    bool ok = modem.httpSend(THINGSBOARD_PROFILE,
-                             token,
-                             (uint8_t *)body, strlen(body),
-                             WALTER_MODEM_HTTP_SEND_CMD_POST,
-                             WALTER_MODEM_HTTP_POST_PARAM_JSON,
-                             ctbuf, 32,
-                             rsp,
-                             nullptr, nullptr);
+	// Отправляем POST
+	bool ok = modem.httpSend(THINGSBOARD_PROFILE,			  // ID профиля
+							 token,							  // путь
+							 (uint8_t *)body, strlen(body),	  // тело запроса
+							 WALTER_MODEM_HTTP_SEND_CMD_POST, // тип POST
+							 WALTER_MODEM_HTTP_POST_PARAM_JSON, ctbuf,
+							 32,				// буфер для content-type
+							 rsp,				// структура ответа
+							 nullptr, nullptr); // без callback
 
-    heap_caps_free(body);
+	if (!ok) {
+		ESP_LOGE(TAG, "POST %s failed (httpSend)", token);
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
+		return false;
+	}
+	
+	ESP_LOGI(TAG, "CT = '%s'", ctbuf);
 
-    if (!ok) {
-        ESP_LOGE(TAG, "POST %s failed (httpSend)", token);
-        delete rsp;
-        delete[] ctbuf;
-        return false;
-    }
+	ESP_LOGI(TAG, "POST %s sent, waiting response...", token);
 
-    int status = rsp->data.httpResponse.httpStatus;
-    ESP_LOGI(TAG, "HTTP status code: %d", status);
+	short attempts = 100;
+	while (attempts--) {
+		if (modem.httpDidRing(THINGSBOARD_PROFILE, respBuf,
+							  MAX_HTTP_OUTPUT_BUFFER + 1, rsp)) {
+			ESP_LOGI(TAG, "status code: %d", rsp->data.httpResponse.httpStatus);
+			ESP_LOGI(TAG, "content type: %s", ctbuf);
+			ESP_LOGI(TAG, "response2: %s", respBuf);
+			delete rsp;
+			delete[] ctbuf;
+			delete[] respBuf;
+			return true;
+		}
+		vTaskDelay(pdMS_TO_TICKS(100));
+	}
 
-    delete rsp;
-    delete[] ctbuf;
-
-    // Анализируем статус
-    if (status >= 200 && status < 300) {
-        ESP_LOGI(TAG, "Telemetry sent successfully");
-        return true;
-    } else {
-        ESP_LOGW(TAG, "Telemetry send failed, status: %d", status);
-        return false;
-    }
+	ESP_LOGW(TAG, "POST %s no response", token);
+	delete rsp;
+	delete[] ctbuf;
+	delete[] respBuf;
+	return false;
 }
 
 #define UPDATES_FLAG_RESPONSE_BUF_SIZE 20
