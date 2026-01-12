@@ -82,6 +82,7 @@ typedef enum {
 	INTERNET_STATE_INIT = 0,
 	INTERNET_STATE_SEND_TELEMETRY,
 	INTERNET_STATE_WAITING,
+	INTERNET_STATE_CHECK_SERVER_UPDATES,
 	INTERNET_STATE_OTA,
 	INTERNET_STATE_ERROR,
 	INTERNET_STATE_STOPPED
@@ -796,6 +797,10 @@ void send_ble_UIdata() { // Многоклиентский Notify
 
 void internet_task(void *args) {
 
+	bool ota_state = false;
+	int8_t timeout;
+	bool ret = false;
+
 	while (1) {
 		switch (internet_state) {
 
@@ -860,6 +865,54 @@ void internet_task(void *args) {
 
 			break;
 
+		case INTERNET_STATE_CHECK_SERVER_UPDATES:
+
+			if (walter_mode) {
+				lte_check_server_updates(&ota_state);
+
+			} else {
+				esp_wifi_check_server_updates(&ota_state);
+			}
+
+			if (ota_state) {
+
+				ESP_LOGI(TAG, "Start OTA");
+
+				// Инициализируем Wi-Fi так как через walter долго качать
+				if (walter_mode) {
+					if (!wifi_connected) {
+						wifi_init_sta();
+						timeout = 100;
+						ESP_LOGI(TAG, "Wait starting esp wifi ... ");
+						while (!wifi_connected && timeout-- > 0) {
+							vTaskDelay(pdMS_TO_TICKS(500));
+						}
+					}
+				}
+
+				if (!wifi_connected) {
+					ESP_LOGE(TAG, "Wifi init failed");
+					ota_state = false;
+					continue;
+				}
+
+				if (!download_firmware_to_spiffs()) {
+					ESP_LOGE(TAG, " firmware downloading to spiffs is failed");
+
+				} else {
+					// set up new firmware
+					ESP_LOGI(TAG, "Finish OTA");
+				}
+
+				ota_state = false;
+				ret = false;
+				ESP_LOGI(TAG, "Finish OTA");
+			}
+			
+			internet_state = INTERNET_STATE_WAITING;
+
+			break;
+
 		case INTERNET_STATE_WAITING:
 
 			break;
@@ -877,13 +930,15 @@ void internet_task(void *args) {
 
 void read_server_data_task(void *args) {
 	vTaskDelay(pdMS_TO_TICKS(10000));
-	bool ota_state = false;
+	/*bool ota_state = false;
 	int8_t timeout;
-	bool ret = false;
+	bool ret = false;*/
 
 	while (1) {
+		 internet_state = INTERNET_STATE_CHECK_SERVER_UPDATES;
 
-		while (telemetry_waiting) {
+
+	/*	while (telemetry_waiting) {
 			vTaskDelay(pdMS_TO_TICKS(500));
 		}
 
@@ -927,7 +982,7 @@ void read_server_data_task(void *args) {
 			ota_state = false;
 			ret = false;
 			ESP_LOGI(TAG, "Finish OTA");
-		}
+		}*/
 
 		vTaskDelay(pdMS_TO_TICKS(5000));
 	}
