@@ -110,7 +110,7 @@ static const char *TAG = "wifi_prph_coex";
 static int s_retry_num = 0;
 
 bool wifi_connected = false;
-
+bool telemetry_waiting = false;
 EXT_RAM_BSS_ATTR static server_data_t server_data;
 
 // постоянная проверка подключения к wifi
@@ -839,6 +839,7 @@ void internet_task(void *args) {
 			break;
 
 		case INTERNET_STATE_SEND_TELEMETRY:
+			telemetry_waiting = true;
 			ESP_LOGI(TAG, "case INTERNET_STATE_SEND_TELEMETRY");
 			bool ret = false;
 			if (walter_mode) {
@@ -854,7 +855,7 @@ void internet_task(void *args) {
 			} else {
 				ESP_LOGI(TAG, "Sucessfully sent telemetry");
 			}
-
+			telemetry_waiting = false;
 			internet_state = INTERNET_STATE_WAITING;
 
 			break;
@@ -881,6 +882,11 @@ void read_server_data_task(void *args) {
 	bool ret = false;
 
 	while (1) {
+
+		while (telemetry_waiting) {
+			vTaskDelay(pdMS_TO_TICKS(500));
+		}
+
 		if (walter_mode) {
 			lte_check_server_updates(&ota_state);
 
