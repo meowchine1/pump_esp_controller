@@ -908,7 +908,7 @@ void internet_task(void *args) {
 				ret = false;
 				ESP_LOGI(TAG, "Finish OTA");
 			}
-			
+
 			internet_state = INTERNET_STATE_WAITING;
 
 			break;
@@ -935,54 +935,53 @@ void read_server_data_task(void *args) {
 	bool ret = false;*/
 
 	while (1) {
-		// internet_state = INTERNET_STATE_CHECK_SERVER_UPDATES;
+		internet_state = INTERNET_STATE_CHECK_SERVER_UPDATES;
 
+		/*	while (telemetry_waiting) {
+				vTaskDelay(pdMS_TO_TICKS(500));
+			}
 
-	/*	while (telemetry_waiting) {
-			vTaskDelay(pdMS_TO_TICKS(500));
-		}
-
-		if (walter_mode) {
-			lte_check_server_updates(&ota_state);
-
-		} else {
-			esp_wifi_check_server_updates(&ota_state);
-		}
-
-		if (ota_state) {
-
-			ESP_LOGI(TAG, "Start OTA");
-
-			// Инициализируем Wi-Fi так как через walter долго качать
 			if (walter_mode) {
-				if (!wifi_connected) {
-					wifi_init_sta();
-					timeout = 100;
-					ESP_LOGI(TAG, "Wait starting esp wifi ... ");
-					while (!wifi_connected && timeout-- > 0) {
-						vTaskDelay(pdMS_TO_TICKS(500));
-					}
-				}
-			}
-
-			if (!wifi_connected) {
-				ESP_LOGE(TAG, "Wifi init failed");
-				ota_state = false;
-				continue;
-			}
-
-			if (!download_firmware_to_spiffs()) {
-				ESP_LOGE(TAG, " firmware downloading to spiffs is failed");
+				lte_check_server_updates(&ota_state);
 
 			} else {
-				// set up new firmware
-				ESP_LOGI(TAG, "Finish OTA");
+				esp_wifi_check_server_updates(&ota_state);
 			}
 
-			ota_state = false;
-			ret = false;
-			ESP_LOGI(TAG, "Finish OTA");
-		}*/
+			if (ota_state) {
+
+				ESP_LOGI(TAG, "Start OTA");
+
+				// Инициализируем Wi-Fi так как через walter долго качать
+				if (walter_mode) {
+					if (!wifi_connected) {
+						wifi_init_sta();
+						timeout = 100;
+						ESP_LOGI(TAG, "Wait starting esp wifi ... ");
+						while (!wifi_connected && timeout-- > 0) {
+							vTaskDelay(pdMS_TO_TICKS(500));
+						}
+					}
+				}
+
+				if (!wifi_connected) {
+					ESP_LOGE(TAG, "Wifi init failed");
+					ota_state = false;
+					continue;
+				}
+
+				if (!download_firmware_to_spiffs()) {
+					ESP_LOGE(TAG, " firmware downloading to spiffs is failed");
+
+				} else {
+					// set up new firmware
+					ESP_LOGI(TAG, "Finish OTA");
+				}
+
+				ota_state = false;
+				ret = false;
+				ESP_LOGI(TAG, "Finish OTA");
+			}*/
 
 		vTaskDelay(pdMS_TO_TICKS(5000));
 	}
