@@ -626,6 +626,8 @@ bool lte_send_pump_telemetry(void) {
 		delete[] respBuf;
 		return false;
 	}
+	
+	ESP_LOGI(TAG, "CT = '%s'", ctbuf);
 
 	ESP_LOGI(TAG, "POST %s sent, waiting response...", token);
 
