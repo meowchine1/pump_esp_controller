@@ -706,6 +706,7 @@ bool lte_send_pump_telemetry__(void) {
 
 	if (!ok) {
 		ESP_LOGE(TAG, "POST %s failed (httpSend)", token);
+		heap_caps_free(body);
 		delete rsp;
 		delete[] ctbuf;
 		delete[] respBuf;
@@ -723,9 +724,11 @@ bool lte_send_pump_telemetry__(void) {
 			ESP_LOGI(TAG, "status code: %d", rsp->data.httpResponse.httpStatus);
 			ESP_LOGI(TAG, "content type: %s", ctbuf);
 			ESP_LOGI(TAG, "response2: %s", respBuf);
+			heap_caps_free(body);
 			delete rsp;
 			delete[] ctbuf;
 			delete[] respBuf;
+			 
 			return true;
 		}
 		vTaskDelay(pdMS_TO_TICKS(500));
@@ -735,6 +738,7 @@ bool lte_send_pump_telemetry__(void) {
 	delete rsp;
 	delete[] ctbuf;
 	delete[] respBuf;
+	
 	return false;
 }
 
