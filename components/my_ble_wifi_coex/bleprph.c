@@ -935,6 +935,9 @@ void read_server_data_task(void *args) {
 	bool ret = false;*/
 
 	while (1) {
+		while (telemetry_waiting) {
+				vTaskDelay(pdMS_TO_TICKS(500));
+			}
 		internet_state = INTERNET_STATE_CHECK_SERVER_UPDATES;
 
 		/*	while (telemetry_waiting) {
@@ -984,6 +987,10 @@ void read_server_data_task(void *args) {
 			}*/
 
 		vTaskDelay(pdMS_TO_TICKS(5000));
+		
+		while (telemetry_waiting) {
+				vTaskDelay(pdMS_TO_TICKS(500));
+			}
 
 		internet_state = INTERNET_STATE_SEND_TELEMETRY;
 		vTaskDelay(pdMS_TO_TICKS(5000));
