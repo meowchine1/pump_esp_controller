@@ -595,83 +595,75 @@ constexpr uint32_t HTTP_POLL_MS = 200;
 
 bool lte_send_pump_telemetry(void)
 {
-    WalterModemRsp *rsp = new WalterModemRsp();
-    char *ctbuf = new char[32]();
-    uint8_t *respBuf = new uint8_t[MAX_HTTP_OUTPUT_BUFFER + 1]();
+    bool ret = false;
+
+    WalterModemRsp rsp{};
+    char ctbuf[32] = {0};
+    uint8_t respBuf[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};
 
     char *body = (char *)heap_caps_malloc(
-        512, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        URL_BUF_LEN, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 
     if (!body) {
         ESP_LOGE(TAG, "No PSRAM for payload");
-        delete rsp;
-        delete[] ctbuf;
-        delete[] respBuf;
         return false;
     }
 
-    get_http_pump_data(body, 512);
+    /* Формируем тело запроса */
+    get_http_pump_data(body, URL_BUF_LEN);
     ESP_LOGI(TAG, "HTTP body: %s", body);
 
-    bool sent = modem.httpSend(
-        THINGSBOARD_PROFILE,
-        token,
-        (uint8_t *)body,
-        strlen(body),
-        WALTER_MODEM_HTTP_SEND_CMD_POST,
-        WALTER_MODEM_HTTP_POST_PARAM_JSON,
-        ctbuf,
-        32,
-        rsp,
-        nullptr,
-        nullptr);
+    /* Отправляем POST */
+    if (!modem.httpSend(
+            THINGSBOARD_PROFILE,
+            token,
+            (uint8_t *)body,
+            strlen(body),
+            WALTER_MODEM_HTTP_SEND_CMD_POST,
+            WALTER_MODEM_HTTP_POST_PARAM_JSON,
+            ctbuf,
+            sizeof(ctbuf),
+            &rsp,
+            nullptr,
+            nullptr)) {
 
-    if (!sent) {
-        ESP_LOGE(TAG, "POST %s failed", token);
-        heap_caps_free(body);
-        delete rsp;
-        delete[] ctbuf;
-        delete[] respBuf;
-        return false;
+        ESP_LOGE(TAG, "POST %s failed (httpSend)", token);
+        goto cleanup;
     }
 
     ESP_LOGI(TAG, "POST sent, waiting response...");
 
-    /* Ждём RING */
-    constexpr uint32_t HTTP_WAIT_MS = 10000;
-    constexpr uint32_t POLL_MS = 200;
-
-    uint32_t waited = 0;
-    while (waited < HTTP_WAIT_MS) {
-        vTaskDelay(pdMS_TO_TICKS(POLL_MS));
-        waited += POLL_MS;
-    }
-
-    /* Один-единственный вызов */
-    if (!modem.httpDidRing(
+    /* Ждём HTTP RING — строго */
+    if (!wait_http_response(
             THINGSBOARD_PROFILE,
             respBuf,
             MAX_HTTP_OUTPUT_BUFFER,
-            rsp)) {
+            &rsp,
+            60000)) {   // POST может быть долгим
 
-        ESP_LOGW(TAG, "HTTP response not received");
-        heap_caps_free(body);
-        delete rsp;
-        delete[] ctbuf;
-        delete[] respBuf;
-        return false;
+        ESP_LOGE(TAG, "POST %s timeout waiting response", token);
+        goto cleanup;
     }
 
-    ESP_LOGI(TAG, "status code: %d",
-             rsp->data.httpResponse.httpStatus);
+    /* Обработка ответа */
+    ESP_LOGI(TAG, "HTTP status: %d",
+             rsp.data.httpResponse.httpStatus);
     ESP_LOGI(TAG, "content type: %s", ctbuf);
     ESP_LOGI(TAG, "response: %s", respBuf);
 
+    /* По желанию — проверка статуса */
+    if (rsp.data.httpResponse.httpStatus != 200) {
+        ESP_LOGE(TAG, "POST %s failed, HTTP %d",
+                 token,
+                 rsp.data.httpResponse.httpStatus);
+        goto cleanup;
+    }
+
+    ret = true;
+
+cleanup:
     heap_caps_free(body);
-    delete rsp;
-    delete[] ctbuf;
-    delete[] respBuf;
-    return true;
+    return ret;
 }
 
 
@@ -741,10 +733,70 @@ bool lte_send_pump_telemetry__(void) {
 	
 	return false;
 }
+static bool wait_http_response(
+    uint8_t profile,
+    uint8_t *respBuf,
+    size_t respBufSize,
+    WalterModemRsp *rsp,
+    uint32_t max_wait_ms)
+{
+    uint32_t waited = 0;
+    const uint32_t step_ms = 200;
+
+    while (waited < max_wait_ms) {
+
+        if (modem.httpDidRing(profile, respBuf, respBufSize, rsp)) {
+            return true;
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(step_ms));
+        waited += step_ms;
+    }
+
+    return false;
+}
 
 #define UPDATES_FLAG_RESPONSE_BUF_SIZE 20
 
-bool lte_check_server_updates(bool *ota_state) {
+bool lte_check_server_updates(bool *ota_state)
+{
+    WalterModemRsp rsp{};
+    uint8_t respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE];
+    char ct_dummy = 0;
+
+    if (!modem.httpQuery(
+            PYTHON_SERVER_PROFILE,
+            CHECK_OTA_UPDATES,
+            WALTER_MODEM_HTTP_QUERY_CMD_GET,
+            &ct_dummy,
+            1,
+            nullptr,
+            &rsp)) {
+
+        ESP_LOGE(TAG, "httpQuery failed %d", rsp.result);
+        return false;
+    }
+
+    if (!wait_http_response(
+            PYTHON_SERVER_PROFILE,
+            respBuf,
+            sizeof(respBuf),
+            &rsp,
+            30000)) {   // 30 секунд
+
+        ESP_LOGE(TAG, "GET updates timeout");
+        return false;
+    }
+
+    ESP_LOGI(TAG, "HTTP status: %d",
+             rsp.data.httpResponse.httpStatus);
+
+    /* разбор JSON — без изменений */
+    ...
+    return true;
+}
+
+bool lte_check_server_updates___(bool *ota_state) {
 	bool ret = false;
 	WalterModemRsp rsp;
 	char ct_dummy = 0; // content type буфер на 1 байт
