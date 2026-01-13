@@ -52,6 +52,7 @@
 #include <esp_log.h>
 #include <esp_mac.h>
 #include <inttypes.h>
+#include <stdint.h>
 #include <stdio.h>
 
 #include "esp_heap_caps.h"
@@ -589,24 +590,108 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 	heap_caps_free(respBuf); // обязательно освободить
 	return ok;
 }*/
+constexpr uint32_t HTTP_WAIT_MS = 10000;
+constexpr uint32_t HTTP_POLL_MS = 200;
 
-bool lte_send_pump_telemetry(void) {
+bool lte_send_pump_telemetry(void)
+{
+    WalterModemRsp *rsp = new WalterModemRsp();
+    char *ctbuf = new char[32]();
+    uint8_t *respBuf = new uint8_t[MAX_HTTP_OUTPUT_BUFFER + 1]();
+
+    char *body = (char *)heap_caps_malloc(
+        512, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+
+    if (!body) {
+        ESP_LOGE(TAG, "No PSRAM for payload");
+        delete rsp;
+        delete[] ctbuf;
+        delete[] respBuf;
+        return false;
+    }
+
+    get_http_pump_data(body, 512);
+    ESP_LOGI(TAG, "HTTP body: %s", body);
+
+    bool sent = modem.httpSend(
+        THINGSBOARD_PROFILE,
+        token,
+        (uint8_t *)body,
+        strlen(body),
+        WALTER_MODEM_HTTP_SEND_CMD_POST,
+        WALTER_MODEM_HTTP_POST_PARAM_JSON,
+        ctbuf,
+        32,
+        rsp,
+        nullptr,
+        nullptr);
+
+    if (!sent) {
+        ESP_LOGE(TAG, "POST %s failed", token);
+        heap_caps_free(body);
+        delete rsp;
+        delete[] ctbuf;
+        delete[] respBuf;
+        return false;
+    }
+
+    ESP_LOGI(TAG, "POST sent, waiting response...");
+
+    /* Ждём RING */
+    constexpr uint32_t HTTP_WAIT_MS = 10000;
+    constexpr uint32_t POLL_MS = 200;
+
+    uint32_t waited = 0;
+    while (waited < HTTP_WAIT_MS) {
+        vTaskDelay(pdMS_TO_TICKS(POLL_MS));
+        waited += POLL_MS;
+    }
+
+    /* Один-единственный вызов */
+    if (!modem.httpDidRing(
+            THINGSBOARD_PROFILE,
+            respBuf,
+            MAX_HTTP_OUTPUT_BUFFER,
+            rsp)) {
+
+        ESP_LOGW(TAG, "HTTP response not received");
+        heap_caps_free(body);
+        delete rsp;
+        delete[] ctbuf;
+        delete[] respBuf;
+        return false;
+    }
+
+    ESP_LOGI(TAG, "status code: %d",
+             rsp->data.httpResponse.httpStatus);
+    ESP_LOGI(TAG, "content type: %s", ctbuf);
+    ESP_LOGI(TAG, "response: %s", respBuf);
+
+    heap_caps_free(body);
+    delete rsp;
+    delete[] ctbuf;
+    delete[] respBuf;
+    return true;
+}
+
+
+bool lte_send_pump_telemetry__(void) {
 	WalterModemRsp *rsp = new WalterModemRsp(); // нули автоматически
 	char *ctbuf = new char[32]();				// нули
 	uint8_t *respBuf = new uint8_t[MAX_HTTP_OUTPUT_BUFFER + 1](); // нули
 
 	// Формируем тело запроса
-	/*
+	
 		char body[144];
-	*/
-	char *body =
+	
+	/*char *body =
 		(char *)heap_caps_malloc(URL_BUF_LEN, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 
 	if (!body) {
 		ESP_LOGE("HTTP", "No PSRAM for payload");
 		return false;
-	}
-	get_http_pump_data(body, URL_BUF_LEN);
+	}*/
+	get_http_pump_data(body, sizeof(body));
 	ESP_LOGI(TAG, "HTTP body: %s", body);
 
 	// Отправляем POST
@@ -631,7 +716,7 @@ bool lte_send_pump_telemetry(void) {
 
 	ESP_LOGI(TAG, "POST %s sent, waiting response...", token);
 
-	short attempts = 100;
+	uint8_t attempts = 20;
 	while (attempts--) {
 		if (modem.httpDidRing(THINGSBOARD_PROFILE, respBuf,
 							  MAX_HTTP_OUTPUT_BUFFER + 1, rsp)) {
@@ -643,10 +728,10 @@ bool lte_send_pump_telemetry(void) {
 			delete[] respBuf;
 			return true;
 		}
-		vTaskDelay(pdMS_TO_TICKS(100));
+		vTaskDelay(pdMS_TO_TICKS(500));
 	}
 
-	ESP_LOGW(TAG, "POST %s no response", token);
+	ESP_LOGW(TAG, "POST %s no response, attempts %d", token, attempts);
 	delete rsp;
 	delete[] ctbuf;
 	delete[] respBuf;
