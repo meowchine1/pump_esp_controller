@@ -985,8 +985,8 @@ void read_server_data_task(void *args) {
 
 		vTaskDelay(pdMS_TO_TICKS(5000));
 
-		internet_state = INTERNET_STATE_SEND_TELEMETRY;
-		vTaskDelay(pdMS_TO_TICKS(5000));
+		/*internet_state = INTERNET_STATE_SEND_TELEMETRY;
+		vTaskDelay(pdMS_TO_TICKS(5000));*/
 	}
 
 	vTaskDelete(NULL);
