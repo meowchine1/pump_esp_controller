@@ -393,10 +393,11 @@ bool calc_file_sha256(char *out_hex, size_t out_len) {
 	return true;
 }
 
-bool download_firmware_to_spiffs() {
+bool download_firmware_to_spiffs(void) {
 	esp_http_client_config_t cfg = {
 		.url = BASE_URL GET_SHA256_FIRMWARE,
-		.timeout_ms = 1500,
+		.timeout_ms = 8000,
+		.method = HTTP_METHOD_GET,
 	};
 
 	esp_http_client_handle_t client = esp_http_client_init(&cfg);
@@ -404,34 +405,70 @@ bool download_firmware_to_spiffs() {
 		return false;
 
 	if (esp_http_client_open(client, 0) != ESP_OK) {
-		ESP_LOGE(TAG, "open failed");
+		ESP_LOGE(TAG, "SHA open failed");
 		esp_http_client_cleanup(client);
 		return false;
 	}
 
-	// читаем SHA256 из body
-	char sha_buf[65] = {0};
-	int read_len = esp_http_client_read(client, sha_buf, 64);
+	int content_length = esp_http_client_fetch_headers(client);
+	int status = esp_http_client_get_status_code(client);
 
-	if (read_len != 64) {
-		ESP_LOGE(TAG, "Invalid SHA length: %d", read_len);
+	if (status != 200) {
+		ESP_LOGE(TAG, "SHA HTTP %d", status);
 		esp_http_client_close(client);
 		esp_http_client_cleanup(client);
 		return false;
 	}
-	
-	ESP_LOGE(TAG, "Invalid SHA: '%s'", sha_buf);
 
-	sha_buf[64] = 0;
+	if (content_length != 64) {
+		ESP_LOGE(TAG, "SHA length mismatch: %d", content_length);
+		esp_http_client_close(client);
+		esp_http_client_cleanup(client);
+		return false;
+	}
+
+	char sha_buf[70] = {0};
+	int read = 0;
+	while (read < content_length) {
+		int r =
+			esp_http_client_read(client, sha_buf + read, content_length - read);
+		if (r <= 0) {
+			ESP_LOGE(TAG, "SHA read failed");
+			esp_http_client_close(client);
+			esp_http_client_cleanup(client);
+			return false;
+		}
+		read += r;
+	}
+
+	// чистим потенциальные CRLF
+	for (int i = 0; i < read; i++) {
+		if (sha_buf[i] == '\r' || sha_buf[i] == '\n') {
+			sha_buf[i] = 0;
+			break;
+		}
+	}
+
+	if (strlen(sha_buf) != 64) {
+		ESP_LOGE(TAG, "SHA invalid len %d", (int)strlen(sha_buf));
+		esp_http_client_close(client);
+		esp_http_client_cleanup(client);
+		return false;
+	}
+
 	strncpy(expected_sha256, sha_buf, 65);
+	expected_sha256[64] = 0;
 
 	esp_http_client_close(client);
 	esp_http_client_cleanup(client);
 
-	// теперь скачиваем бинарник
+	//
+	// СКАЧИВАЕМ ФИРМВАРЬ
+	//
 	esp_http_client_config_t cfg2 = {
 		.url = BASE_URL DOWNLOAD_FIRMWARE,
 		.timeout_ms = 5000,
+		.method = HTTP_METHOD_GET,
 	};
 
 	client = esp_http_client_init(&cfg2);
@@ -439,14 +476,32 @@ bool download_firmware_to_spiffs() {
 		return false;
 
 	if (esp_http_client_open(client, 0) != ESP_OK) {
-		ESP_LOGE(TAG, "open fw failed");
+		ESP_LOGE(TAG, "FW open failed");
+		esp_http_client_cleanup(client);
+		return false;
+	}
+	
+	content_length = esp_http_client_fetch_headers(client);
+	status = esp_http_client_get_status_code(client);
+
+	if (status != 200) {
+		ESP_LOGE(TAG, "Firmware HTTP %d", status);
+		esp_http_client_close(client);
 		esp_http_client_cleanup(client);
 		return false;
 	}
 
+	if (content_length == 0) {
+		ESP_LOGE(TAG, "Firmware length == 0");
+		esp_http_client_close(client);
+		esp_http_client_cleanup(client);
+		return false;
+	}
+	
+
 	FILE *fw = fopen(FIRMWARE_FILE_PATH_SPIFFS, "wb");
 	if (!fw) {
-		ESP_LOGE(TAG, "Cannot open file for writing");
+		ESP_LOGE(TAG, "Cannot open firmware file");
 		esp_http_client_close(client);
 		esp_http_client_cleanup(client);
 		return false;
@@ -460,18 +515,28 @@ bool download_firmware_to_spiffs() {
 		return false;
 	}
 
-	while ((read_len = esp_http_client_read(client, buf, 1024)) > 0) {
-		fwrite(buf, 1, read_len, fw);
+	int r;
+	size_t total_bytes = 0; // счётчик общего размера
+	while ((r = esp_http_client_read(client, buf, 1024)) > 0) {
+		fwrite(buf, 1, r, fw);
+		total_bytes += r; // добавляем к общему счётчику
+		ESP_LOGI(TAG, "got %d bytes", (int)total_bytes);
 	}
+
+	ESP_LOGI(TAG, "Downloaded %d bytes", (int)total_bytes);
 
 	free(buf);
 	fclose(fw);
 	esp_http_client_close(client);
 	esp_http_client_cleanup(client);
 
+	//
+	// ПРОВЕРКА SHA
+	//
+	
 	char calc_sha[65];
 	if (!calc_file_sha256(calc_sha, sizeof(calc_sha))) {
-		ESP_LOGE(TAG, "Failed to calc SHA");
+		ESP_LOGE(TAG, "SHA calc failed");
 		return false;
 	}
 
@@ -482,6 +547,7 @@ bool download_firmware_to_spiffs() {
 	}
 
 	ESP_LOGI(TAG, "Firmware downloaded OK");
+
 	return true;
 }
 

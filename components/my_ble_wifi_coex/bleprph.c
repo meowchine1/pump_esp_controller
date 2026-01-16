@@ -112,6 +112,7 @@ static int s_retry_num = 0;
 
 bool wifi_connected = false;
 bool telemetry_waiting = false;
+bool ota_waiting = false;
 EXT_RAM_BSS_ATTR static server_data_t server_data;
 
 // постоянная проверка подключения к wifi
@@ -875,6 +876,7 @@ void internet_task(void *args) {
 			}
 
 			if (ota_state) {
+				ota_waiting = true;
 
 				ESP_LOGI(TAG, "Start OTA");
 
@@ -907,6 +909,7 @@ void internet_task(void *args) {
 				ota_state = false;
 				ret = false;
 				ESP_LOGI(TAG, "Finish OTA");
+				ota_waiting = false;
 			}
 
 			internet_state = INTERNET_STATE_WAITING;
@@ -935,7 +938,10 @@ void read_server_data_task(void *args) {
 	bool ret = false;*/
 
 	while (1) {
-		internet_state = INTERNET_STATE_CHECK_SERVER_UPDATES;
+		if (!ota_waiting){
+			internet_state = INTERNET_STATE_CHECK_SERVER_UPDATES;
+		}
+		 
 
 		/*	while (telemetry_waiting) {
 				vTaskDelay(pdMS_TO_TICKS(500));
