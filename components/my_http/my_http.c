@@ -393,10 +393,14 @@ bool calc_file_sha256(char *out_hex, size_t out_len) {
 	return true;
 }
 
+extern const char ca_pem_start[] asm("_binary_ca_pem_start");
+extern const char ca_pem_end[]   asm("_binary_ca_pem_end");
+
 bool download_firmware_to_spiffs(void) {
 	esp_http_client_config_t cfg = {
 		.url = BASE_URL GET_SHA256_FIRMWARE,
 		.timeout_ms = 8000,
+		.cert_pem = ca_pem_start,
 		.method = HTTP_METHOD_GET,
 	};
 
@@ -468,6 +472,7 @@ bool download_firmware_to_spiffs(void) {
 	esp_http_client_config_t cfg2 = {
 		.url = BASE_URL DOWNLOAD_FIRMWARE,
 		.timeout_ms = 5000,
+		.cert_pem = ca_pem_start,
 		.method = HTTP_METHOD_GET,
 	};
 

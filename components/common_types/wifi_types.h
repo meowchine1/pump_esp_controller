@@ -21,13 +21,9 @@ extern "C" {
 
 #define MAX_HTTP_OUTPUT_BUFFER 2048
 
-
-#define  BASE_URL "http://162.214.96.65:8000"
-
-#define GET_URL "http://162.214.96.65:8000"
-// THINGSBOARD_PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
-#define THINGSBOARD_HOST "thingsboard.cloud"
-#define THINGSBOARD_PORT 80
+#define  BASE_URL "https://pump.iotex.biz"
+#define GET_URL "https://pump.iotex.biz"
+ 
 
 // GET_STRING = "http://162.214.96.65:8000/api?mac="
 #define GET_STR_WALTER "/api?mac="
@@ -51,13 +47,18 @@ extern "C" {
 #define LAST_FIRMWARE_CTBUF_SIZE 64
 #define LAST_FIRMWARE_RESPBUF_SIZE 512
 
-#define GET_STR_ORBIC "http://162.214.96.65:8000/api?mac="
-#define PYTHON_SERVER_HOST "162.214.96.65"
-#define PYTHON_SERVER_PORT 8000
+#define GET_STR_ORBIC "https://pump.iotex.biz/api?mac="
+
+// for walter configuration
+#define PYTHON_HOST "pump.iotex.biz"
+#define PYTHON_PORT 8000
+#define THINGSBOARD_HOST "thingsboard.cloud"
+#define THINGSBOARD_PORT 80
 
 #define MAX_SSID_LEN 32
 #define MAX_PASSWORD_LEN 16
 #define MAX_WIFI 3
+
 
 extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb;
 extern uint32_t TorqueNm;

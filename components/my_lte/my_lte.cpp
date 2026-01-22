@@ -102,14 +102,14 @@ CONFIG_UINT8(PYTHON_SERVER_PROFILE, 2)*/
 static constexpr const uint8_t PYTHON_SERVER_PROFILE = 2;
 static constexpr const uint8_t THINGSBOARD_PROFILE = 1;
 
-static constexpr const char *LTE_THINGSBOARD_SERVER_NAME =
+/*static constexpr const char *LTE_THINGSBOARD_SERVER_NAME =
 	CONFIG_LTE_THINGSBOARD_SERVER_NAME;
 static constexpr const uint16_t LTE_THINGSBOARD_SERVER_PORT =
 	CONFIG_LTE_THINGSBOARD_SERVER_PORT;
 static constexpr const char *LTE_PYTHON_SERVER_NAME =
 	CONFIG_LTE_PYTHON_SERVER_NAME;
 static constexpr const uint16_t LTE_PYTHON_SERVER_PORT =
-	CONFIG_LTE_PYTHON_SERVER_PORT;
+	CONFIG_LTE_PYTHON_SERVER_PORT;*/
 
 // #define THINGSBOARD_PROFILE 1
 // #define PYTHON_SERVER_PROFILE 2
@@ -599,8 +599,8 @@ bool lte_send_pump_telemetry(void) {
 	/*
 		char body[144];
 	*/
-	char *body =
-		(char *)heap_caps_malloc(URL_BUF_LEN, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	char *body = (char *)heap_caps_malloc(URL_BUF_LEN,
+										  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 
 	if (!body) {
 		ESP_LOGE("HTTP", "No PSRAM for payload");
@@ -627,7 +627,7 @@ bool lte_send_pump_telemetry(void) {
 		delete[] respBuf;
 		return false;
 	}
-	
+
 	ESP_LOGI(TAG, "CT = '%s'", ctbuf);
 
 	ESP_LOGI(TAG, "POST %s sent, waiting response...", token);
@@ -639,7 +639,7 @@ bool lte_send_pump_telemetry(void) {
 			ESP_LOGI(TAG, "status code: %d", rsp->data.httpResponse.httpStatus);
 			ESP_LOGI(TAG, "content type: %s", ctbuf);
 			ESP_LOGI(TAG, "response2: %s", respBuf);
-			
+
 			heap_caps_free(body);
 			delete rsp;
 			delete[] ctbuf;
@@ -649,7 +649,7 @@ bool lte_send_pump_telemetry(void) {
 		vTaskDelay(pdMS_TO_TICKS(100));
 	}
 
-	//ESP_LOGW(TAG, "POST %s no response", token);
+	// ESP_LOGW(TAG, "POST %s no response", token);
 	heap_caps_free(body);
 	delete rsp;
 	delete[] ctbuf;
@@ -825,21 +825,19 @@ extern "C" bool lte_init() {
 	}
 
 	ESP_LOGI(TAG,
-			 "LTE_PYTHON_SERVER_NAME=%s\tLTE_PYTHON_SERVER_PORT=%u\tLTE_"
-			 "THINGSBOARD_SERVER_NAME=%s\tLTE_THINGSBOARD_SERVER_PORT=%u",
-			 CONFIG_LTE_PYTHON_SERVER_NAME, CONFIG_LTE_PYTHON_SERVER_PORT,
-			 CONFIG_LTE_THINGSBOARD_SERVER_NAME,
-			 CONFIG_LTE_THINGSBOARD_SERVER_PORT);
+			 "PYTHON_HOST=%s\tPYTHON_PORT=%u\t"
+			 "THINGSBOARD_HOST=%s\tTHINGSBOARD_PORT=%u",
+			 PYTHON_HOST, PYTHON_PORT, THINGSBOARD_HOST,
+			 THINGSBOARD_PORT);
 
-	if (!modem.httpConfigProfile(PYTHON_SERVER_PROFILE, LTE_PYTHON_SERVER_NAME,
-								 LTE_PYTHON_SERVER_PORT)) {
+	if (!modem.httpConfigProfile(PYTHON_SERVER_PROFILE, PYTHON_HOST,
+								 PYTHON_PORT)) {
 		ESP_LOGE(TAG, "Could not configure the PYTHON_SERVER_PROFILE");
 		return false;
 	}
 
-	if (!modem.httpConfigProfile(THINGSBOARD_PROFILE,
-								 LTE_THINGSBOARD_SERVER_NAME,
-								 LTE_THINGSBOARD_SERVER_PORT)) {
+	if (!modem.httpConfigProfile(THINGSBOARD_PROFILE, THINGSBOARD_HOST,
+								 THINGSBOARD_PORT)) {
 		ESP_LOGE(TAG, "Could not configure the THINGSBOARD_PROFILE");
 		return false;
 	}
