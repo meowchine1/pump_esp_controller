@@ -21,6 +21,8 @@ extern "C" {
 
 #define MAX_HTTP_OUTPUT_BUFFER 2048
 
+
+#define  BASE_URL_NOT_HTTPS "http://pump.iotex.biz"
 #define  BASE_URL "https://pump.iotex.biz"
 #define GET_URL "https://pump.iotex.biz"
  

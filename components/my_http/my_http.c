@@ -398,14 +398,14 @@ extern const char ca_pem_end[] asm("_binary_ca_pem_end");
 
 bool download_firmware_to_spiffs(void) {
 	esp_http_client_config_t cfg = {
-		.url = BASE_URL GET_SHA256_FIRMWARE,
+		.url = BASE_URL_NOT_HTTPS GET_SHA256_FIRMWARE,
 		.timeout_ms = 8000,
 		//.cert_pem = ca_pem_start,
 		.method = HTTP_METHOD_GET,
-		.transport_type = HTTP_TRANSPORT_OVER_SSL, // всё равно TLS, но без
-												   // проверки сертификата
-		.skip_cert_common_name_check = true,	   // не проверять CN
-		.cert_pem = NULL,						   // не передаем CA
+		//.transport_type = HTTP_TRANSPORT_OVER_SSL, // всё равно TLS, но без
+		// проверки сертификата
+		//.skip_cert_common_name_check = true,	   // не проверять CN
+		//.cert_pem = NULL,						   // не передаем CA
 	};
 
 	esp_http_client_handle_t client = esp_http_client_init(&cfg);
@@ -472,23 +472,22 @@ bool download_firmware_to_spiffs(void) {
 
 	// download firmware
 	esp_http_client_config_t cfg2 = {
-		.url = BASE_URL DOWNLOAD_FIRMWARE,
+		.url = BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
 		.timeout_ms = 8000,
 		//.cert_pem = ca_pem_start,
 		.method = HTTP_METHOD_GET,
-		.transport_type = HTTP_TRANSPORT_OVER_SSL, // всё равно TLS, но без
-												   // проверки сертификата
-		.skip_cert_common_name_check = true, // не проверять CN
-		.cert_pem = NULL,					 // не передаем CA
+		//.transport_type = HTTP_TRANSPORT_OVER_SSL, // всё равно TLS, но без
+		// проверки сертификата
+		//.skip_cert_common_name_check = true, // не проверять CN
+		//.cert_pem = NULL,					 // не передаем CA
 	};
 
 	client = esp_http_client_init(&cfg2);
-	if (!client){
-		
+	if (!client) {
+
 		ESP_LOGE(TAG, "Client init failed");
 		return false;
 	}
-		 
 
 	if (esp_http_client_open(client, 0) != ESP_OK) {
 		ESP_LOGE(TAG, "FW open failed");
@@ -531,11 +530,15 @@ bool download_firmware_to_spiffs(void) {
 
 	int r;
 	size_t total_bytes = 0; // счётчик общего размера
+	ESP_LOGI(TAG, "downloading ..." );
 	while ((r = esp_http_client_read(client, buf, 1024)) > 0) {
 		fwrite(buf, 1, r, fw);
 		total_bytes += r; // добавляем к общему счётчику
-		ESP_LOGI(TAG, "got %d bytes", (int)total_bytes);
-	}
+		// ESP_LOGI(TAG, "got %d bytes", (int)total_bytes);
+		//printf(".");
+		//fflush(stdout);
+		//esp_log_write(ESP_LOG_INFO, TAG, ".");
+	} 
 
 	ESP_LOGI(TAG, "Downloaded %d bytes", (int)total_bytes);
 
