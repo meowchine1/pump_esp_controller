@@ -394,14 +394,18 @@ bool calc_file_sha256(char *out_hex, size_t out_len) {
 }
 
 extern const char ca_pem_start[] asm("_binary_ca_pem_start");
-extern const char ca_pem_end[]   asm("_binary_ca_pem_end");
+extern const char ca_pem_end[] asm("_binary_ca_pem_end");
 
 bool download_firmware_to_spiffs(void) {
 	esp_http_client_config_t cfg = {
 		.url = BASE_URL GET_SHA256_FIRMWARE,
 		.timeout_ms = 8000,
-		.cert_pem = ca_pem_start,
+		//.cert_pem = ca_pem_start,
 		.method = HTTP_METHOD_GET,
+		.transport_type = HTTP_TRANSPORT_OVER_SSL, // всё равно TLS, но без
+												   // проверки сертификата
+		.skip_cert_common_name_check = true,	   // не проверять CN
+		.cert_pem = NULL,						   // не передаем CA
 	};
 
 	esp_http_client_handle_t client = esp_http_client_init(&cfg);
@@ -466,26 +470,32 @@ bool download_firmware_to_spiffs(void) {
 	esp_http_client_close(client);
 	esp_http_client_cleanup(client);
 
-	//
-	// СКАЧИВАЕМ ФИРМВАРЬ
-	//
+	// download firmware
 	esp_http_client_config_t cfg2 = {
 		.url = BASE_URL DOWNLOAD_FIRMWARE,
-		.timeout_ms = 5000,
-		.cert_pem = ca_pem_start,
+		.timeout_ms = 8000,
+		//.cert_pem = ca_pem_start,
 		.method = HTTP_METHOD_GET,
+		.transport_type = HTTP_TRANSPORT_OVER_SSL, // всё равно TLS, но без
+												   // проверки сертификата
+		.skip_cert_common_name_check = true, // не проверять CN
+		.cert_pem = NULL,					 // не передаем CA
 	};
 
 	client = esp_http_client_init(&cfg2);
-	if (!client)
+	if (!client){
+		
+		ESP_LOGE(TAG, "Client init failed");
 		return false;
+	}
+		 
 
 	if (esp_http_client_open(client, 0) != ESP_OK) {
 		ESP_LOGE(TAG, "FW open failed");
 		esp_http_client_cleanup(client);
 		return false;
 	}
-	
+
 	content_length = esp_http_client_fetch_headers(client);
 	status = esp_http_client_get_status_code(client);
 
@@ -502,7 +512,6 @@ bool download_firmware_to_spiffs(void) {
 		esp_http_client_cleanup(client);
 		return false;
 	}
-	
 
 	FILE *fw = fopen(FIRMWARE_FILE_PATH_SPIFFS, "wb");
 	if (!fw) {
@@ -538,7 +547,7 @@ bool download_firmware_to_spiffs(void) {
 	//
 	// ПРОВЕРКА SHA
 	//
-	
+
 	char calc_sha[65];
 	if (!calc_file_sha256(calc_sha, sizeof(calc_sha))) {
 		ESP_LOGE(TAG, "SHA calc failed");
