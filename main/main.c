@@ -222,10 +222,7 @@ void app_main() {
 		lte_get_all_server_data();
 	}*/
 	
-	while(1){
-		ESP_LOGI(TAG, "OTA WORK");
-		vTaskDelay(500);
-	}
+
 }
 
 /* Creates a semaphore to handle concurrent call to lvgl stuff
