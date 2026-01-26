@@ -204,7 +204,9 @@ void app_main() {
 
 	xTaskCreatePinnedToCore(mcp_transaction_task, "mcp_transaction_task", 3072,
 							NULL, 3, NULL, 1);
-	logger_init();							
+	logger_init();
+	
+								
 
 #if show_usage_memory
 	ESP_LOGI(TAG, "before END Free HEAP: %u", esp_get_free_heap_size());
@@ -219,6 +221,11 @@ void app_main() {
 	/*if (walter_mode) {
 		lte_get_all_server_data();
 	}*/
+	
+	while(1){
+		ESP_LOGI(TAG, "OTA WORK");
+		vTaskDelay(500);
+	}
 }
 
 /* Creates a semaphore to handle concurrent call to lvgl stuff

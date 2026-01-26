@@ -396,8 +396,11 @@ bool calc_file_sha256(char *out_hex, size_t out_len) {
 extern const char ca_pem_start[] asm("_binary_ca_pem_start");
 extern const char ca_pem_end[] asm("_binary_ca_pem_end");
 
+
+#include "esp_https_ota.h"
+
 bool download_firmware_to_spiffs(void) {
-	esp_http_client_config_t cfg = {
+	/*esp_http_client_config_t cfg = {
 		.url = BASE_URL_NOT_HTTPS GET_SHA256_FIRMWARE,
 		.timeout_ms = 8000,
 		//.cert_pem = ca_pem_start,
@@ -468,9 +471,31 @@ bool download_firmware_to_spiffs(void) {
 	expected_sha256[64] = 0;
 
 	esp_http_client_close(client);
-	esp_http_client_cleanup(client);
+	esp_http_client_cleanup(client);*/
+	
+	 
+	// Настройка OTA
+    esp_http_client_config_t http_cfg = {
+        .url = BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE, 
+        //.timeout_ms = 8000,
+        // .method = HTTP_METHOD_GET, 
+        .cert_pem = ca_pem_start          // Сертификат сервера?почему сервера если esp - клиент
+    };
 
-	// download firmware
+    esp_https_ota_config_t ota_cfg = {
+        .http_config = &http_cfg
+        // ota_cfg.partial_http_download = true;
+    };
+	esp_err_t ret = esp_https_ota(&ota_cfg);
+	
+	if(ret == ESP_OK) {
+        ESP_LOGI("OTA", "OTA update successful, restarting...");
+        esp_restart(); // Перезагрузка для запуска новой прошивки
+    } else {
+        ESP_LOGE("OTA", "OTA update failed: %s", esp_err_to_name(ret));
+    }
+
+	/*// download firmware
 	esp_http_client_config_t cfg2 = {
 		.url = BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
 		.timeout_ms = 8000,
@@ -545,13 +570,13 @@ bool download_firmware_to_spiffs(void) {
 	free(buf);
 	fclose(fw);
 	esp_http_client_close(client);
-	esp_http_client_cleanup(client);
+	esp_http_client_cleanup(client);*/
 
 	//
 	// ПРОВЕРКА SHA
 	//
 
-	char calc_sha[65];
+	/*char calc_sha[65];
 	if (!calc_file_sha256(calc_sha, sizeof(calc_sha))) {
 		ESP_LOGE(TAG, "SHA calc failed");
 		return false;
@@ -562,7 +587,7 @@ bool download_firmware_to_spiffs(void) {
 				 calc_sha);
 		return false;
 	}
-
+*/
 	ESP_LOGI(TAG, "Firmware downloaded OK");
 
 	return true;
