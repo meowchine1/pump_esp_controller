@@ -51,7 +51,7 @@ static void gpio_task(void *arg) {
 			// Здесь можно добавить вашу логику обработки
 			if (level) {
 				switch (pin) {
-				case GPIO_NUM_42: // CH_A
+				case GPIO_NUM_40: // CH_A
 					//btn_event_handler(Touch_Motor);
 					send_command(MC_REG_CROSS_STATE, Touch_Motor);
 					break;
@@ -61,12 +61,12 @@ static void gpio_task(void *arg) {
 					send_command(MC_REG_CROSS_STATE, Touch_Retract);
 					break;
 
-				case GPIO_NUM_40: // CH_C
+				case GPIO_NUM_39: // CH_C
 					//btn_event_handler(Touch_Elong);
 					send_command(MC_REG_CROSS_STATE, Touch_Elong);
 					break;
 
-				case GPIO_NUM_39:
+				case GPIO_NUM_42:
 					// btn_event_handler(Touch_CaliMotor);
 					break;
 				default:
