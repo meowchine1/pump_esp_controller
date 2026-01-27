@@ -18,6 +18,7 @@ set(requires
     #esp_ping 
     #esp_netif 
     #lwip
+    esp_psram
     spiffs
     lvgl__lvgl
     espressif__esp_lvgl_port 

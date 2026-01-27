@@ -34,7 +34,7 @@
 #include "lvgl_helpers.h"
 #include "my_gpio.h"
 #include "ui/ui.h"
-
+#include "esp_psram.h"
 #include "bleprph.h"
 
 #include "my_lte.h"
@@ -147,6 +147,7 @@ void app_main() {
 	// ESP_LOGI("MEM", "Largest DMA block: %d",
 	// heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
 #if show_usage_memory
+	ESP_LOGI(TAG, "PSRAM: %u", esp_psram_get_size());
 	ESP_LOGI(TAG, "before GPIO Free HEAP: %u", esp_get_free_heap_size());
 	ESP_LOGI(TAG, "Before GPIO Largest free block: %u",
 			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
