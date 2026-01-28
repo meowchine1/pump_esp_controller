@@ -42,9 +42,10 @@ extern void utc_update(uint32_t unix_time);
 extern bool http_data_ready;*/
 // External sensor data
 
-#define GET_CREDENTIALS "http://162.214.96.65:8000/api?mac="
+#define GET_CREDENTIALS GET_STR_ORBIC //"http://162.214.96.65:8000/api?mac="
 
-#define GET_URL "http://162.214.96.65:8000"
+
+//#define GET_URL "http://162.214.96.65:8000"
 
 #define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 #define HOST_POST "thingsboard.cloud"
@@ -356,7 +357,7 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 }
 
 // Храним ожидаемый SHA256 в виде строки (64 hex + '\0')
-static char expected_sha256[65] = {0};
+/*static char expected_sha256[65] = {0};
 
 bool calc_file_sha256(char *out_hex, size_t out_len) {
 	if (!out_hex || out_len < 65) // проверяем корректность буфера
@@ -393,7 +394,7 @@ bool calc_file_sha256(char *out_hex, size_t out_len) {
 	out_hex[64] = '\0'; // нуль-терминатор
 	return true;
 }
-
+*/
 extern const char ca_pem_start[] asm("_binary_ca_pem_start");
 extern const char ca_pem_end[] asm("_binary_ca_pem_end");
 
