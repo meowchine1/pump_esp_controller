@@ -59,6 +59,8 @@ extern uint8_t mac[6];
 extern char token[64];
 extern char mac_value[18];*/
 
+char *url;
+
 bool http_get_all_server_data(server_data_t *server_data) {
 
 	if (!server_data) {
@@ -82,7 +84,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
 	// char url[256];
-	char *url = (char *)heap_caps_malloc(URL_BUF_LEN,
+	url = (char *)heap_caps_malloc(URL_BUF_LEN,
 										 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 
 	if (!url) {
@@ -287,8 +289,7 @@ bool http_send_pump_telemetry(void) {
 
 bool esp_wifi_check_server_updates(bool *ota_state) {
 
-	char url[256];
-	snprintf(url, sizeof(url), "%s%s", BASE_URL, CHECK_OTA_UPDATES);
+	snprintf(url, URL_BUF_LEN, "%s%s", BASE_URL, CHECK_OTA_UPDATES);
 
 	esp_http_client_config_t config = {
 		.url = url,
