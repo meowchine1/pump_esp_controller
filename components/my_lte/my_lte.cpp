@@ -220,9 +220,7 @@ bool lteConnect() {
 
 #define CTBUF_SIZE 32
 #define RESPBUF_SIZE 1024
-
-#define GET_STR_WALTER "/api?mac="
-
+ 
 /*extern uint8_t mac[6];
 extern char token[64];
 extern char mac_value[18];
@@ -249,11 +247,11 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 		return false;
 	}
 
-	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X&type=INIT",
+	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
 	char url[128];
-	snprintf(url, sizeof(url), "%s%s", GET_STR_WALTER, mac_value);
+	snprintf(url, URL_BUF_LEN, GET_COMMON_INFO_WALTER, mac_value);
 	ESP_LOGI(TAG, "Request URL: %s", url);
 
 	WalterModemRsp rsp{};		  // оставляем на стеке (маленькая)
@@ -593,7 +591,7 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 bool lte_send_pump_telemetry(void) {
 	WalterModemRsp *rsp = new WalterModemRsp(); // нули автоматически
 	char *ctbuf = new char[32]();				// нули
-	uint8_t *respBuf = new uint8_t[MAX_HTTP_OUTPUT_BUFFER + 1](); // нули
+	uint8_t *respBuf = new uint8_t[256](); // нули
 
 	// Формируем тело запроса
 	/*
@@ -635,7 +633,7 @@ bool lte_send_pump_telemetry(void) {
 	short attempts = 50;
 	while (attempts--) {
 		if (modem.httpDidRing(THINGSBOARD_PROFILE, respBuf,
-							  MAX_HTTP_OUTPUT_BUFFER + 1, rsp)) {
+							  256, rsp)) {
 			ESP_LOGI(TAG, "status code: %d", rsp->data.httpResponse.httpStatus);
 			ESP_LOGI(TAG, "content type: %s", ctbuf);
 			ESP_LOGI(TAG, "response2: %s", respBuf);
@@ -671,10 +669,13 @@ bool lte_check_server_updates(bool *ota_state) {
 		// QUERY_ERROR; WALTER_MODEM_STATE_BUSY,
 
 	} else {*/
+	
+	char url[128];
+	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_WALTER, mac_value);
 
 	int retries = 50; // ждем до 5 секунд
 	while (retries-- > 0) {
-		if (modem.httpQuery(PYTHON_SERVER_PROFILE, CHECK_OTA_UPDATES,
+		if (modem.httpQuery(PYTHON_SERVER_PROFILE, url ,
 							WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1,
 							nullptr, &rsp)) {
 			// команда принята

@@ -16,43 +16,21 @@ extern "C" {
 #include <stdint.h>
 #include <stdbool.h>
 #define MAX_SSID_LEN 32
-#define MAX_PASSWORD_LEN 256
+//#define MAX_PASSWORD_LEN 256
 #define MAX_WIFI 3
 
 #define MAX_HTTP_OUTPUT_BUFFER 2048
-
-
 #define  BASE_URL_NOT_HTTPS "http://pump.iotex.biz"
 #define  BASE_URL "https://pump.iotex.biz"
-#define GET_URL "https://pump.iotex.biz"
- 
 
-#define GET_STR_WALTER "/api?mac="
-#define GET_STR_ORBIC "https://pump.iotex.biz/api?mac=" 
-// mac, type {ota, init}
-
-
-/*#define GET_LAST_FIRMWARE_VERSION "/last_firmware_version"
-#define GET_LAST_FIRMWARE "/last_firmware"*/
-
-//#define CHECK_OTA_UPDATES "/updates_check"
 #define DOWNLOAD_FIRMWARE "/download_firmware"
-//#define FIRMWARE_FILE_PATH_SPIFFS "/spiffs/firmware.bin"
-//#define DOWNLOAD_FIRMWARE_BIN "http://162.214.96.65:8000/download_firmware_bin"
-//#define FIRMWARE_CHUNK_SIZE  512 
+  
+#define GET_OTA_STATUS_WALTER "/api?mac=%s&type=OTA"
+#define GET_COMMON_INFO_WALTER "/api?mac=%s&type=INIT"
 
-//#define GET_SHA256_FIRMWARE "/firmware_sha"
+#define GET_OTA_STATUS_ORBIC  "https://pump.iotex.biz/api?mac=%s&type=OTA" 
+#define GET_COMMON_INFO_ORBIC "https://pump.iotex.biz/api?mac=%s&type=INFO" 
  
-
-//#define FIRMWARE_VERSION_CTBUF_SIZE 64
-//#define FIRMWARE_VERSION_RESPBUF_SIZE 512
-//#define OTA_BUFFER_SIZE 512
-
-//#define LAST_FIRMWARE_CTBUF_SIZE 64
-//#define LAST_FIRMWARE_RESPBUF_SIZE 512
-
- 
-
 // for walter configuration
 #define PYTHON_HOST "pump.iotex.biz"
 #define PYTHON_PORT 8000

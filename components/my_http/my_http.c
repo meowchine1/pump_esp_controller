@@ -41,12 +41,7 @@ extern void utc_update(uint32_t unix_time);
 /*extern EventGroupHandle_t s_wifi_event_group;
 extern bool http_data_ready;*/
 // External sensor data
-
-#define GET_CREDENTIALS GET_STR_ORBIC //"http://162.214.96.65:8000/api?mac="
-
-
-//#define GET_URL "http://162.214.96.65:8000"
-
+  
 #define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 #define HOST_POST "thingsboard.cloud"
 #define PORT_POST 80
@@ -81,19 +76,19 @@ bool http_get_all_server_data(server_data_t *server_data) {
 
 	// Преобразуем MAC в строку
 	// "XX:XX:XX:XX:XX:XX" + \0
-	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X&type=INIT",
+	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
 	// char url[256];
 	url = (char *)heap_caps_malloc(URL_BUF_LEN,
-										 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+								   MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 
 	if (!url) {
 		ESP_LOGE("HTTP", "No PSRAM for payload");
 		return false;
 	}
 
-	snprintf(url, URL_BUF_LEN, "%s%s", GET_CREDENTIALS, mac_value);
+	snprintf(url, URL_BUF_LEN, GET_COMMON_INFO_ORBIC, mac_value);
 	ESP_LOGI(TAG, "Request URL: %s", url);
 
 	esp_http_client_config_t config = {.url = url,
@@ -209,6 +204,8 @@ bool http_get_all_server_data(server_data_t *server_data) {
 
 	cJSON_Delete(root);
 	heap_caps_free(response);
+	heap_caps_free(url);
+	url = NULL; // хорошая практика
 	esp_http_client_cleanup(client);
 	return true;
 }
@@ -240,7 +237,7 @@ esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 }
 
 bool http_send_pump_telemetry(void) {
-	char response[MAX_HTTP_OUTPUT_BUFFER + 1] = {0};
+	char response[256] = {0};
 	bool ret = false;
 
 	esp_http_client_config_t config = {
@@ -290,7 +287,7 @@ bool http_send_pump_telemetry(void) {
 
 bool esp_wifi_check_server_updates(bool *ota_state) {
 
-	snprintf(url, URL_BUF_LEN, "%s%s", BASE_URL, CHECK_OTA_UPDATES);
+	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_ORBIC, mac_value);
 
 	esp_http_client_config_t config = {
 		.url = url,
@@ -398,7 +395,6 @@ bool calc_file_sha256(char *out_hex, size_t out_len) {
 extern const char ca_pem_start[] asm("_binary_ca_pem_start");
 extern const char ca_pem_end[] asm("_binary_ca_pem_end");
 
-
 #include "esp_https_ota.h"
 
 bool download_firmware_to_spiffs(void) {
@@ -474,28 +470,28 @@ bool download_firmware_to_spiffs(void) {
 
 	esp_http_client_close(client);
 	esp_http_client_cleanup(client);*/
-	
-	 
-	// Настройка OTA
-    esp_http_client_config_t http_cfg = {
-        .url = BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE, 
-        //.timeout_ms = 8000,
-        // .method = HTTP_METHOD_GET, 
-        .cert_pem = ca_pem_start          // Сертификат сервера?почему сервера если esp - клиент
-    };
 
-    esp_https_ota_config_t ota_cfg = {
-        .http_config = &http_cfg
-        // ota_cfg.partial_http_download = true;
-    };
+	// Настройка OTA
+	esp_http_client_config_t http_cfg = {
+		.url = BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
+		//.timeout_ms = 8000,
+		// .method = HTTP_METHOD_GET,
+		.cert_pem =
+			ca_pem_start // Сертификат сервера?почему сервера если esp - клиент
+	};
+
+	esp_https_ota_config_t ota_cfg = {
+		.http_config = &http_cfg
+		// ota_cfg.partial_http_download = true;
+	};
 	esp_err_t ret = esp_https_ota(&ota_cfg);
-	
-	if(ret == ESP_OK) {
-        ESP_LOGI("OTA", "OTA update successful, restarting...");
-        esp_restart(); // Перезагрузка для запуска новой прошивки
-    } else {
-        ESP_LOGE("OTA", "OTA update failed: %s", esp_err_to_name(ret));
-    }
+
+	if (ret == ESP_OK) {
+		ESP_LOGI("OTA", "OTA update successful, restarting...");
+		esp_restart(); // Перезагрузка для запуска новой прошивки
+	} else {
+		ESP_LOGE("OTA", "OTA update failed: %s", esp_err_to_name(ret));
+	}
 
 	/*// download firmware
 	esp_http_client_config_t cfg2 = {
@@ -565,7 +561,7 @@ bool download_firmware_to_spiffs(void) {
 		//printf(".");
 		//fflush(stdout);
 		//esp_log_write(ESP_LOG_INFO, TAG, ".");
-	} 
+	}
 
 	ESP_LOGI(TAG, "Downloaded %d bytes", (int)total_bytes);
 
