@@ -317,7 +317,7 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 		return false;
 	}
 
-	char response[33]; // запас
+	static char response[33]; // запас
 	int read = 0;
 
 	while (read < content_length) {
