@@ -81,7 +81,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 
 	// Преобразуем MAC в строку
 	// "XX:XX:XX:XX:XX:XX" + \0
-	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
+	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X&type=INIT",
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
 	// char url[256];
