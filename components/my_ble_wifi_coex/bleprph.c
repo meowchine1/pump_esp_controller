@@ -40,7 +40,7 @@
 #include "lwip/sys.h"
 #include "networkInterface.h"
 
-#include "../../main/logger.h"
+//#include "../../main/logger.h"
 #include "nvc.h"
 #include "ping/ping_sock.h"
 #include "pump_data.h"
