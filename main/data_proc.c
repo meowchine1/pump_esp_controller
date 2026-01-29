@@ -31,6 +31,7 @@ REGISTERS
 #include "my_http.h"
 #include "my_lte.h"
 #include "bleprph.h"
+#include "logger.h"
 
 extern bool walter_mode;
 #define DATA_POINTS 120
@@ -52,7 +53,7 @@ extern void digit_enter(uint16_t to_MC);
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
 
-extern void send_telemetry(void);
+ extern void logger_write();
 
 uint32_t DALLASKEY = 0;
 bool MaxPressureFlag = 0;
@@ -640,6 +641,7 @@ void ElongStopted(void) {
 		http_send_pump_telemetry();
 	}*/
 	send_event_to_queue(INTERNET_STATE_SEND_TELEMETRY);
+	logger_write();
 
 	ESP_LOGD(LOG_TAG, "%d %d %d %d %.2f %d %d %d %d %d",
 			 temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV,
