@@ -828,7 +828,7 @@ void init_internet() {
 }
 
 void internet_task(void *args) {
-	vTaskDelay(pdMS_TO_TICKS(3000)); 
+	vTaskDelay(pdMS_TO_TICKS(1000)); 
 	 
 	bool ota_state = false;
 	int8_t timeout;

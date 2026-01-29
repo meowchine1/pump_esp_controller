@@ -168,6 +168,7 @@ void logger_write (void)
 
 	get_http_pump_data(record, sizeof(record));
 	logger_write_record(record, sizeof(record) - 1);
+	ESP_LOGI(TAG, "logger_write_record = %s", record);
 	
 }
 
