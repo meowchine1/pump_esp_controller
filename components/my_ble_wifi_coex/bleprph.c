@@ -908,7 +908,7 @@ void internet_task(void *args) {
 void read_server_data_task(void *args) {
 	vTaskDelay(pdMS_TO_TICKS(10000)); 
 	while (1) {
-		if (!ota_waiting) {
+		if (!ota_waiting && !telemetry_waiting) {
 			send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
 		} 
 		vTaskDelay(pdMS_TO_TICKS(5000));
