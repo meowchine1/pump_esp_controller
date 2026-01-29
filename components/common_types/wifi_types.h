@@ -12,25 +12,25 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdbool.h>
 #define MAX_SSID_LEN 32
-//#define MAX_PASSWORD_LEN 256
+// #define MAX_PASSWORD_LEN 256
 #define MAX_WIFI 3
 
 #define MAX_HTTP_OUTPUT_BUFFER 2048
-#define  BASE_URL_NOT_HTTPS "http://pump.iotex.biz"
-#define  BASE_URL "https://pump.iotex.biz"
+#define BASE_URL_NOT_HTTPS "http://pump.iotex.biz"
+#define BASE_URL "https://pump.iotex.biz"
 
 #define DOWNLOAD_FIRMWARE "/download_firmware"
-  
+
 #define GET_OTA_STATUS_WALTER "/api?mac=%s&type=OTA"
 #define GET_COMMON_INFO_WALTER "/api?mac=%s&type=INIT"
 
-#define GET_OTA_STATUS_ORBIC  "https://pump.iotex.biz/api?mac=%s&type=OTA" 
-#define GET_COMMON_INFO_ORBIC "https://pump.iotex.biz/api?mac=%s&type=INFO" 
- 
+#define GET_OTA_STATUS_ORBIC "https://pump.iotex.biz/api?mac=%s&type=OTA"
+#define GET_COMMON_INFO_ORBIC "https://pump.iotex.biz/api?mac=%s&type=INFO"
+
 // for walter configuration
 #define PYTHON_HOST "pump.iotex.biz"
 #define PYTHON_PORT 8000
@@ -40,7 +40,6 @@ extern "C" {
 #define MAX_SSID_LEN 32
 #define MAX_PASSWORD_LEN 16
 #define MAX_WIFI 3
-
 
 extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb;
 extern uint32_t TorqueNm;
@@ -68,18 +67,26 @@ typedef struct {
 	uint32_t utc;
 	bool valid;
 } server_data_t;
+
+typedef enum {
+	INTERNET_STATE_SEND_TELEMETRY = 0,
+	INTERNET_STATE_CHECK_SERVER_UPDATES
+
+} Internet_state_t;
+
 /*
 typedef enum {
-    INTERNET_STATE_INIT = 0,
-    INTERNET_STATE_SEND_TELEMETRY,
-    INTERNET_STATE_WAITING,
-    INTERNET_STATE_ERROR,
-    INTERNET_STATE_STOPPED
+	INTERNET_STATE_INIT = 0,
+	INTERNET_STATE_SEND_TELEMETRY,
+	INTERNET_STATE_WAITING,
+	INTERNET_STATE_ERROR,
+	INTERNET_STATE_STOPPED
 } Internet_state_t;*/
-
 
 int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output,
 						   size_t *olen);
+
+bool send_event_to_queue(Internet_state_t event);
 
 void get_http_pump_data(char *payload, size_t payload_size);
 #ifdef __cplusplus

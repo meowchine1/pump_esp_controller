@@ -50,6 +50,11 @@
 #include "gatt_svr.h"
 #include "my_http.h"
 #include "my_lte.h"
+
+#include "freertos/queue.h"
+
+ 
+QueueHandle_t internet_event_queue;
 // #include "wifi_types.h"
 /*
 You should define in sdkconfig this parameters:
@@ -74,21 +79,9 @@ You should define in sdkconfig this parameters:
 #define MAX_CLIENTS 3
 #define MAX_WIFI_APs 20
 bool got_server_data = false;
-char actual_ssid[32] =  "GTI - Guest";//"Verizon-RC400L-EA";
-char actual_pswd[64] = 	"Staffordguest";		//"44424f4f";
+char actual_ssid[32] = "GTI - Guest";	//"Verizon-RC400L-EA";
+char actual_pswd[64] = "Staffordguest"; //"44424f4f";
 extern TaskHandle_t internet_task_handle;
-
-typedef enum {
-	INTERNET_STATE_INIT = 0,
-	INTERNET_STATE_SEND_TELEMETRY,
-	INTERNET_STATE_WAITING,
-	INTERNET_STATE_CHECK_SERVER_UPDATES,
-	INTERNET_STATE_OTA,
-	INTERNET_STATE_ERROR,
-	INTERNET_STATE_STOPPED
-} Internet_state_t;
-
-Internet_state_t internet_state = INTERNET_STATE_INIT;
 
 extern bool walter_mode;
 
@@ -783,10 +776,8 @@ void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count) {
 	return NULL; // совпадений нет
 }*/
 
-void send_telemetry(void) {
-	internet_state = INTERNET_STATE_SEND_TELEMETRY;
-	logger_write();
-}
+ 
+ 
 
 extern UiData_t ui_data;
 void send_ble_UIdata() { // Многоклиентский Notify
@@ -796,203 +787,132 @@ void send_ble_UIdata() { // Многоклиентский Notify
 	send_pumpData_bleRead(&ui_data);
 }
 
-void internet_task(void *args) {
+// Инициализация очереди (вызывать один раз до запуска задачи)
+void internet_event_queue_init(size_t queue_length) {
+	if (internet_event_queue == NULL) {
+		internet_event_queue =
+			xQueueCreate(queue_length, sizeof(Internet_state_t));
+		if (internet_event_queue == NULL) {
+			ESP_LOGE(TAG, "Failed to create internet_event_queue");
+		}
+	}
+}
 
+void init_internet() {
+	bool ret = false;
+	int8_t timeout;
+	if (walter_mode) {
+		if (!lte_init()) {
+			walter_mode = false;
+			ESP_LOGE(TAG, "lte_init failed, switch to wifi sta");
+		} else {
+			ESP_LOGI(TAG, "lte_init successed");
+			ret = false;
+			timeout = 10;
+			while (!ret && timeout-- > 0) {
+				ret = lte_get_all_server_data(&server_data);
+				ESP_LOGI(TAG, "get server data failed, %d attempts left",
+						 timeout);
+				vTaskDelay(pdMS_TO_TICKS(100));
+			}
+			if (!ret) {
+				ESP_LOGE(TAG, "unable to get server data after retries");
+			}
+		}
+	}
+
+	if (!walter_mode) {
+		ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
+		wifi_init_sta();
+	}
+}
+
+void internet_task(void *args) {
+	vTaskDelay(pdMS_TO_TICKS(3000)); 
+	 
 	bool ota_state = false;
 	int8_t timeout;
 	bool ret = false;
+	Internet_state_t event;
 
+	init_internet();
+	
 	while (1) {
-		switch (internet_state) {
+		
+		if (xQueueReceive(internet_event_queue, &event, pdMS_TO_TICKS(100))) {
 
-		case INTERNET_STATE_INIT:
-
-			if (walter_mode) {
-				if (!lte_init()) {
-					walter_mode = false;
-					ESP_LOGE(TAG, "lte_init failed, switch to wifi sta");
-				} else {
-
-					ESP_LOGI(TAG, "lte_init successed");
-
-					bool ret = false;
-					int8_t timeout = 10;
-					while (!ret && timeout-- > 0) {
-						ret = lte_get_all_server_data(&server_data);
-						ESP_LOGI(TAG,
-								 "get server data failed, %d attempts left",
-								 timeout);
-						vTaskDelay(pdMS_TO_TICKS(100));
-					}
-					if (!ret) {
-						ESP_LOGE(TAG,
-								 "unable to get server data after retries");
-						// what should we do? restart?
-					}
-				}
-			}
-			if (!walter_mode) {
-				ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
-				wifi_init_sta();
-				// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не
-				// блокировать. теперь внутри wifi_init_sta
-				/*xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5,
-							NULL);*/
-			}
-
-			internet_state = INTERNET_STATE_WAITING;
-
-			break;
-
-		case INTERNET_STATE_SEND_TELEMETRY:
-			telemetry_waiting = true;
-			ESP_LOGI(TAG, "case INTERNET_STATE_SEND_TELEMETRY");
-			bool ret = false;
-			if (walter_mode) {
-				ret = lte_send_pump_telemetry();
-			} else {
-				if (wifi_connected) {
+			switch (event) {
+			case INTERNET_STATE_SEND_TELEMETRY:
+				telemetry_waiting = true;
+				ESP_LOGI(TAG, "Sending telemetry...");
+				ret = false;
+				if (walter_mode) {
+					ret = lte_send_pump_telemetry();
+				} else if (wifi_connected) {
 					ret = http_send_pump_telemetry();
 				}
-			}
 
-			if (!ret) {
-				ESP_LOGE(TAG, "Failed send telemetry");
-			} else {
-				ESP_LOGI(TAG, "Sucessfully sent telemetry");
-			}
-			telemetry_waiting = false;
-			internet_state = INTERNET_STATE_WAITING;
+				if (!ret) {
+					ESP_LOGE(TAG, "Failed send telemetry");
+				} else {
+					ESP_LOGI(TAG, "Successfully sent telemetry");
+				}
+				telemetry_waiting = false;
+				break;
 
-			break;
-
-		case INTERNET_STATE_CHECK_SERVER_UPDATES:
-
-			if (walter_mode) {
-				lte_check_server_updates(&ota_state);
-
-			} else {
-				esp_wifi_check_server_updates(&ota_state);
-			}
-
-			if (ota_state) {
-				ota_waiting = true;
-
-				ESP_LOGI(TAG, "Start OTA");
-
-				// Инициализируем Wi-Fi так как через walter долго качать
+			case INTERNET_STATE_CHECK_SERVER_UPDATES:
 				if (walter_mode) {
-					if (!wifi_connected) {
+					lte_check_server_updates(&ota_state);
+				} else {
+					esp_wifi_check_server_updates(&ota_state);
+				}
+
+				if (ota_state) {
+					ota_waiting = true;
+					ESP_LOGI(TAG, "Start OTA");
+
+					if (walter_mode && !wifi_connected) {
 						wifi_init_sta();
 						timeout = 100;
-						ESP_LOGI(TAG, "Wait starting esp wifi ... ");
 						while (!wifi_connected && timeout-- > 0) {
 							vTaskDelay(pdMS_TO_TICKS(500));
 						}
 					}
-				}
 
-				if (!wifi_connected) {
-					ESP_LOGE(TAG, "Wifi init failed");
+					if (!wifi_connected) {
+						ESP_LOGE(TAG, "Wifi init failed");
+						ota_state = false;
+						break;
+					}
+
+					if (!download_firmware_to_spiffs()) {
+						ESP_LOGE(TAG, "Firmware downloading to spiffs failed");
+					} else {
+						ESP_LOGI(TAG, "Finish OTA");
+					}
+
 					ota_state = false;
-					continue;
+					ota_waiting = false;
 				}
-
-				if (!download_firmware_to_spiffs()) {
-					ESP_LOGE(TAG, " firmware downloading to spiffs is failed");
-
-				} else {
-					// set up new firmware
-					ESP_LOGI(TAG, "Finish OTA");
-				}
-
-				ota_state = false;
-				ret = false;
-				ESP_LOGI(TAG, "Finish OTA");
-				ota_waiting = false;
+				break; 
 			}
-
-			internet_state = INTERNET_STATE_WAITING;
-
-			break;
-
-		case INTERNET_STATE_WAITING:
-
-			break;
-
-		default:
-
-			break;
-		}
-
-		vTaskDelay(pdMS_TO_TICKS(100));
+		} 
+		// vTaskDelay(pdMS_TO_TICKS(100)); 
+		// уже ждем в if (xQueueReceive(..., 100 ms))
+		
 	}
 
 	vTaskDelete(NULL);
 }
 
 void read_server_data_task(void *args) {
-	vTaskDelay(pdMS_TO_TICKS(10000));
-	/*bool ota_state = false;
-	int8_t timeout;
-	bool ret = false;*/
-
+	vTaskDelay(pdMS_TO_TICKS(10000)); 
 	while (1) {
-		if (!ota_waiting){
-			internet_state = INTERNET_STATE_CHECK_SERVER_UPDATES;
-		}
-		 
-
-		/*	while (telemetry_waiting) {
-				vTaskDelay(pdMS_TO_TICKS(500));
-			}
-
-			if (walter_mode) {
-				lte_check_server_updates(&ota_state);
-
-			} else {
-				esp_wifi_check_server_updates(&ota_state);
-			}
-
-			if (ota_state) {
-
-				ESP_LOGI(TAG, "Start OTA");
-
-				// Инициализируем Wi-Fi так как через walter долго качать
-				if (walter_mode) {
-					if (!wifi_connected) {
-						wifi_init_sta();
-						timeout = 100;
-						ESP_LOGI(TAG, "Wait starting esp wifi ... ");
-						while (!wifi_connected && timeout-- > 0) {
-							vTaskDelay(pdMS_TO_TICKS(500));
-						}
-					}
-				}
-
-				if (!wifi_connected) {
-					ESP_LOGE(TAG, "Wifi init failed");
-					ota_state = false;
-					continue;
-				}
-
-				if (!download_firmware_to_spiffs()) {
-					ESP_LOGE(TAG, " firmware downloading to spiffs is failed");
-
-				} else {
-					// set up new firmware
-					ESP_LOGI(TAG, "Finish OTA");
-				}
-
-				ota_state = false;
-				ret = false;
-				ESP_LOGI(TAG, "Finish OTA");
-			}*/
-
+		if (!ota_waiting) {
+			send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
+		} 
 		vTaskDelay(pdMS_TO_TICKS(5000));
-
-		/*internet_state = INTERNET_STATE_SEND_TELEMETRY;
-		vTaskDelay(pdMS_TO_TICKS(5000));*/
+ 
 	}
 
 	vTaskDelete(NULL);
@@ -1034,6 +954,8 @@ void ble_wifi_coex_init() {
 	/* XXX Need to have template for store */
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
+	
+	internet_event_queue_init(5);
 
 	xTaskCreate(internet_task, "internet_task", 6144, NULL, 0, NULL);
 

@@ -9,11 +9,11 @@
 #include "mbedtls/aes.h"
 #include "mbedtls/base64.h"
 #include <string.h>
-
- 
-
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/queue.h" 
 #include <stdio.h>
-
+#include "esp_log.h"
 #define AES_KEY_LEN 16
 
 const uint8_t AES_KEY[AES_KEY_LEN] = {'h', 'Z', '4', 'i', 't', '2',
@@ -70,3 +70,20 @@ void get_http_pump_data(char *payload, size_t payload_size) {
 			 (float)ElongTime / 1000.0f, // мс → сек
 			 (unsigned long)TimeStamp, (unsigned long)DALLASKEY);
 }
+
+ 
+extern QueueHandle_t internet_event_queue;
+// Универсальный метод для добавления события в очередь
+bool send_event_to_queue(Internet_state_t event) { 
+	   
+	if (internet_event_queue == NULL) {
+        ESP_LOGE("QUEUE", "Queue not initialized");
+        return false;
+    }
+    BaseType_t res = xQueueSend(internet_event_queue, &event, 0);
+    if (res != pdPASS) {
+        ESP_LOGE("QUEUE", "Failed to post event %d to queue", event);
+        return false;
+    }
+    return true;
+} 
