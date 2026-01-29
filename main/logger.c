@@ -160,15 +160,15 @@ void logger_init (void)
 	
 }
 
-EXT_RAM_BSS_ATTR static char record[256];
+EXT_RAM_BSS_ATTR  char telemetry_record[256];
 void logger_write (void)
 { 
 	
 	//char record[144];
 
-	get_http_pump_data(record, sizeof(record));
-	logger_write_record(record, sizeof(record) - 1);
-	ESP_LOGI(TAG, "logger_write_record = %s", record);
+	get_http_pump_data(telemetry_record, sizeof(telemetry_record));
+	logger_write_record(telemetry_record, sizeof(telemetry_record) - 1);
+	ESP_LOGI(TAG, "logger_write_record = %s", telemetry_record);
 	
 }
 

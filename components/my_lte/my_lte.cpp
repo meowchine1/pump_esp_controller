@@ -587,7 +587,7 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 	heap_caps_free(respBuf); // обязательно освободить
 	return ok;
 }*/
-
+extern char telemetry_record[256];
 bool lte_send_pump_telemetry(void) {
 	WalterModemRsp *rsp = new WalterModemRsp(); // нули автоматически
 	char *ctbuf = new char[32]();				// нули
@@ -597,20 +597,20 @@ bool lte_send_pump_telemetry(void) {
 	/*
 		char body[144];
 	*/
-	char *body = (char *)heap_caps_malloc(URL_BUF_LEN,
-										  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	/*char *body = (char *)heap_caps_malloc(URL_BUF_LEN,
+										  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);*/
 
-	if (!body) {
+	/*if (!body) {
 		ESP_LOGE("HTTP", "No PSRAM for payload");
 		return false;
-	}
-	get_http_pump_data(body, URL_BUF_LEN);
-	ESP_LOGI(TAG, "HTTP body: %s", body);
+	}*/
+	//get_http_pump_data(body, URL_BUF_LEN);
+	ESP_LOGI(TAG, "HTTP body: %s", telemetry_record);
 
 	// Отправляем POST
 	bool ok = modem.httpSend(THINGSBOARD_PROFILE,			  // ID профиля
 							 token,							  // путь
-							 (uint8_t *)body, strlen(body),	  // тело запроса
+							 (uint8_t *)telemetry_record, strlen(telemetry_record),	  // тело запроса
 							 WALTER_MODEM_HTTP_SEND_CMD_POST, // тип POST
 							 WALTER_MODEM_HTTP_POST_PARAM_JSON, ctbuf,
 							 32,				// буфер для content-type
@@ -619,7 +619,7 @@ bool lte_send_pump_telemetry(void) {
 
 	if (!ok) {
 		ESP_LOGE(TAG, "POST %s failed (httpSend)", token);
-		heap_caps_free(body);
+		//heap_caps_free(body);
 		delete rsp;
 		delete[] ctbuf;
 		delete[] respBuf;
@@ -638,7 +638,7 @@ bool lte_send_pump_telemetry(void) {
 			ESP_LOGI(TAG, "content type: %s", ctbuf);
 			ESP_LOGI(TAG, "response2: %s", respBuf);
 
-			heap_caps_free(body);
+			//heap_caps_free(body);
 			delete rsp;
 			delete[] ctbuf;
 			delete[] respBuf;
@@ -648,7 +648,7 @@ bool lte_send_pump_telemetry(void) {
 	}
 
 	// ESP_LOGW(TAG, "POST %s no response", token);
-	heap_caps_free(body);
+	//heap_caps_free(body);
 	delete rsp;
 	delete[] ctbuf;
 	delete[] respBuf;

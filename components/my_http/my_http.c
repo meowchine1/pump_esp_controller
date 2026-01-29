@@ -236,6 +236,7 @@ esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 	return ESP_OK;
 }
 
+extern char telemetry_record[256];
 bool http_send_pump_telemetry(void) {
 	char response[256] = {0};
 	bool ret = false;
@@ -261,16 +262,16 @@ bool http_send_pump_telemetry(void) {
 	/*
 		char body[150];
 	*/
-	char *body = (char *)heap_caps_malloc(URL_BUF_LEN,
+	/*char *body = (char *)heap_caps_malloc(URL_BUF_LEN,
 										  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 
 	if (!body) {
 		ESP_LOGE("HTTP", "No PSRAM for payload");
 		return false;
 	}
-	get_http_pump_data(body, URL_BUF_LEN);
-	ESP_LOGI(TAG, "HTTP body: %s", body);
-	esp_http_client_set_post_field(client, body, strlen(body));
+	get_http_pump_data(body, URL_BUF_LEN);*/
+	ESP_LOGI(TAG, "HTTP body: %s", telemetry_record);
+	esp_http_client_set_post_field(client, telemetry_record, strlen(telemetry_record));
 
 	esp_err_t err = esp_http_client_perform(client);
 	if (err == ESP_OK) {

@@ -827,6 +827,19 @@ void init_internet() {
 	}
 }
 
+void read_server_data_task(void *args) {
+	vTaskDelay(pdMS_TO_TICKS(10000)); 
+	while (1) {
+		if (!ota_waiting && !telemetry_waiting) {
+			send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
+		} 
+		vTaskDelay(pdMS_TO_TICKS(5000));
+ 
+	}
+
+	vTaskDelete(NULL);
+}
+ 
 void internet_task(void *args) {
 	vTaskDelay(pdMS_TO_TICKS(1000)); 
 	 
@@ -836,6 +849,9 @@ void internet_task(void *args) {
 	Internet_state_t event;
 
 	init_internet();
+	
+	xTaskCreate(read_server_data_task, "read_server_data_task", 4096, NULL, 0,
+				NULL);
 	
 	while (1) {
 		
@@ -905,18 +921,7 @@ void internet_task(void *args) {
 	vTaskDelete(NULL);
 }
 
-void read_server_data_task(void *args) {
-	vTaskDelay(pdMS_TO_TICKS(10000)); 
-	while (1) {
-		if (!ota_waiting && !telemetry_waiting) {
-			send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
-		} 
-		vTaskDelay(pdMS_TO_TICKS(5000));
  
-	}
-
-	vTaskDelete(NULL);
-}
 
 void ble_wifi_coex_init() {
 	int rc;
@@ -959,6 +964,6 @@ void ble_wifi_coex_init() {
 
 	xTaskCreate(internet_task, "internet_task", 6144, NULL, 0, NULL);
 
-	xTaskCreate(read_server_data_task, "read_server_data_task", 4096, NULL, 0,
-				NULL);
+	/*xTaskCreate(read_server_data_task, "read_server_data_task", 4096, NULL, 0,
+				NULL);*/
 }
