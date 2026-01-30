@@ -155,8 +155,10 @@ uint16_t counter = 0;
  *
  * @return True when connected, False otherwise
  */
-bool lteConnected() {
+ uint8_t lte_state = 0;
+bool lteConnected(void) {
 	WalterModemNetworkRegState regState = modem.getNetworkRegState();
+	lte_state = (uint8_t) regState;
 	return (regState == WALTER_MODEM_NETWORK_REG_REGISTERED_HOME ||
 			regState == WALTER_MODEM_NETWORK_REG_REGISTERED_ROAMING);
 }
@@ -165,7 +167,7 @@ bool lteConnected() {
  * @brief This function waits for the modem to be connected to the Lte network.
  * @return true if the connected, else false on timeout.
  */
-bool waitForNetwork() {
+bool waitForNetwork(void) {
 	/* Wait for the network to become available */
 	int timeout = 0;
 	while (!lteConnected()) {
@@ -182,7 +184,7 @@ bool waitForNetwork() {
  * @brief This function tries to connect the modem to the cellular network.
  * @return true if the connection attempt is successful, else false.
  */
-bool lteConnect() {
+bool lteConnect(void) {
 	if (modem.setOpState(WALTER_MODEM_OPSTATE_NO_RF)) {
 		ESP_LOGI(TAG, "Successfully set operational state to NO RF");
 	} else {

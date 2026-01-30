@@ -826,10 +826,14 @@ void init_internet() {
 		wifi_init_sta();
 	}
 }
-
+bool is_lte_connected = false;
+extern uint8_t lte_state;
 void read_server_data_task(void *args) {
 	vTaskDelay(pdMS_TO_TICKS(10000)); 
 	while (1) {
+		
+		is_lte_connected = lteConnected( );
+		ESP_LOGI(TAG, "is_lte_connected = %d lte_state=%d", is_lte_connected, lte_state);
 		if (!ota_waiting && !telemetry_waiting) {
 			send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
 		} 
