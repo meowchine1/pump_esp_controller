@@ -84,7 +84,7 @@ extern bool command_pending;
 extern uint16_t pending_command;
 // extern int run_internet_task(void);
 void utc_update(uint32_t UnixTime);
-
+extern bool is_lte_connected;
 // static const char *LOG_TAG1 = "presstest";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit
 	return (*C * 9 / 5) + 32;
@@ -109,21 +109,23 @@ EXT_RAM_BSS_ATTR UiData_t temp;	  // as buffer
 extern bool wifi_connected;
 static volatile bool ui_data_ready = false;
 // static volatile bool ui_btn_ready = false;
-void wifi_disp(bool sign) {
-	if (sign) {
-		lv_obj_set_style_bg_img_recolor(ui_btnSettingsWiFi,
-										lv_color_hex(0x0000FF),
-										LV_PART_MAIN | LV_STATE_DEFAULT);
-		lv_obj_set_style_bg_img_recolor_opa(ui_btnSettingsWiFi, 255,
-											LV_PART_MAIN | LV_STATE_DEFAULT);
-	} else {
-		lv_obj_set_style_bg_img_recolor(ui_btnSettingsWiFi,
-										lv_color_hex(0x0000FF),
-										LV_PART_MAIN | LV_STATE_DEFAULT);
-		lv_obj_set_style_bg_img_recolor_opa(ui_btnSettingsWiFi, 0,
-											LV_PART_MAIN | LV_STATE_DEFAULT);
-	}
+void wifi_disp(uint8_t wifi_lte_state)
+{
+    uint32_t color =
+        ((wifi_lte_state & 0x01) ? 0x0000FF : 0) |
+        ((wifi_lte_state & 0x02) ? 0x00FF00 : 0);
+
+    lv_obj_set_style_bg_img_recolor(
+        ui_btnSettingsWiFi,
+        lv_color_hex(color),
+        LV_PART_MAIN | LV_STATE_ANY);
+
+    lv_obj_set_style_bg_img_recolor_opa(
+        ui_btnSettingsWiFi,
+        wifi_lte_state ? 255 : 0,
+        LV_PART_MAIN | LV_STATE_ANY);
 }
+
 
 EXT_RAM_BSS_ATTR char str[64];
 static void ui_update_callback(void *user_data) {
@@ -298,10 +300,15 @@ static void ui_update_callback(void *user_data) {
 	}
 
 	// WiFi Status
-	static bool wifi_state = 0;
-	if (wifi_state != wifi_connected) {
-		wifi_state = wifi_connected;
-		wifi_disp(wifi_state);
+	static uint8_t wifi_state = 0;
+
+	uint8_t new_state =
+	    (wifi_connected & 1) |
+	    ((is_lte_connected & 1) << 1);
+	
+	if (wifi_state != new_state) {
+	    wifi_state = new_state;
+	    wifi_disp(wifi_state);
 	}
 
 	// Обновление времени
