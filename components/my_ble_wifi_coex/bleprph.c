@@ -87,7 +87,7 @@ extern bool walter_mode;
 
 extern bool pumpData_bleNotify_enabled[MAX_CLIENTS];
 extern uint16_t conn_handles[MAX_CLIENTS];
-extern void wifi_disp(bool sign);
+
 static int bleprph_gap_event(struct ble_gap_event *event, void *arg);
 static uint8_t own_addr_type;
 
@@ -829,10 +829,16 @@ void init_internet() {
 bool is_lte_connected = false;
 extern uint8_t lte_state;
 void read_server_data_task(void *args) {
+	
+	if (walter_mode) {
+			is_lte_connected = lteConnected( );
+		}
 	vTaskDelay(pdMS_TO_TICKS(10000)); 
 	while (1) {
+		if (walter_mode) {
+			is_lte_connected = lteConnected( );
+		}
 		
-		is_lte_connected = lteConnected( );
 		ESP_LOGI(TAG, "is_lte_connected = %d lte_state=%d", is_lte_connected, lte_state);
 		if (!ota_waiting && !telemetry_waiting) {
 			send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
@@ -854,11 +860,12 @@ void internet_task(void *args) {
 
 	init_internet();
 	
+	
+	
 	xTaskCreate(read_server_data_task, "read_server_data_task", 4096, NULL, 0,
 				NULL);
 	
-	while (1) {
-		
+	while (1) { 
 		if (xQueueReceive(internet_event_queue, &event, pdMS_TO_TICKS(100))) {
 
 			switch (event) {

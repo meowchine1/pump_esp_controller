@@ -714,7 +714,7 @@ void ui_screenPump_screen_init(void)
     lv_obj_add_flag(ui_btnSettingsWiFi, LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
     lv_obj_clear_flag(ui_btnSettingsWiFi, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
     lv_obj_set_style_bg_color(ui_btnSettingsWiFi, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_btnSettingsWiFi, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(ui_btnSettingsWiFi, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_img_src(ui_btnSettingsWiFi, &ui_img_icn_wifi_png, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_PressureThreshold = lv_label_create(ui_screenPump);

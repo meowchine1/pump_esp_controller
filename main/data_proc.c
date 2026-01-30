@@ -80,6 +80,7 @@ uint16_t mc_reg_name;
 TimerHandle_t timer;
 static const char *LOG_TAG = "DATA";
 EXT_RAM_BSS_ATTR char unix_time_str[32];
+EXT_RAM_BSS_ATTR char str[64];
 extern bool command_pending;
 extern uint16_t pending_command;
 // extern int run_internet_task(void);
@@ -96,6 +97,8 @@ void RetractStarted(void);
 void RetractStopted(void);
 bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time, char *out,
 									size_t out_size, bool use_local);
+static uint8_t wifi_state = 0;
+uint32_t color = 0;
 // lv_chart_series_t *pressure_series;
 // lv_chart_series_t *linear_series;
 
@@ -109,7 +112,7 @@ EXT_RAM_BSS_ATTR UiData_t temp;	  // as buffer
 extern bool wifi_connected;
 static volatile bool ui_data_ready = false;
 // static volatile bool ui_btn_ready = false;
-void wifi_disp(uint8_t wifi_lte_state)
+void wifi_disp_(uint8_t wifi_lte_state)
 {
     uint32_t color =
         ((wifi_lte_state & 0x01) ? 0x0000FF : 0) |
@@ -126,8 +129,33 @@ void wifi_disp(uint8_t wifi_lte_state)
         LV_PART_MAIN | LV_STATE_ANY);
 }
 
+void wifi_disp(uint8_t wifi_lte_state)
+{
+    color =
+        ((wifi_lte_state & 0x01) ? 0x0000FF : 0) |   // WiFi → синий
+        ((wifi_lte_state & 0x02) ? 0x00FF00 : 0);    // LTE  → зелёный
+        
+	sprintf(str, "%06X", (int)wifi_lte_state);
+	lv_label_set_text(ui_Label6, str);
+	
+    lv_obj_set_style_bg_color(
+        ui_btnSettingsWiFi,
+        lv_color_hex(color),
+        LV_PART_MAIN | LV_STATE_ANY);
 
-EXT_RAM_BSS_ATTR char str[64];
+    lv_obj_set_style_bg_opa(
+        ui_btnSettingsWiFi,
+        wifi_lte_state ? LV_OPA_TRANSP : LV_OPA_COVER,
+        LV_PART_MAIN | LV_STATE_ANY);
+
+    /*lv_obj_set_style_radius(
+        ui_btnSettingsWiFi,
+        20,
+        LV_PART_MAIN | LV_STATE_ANY);*/
+}
+
+
+
 static void ui_update_callback(void *user_data) {
 	if (!ui_data_ready)
 		return;
@@ -135,8 +163,9 @@ static void ui_update_callback(void *user_data) {
 	static typeof(ui_data) prev_data = {0};
 	//char str[64];
 
-	sprintf(str, "%d", (int)aspep_packet.regs[5].value);
-	lv_label_set_text(ui_Label6, str);
+	//sprintf(str, "%d", (int)aspep_packet.regs[5].value);
+	//sprintf(str, "%d", (int)wifi_state);
+	//lv_label_set_text(ui_Label6, str);
 	// Fault Flag
 	if (ui_data.fault_flags != prev_data.fault_flags) {
 		sprintf(str, "%08X", (int)aspep_packet.regs[14].value);
@@ -300,16 +329,16 @@ static void ui_update_callback(void *user_data) {
 	}
 
 	// WiFi Status
-	static uint8_t wifi_state = 0;
+//	static uint8_t wifi_state = 0;
 
 	uint8_t new_state =
 	    (wifi_connected & 1) |
 	    ((is_lte_connected & 1) << 1);
 	
-	if (wifi_state != new_state) {
+	//if (wifi_state != new_state) {
 	    wifi_state = new_state;
 	    wifi_disp(wifi_state);
-	}
+	//}
 
 	// Обновление времени
 	static int32_t last_time_in_tens = -1;
@@ -431,7 +460,7 @@ void dataProc(void) {
 		ui_data_ready = true;
 
 		send_ble_UIdata(); // Send ble telemetry 
-		
+		ESP_LOGD(LOG_TAG, "Color = %06X", color);
 		lv_async_call(ui_update_callback, NULL);
 		if (Requested.status == COMMAND_REQUESTED) {
 			Requested.type = COMMAND;
