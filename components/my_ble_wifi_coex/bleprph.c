@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "esp_err.h"
 #include "esp_heap_caps.h"
 
 #include "esp_attr.h"
@@ -40,7 +41,7 @@
 #include "lwip/sys.h"
 #include "networkInterface.h"
 
-//#include "../../main/logger.h"
+// #include "../../main/logger.h"
 #include "nvc.h"
 #include "ping/ping_sock.h"
 #include "pump_data.h"
@@ -53,7 +54,6 @@
 
 #include "freertos/queue.h"
 
- 
 QueueHandle_t internet_event_queue;
 // #include "wifi_types.h"
 /*
@@ -108,7 +108,7 @@ bool telemetry_waiting = false;
 bool ota_waiting = false;
 EXT_RAM_BSS_ATTR static server_data_t server_data;
 
-// постоянная проверка подключения к wifi
+// постоянная проверка подключения к wifi why does it need
 void wifi_init_task(void *pvParameters) {
 	while (1) {
 		EventBits_t bits =
@@ -119,6 +119,23 @@ void wifi_init_task(void *pvParameters) {
 		}
 		vTaskDelay(5000);
 	}
+}
+
+bool reconnect_esp_wifi(void) {
+
+	EventBits_t bits =
+		xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
+							pdTRUE, pdMS_TO_TICKS(10000));
+	if (!(bits & WIFI_CONNECTED_BIT)) {
+		return esp_wifi_connect() == ESP_OK;
+	} else {
+		return true;
+	}
+}
+
+bool reconnect_lte(void) {
+	// dont know how, maybe it happens periodically inner a driver
+	return true;
 }
 
 void switch_to_availiable_wifi(void *args) {
@@ -240,7 +257,7 @@ void wifi_init_sta(void) {
 	ESP_LOGI(TAG, "wifi_init_sta finished.");
 
 	// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не блокировать
-	xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
+	// xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
 }
 
 // отдельная функция для повторного подключения
@@ -776,9 +793,6 @@ void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count) {
 	return NULL; // совпадений нет
 }*/
 
- 
- 
-
 extern UiData_t ui_data;
 void send_ble_UIdata() { // Многоклиентский Notify
 	send_pumpData_bleNotify(&ui_data);
@@ -819,9 +833,7 @@ void init_internet() {
 				ESP_LOGE(TAG, "unable to get server data after retries");
 			}
 		}
-	}
-
-	if (!walter_mode) {
+	} else {
 		ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
 		wifi_init_sta();
 	}
@@ -829,43 +841,45 @@ void init_internet() {
 bool is_lte_connected = false;
 extern uint8_t lte_state;
 void read_server_data_task(void *args) {
-	
-	if (walter_mode) {
-			is_lte_connected = lteConnected( );
-		}
-	vTaskDelay(pdMS_TO_TICKS(10000)); 
+
+	/*if (walter_mode) {
+			is_lte_connected = lteConnected();
+			 ESP_LOGI(TAG, "is_lte_connected = %d lte_state=%d",
+	   is_lte_connected, lte_state);
+		}*/
+
+	vTaskDelay(pdMS_TO_TICKS(10000));
 	while (1) {
-		if (walter_mode) {
-			is_lte_connected = lteConnected( );
+		/*if (walter_mode) {
+			is_lte_connected = lteConnected();
+			 ESP_LOGI(TAG, "is_lte_connected = %d lte_state=%d",
+		is_lte_connected, lte_state);
 		}
-		
-		ESP_LOGI(TAG, "is_lte_connected = %d lte_state=%d", is_lte_connected, lte_state);
+		 */
+
 		if (!ota_waiting && !telemetry_waiting) {
 			send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
-		} 
+		}
 		vTaskDelay(pdMS_TO_TICKS(5000));
- 
 	}
 
 	vTaskDelete(NULL);
 }
- 
+
 void internet_task(void *args) {
-	vTaskDelay(pdMS_TO_TICKS(1000)); 
-	 
+	vTaskDelay(pdMS_TO_TICKS(1000));
+
 	bool ota_state = false;
 	int8_t timeout;
 	bool ret = false;
 	Internet_state_t event;
 
 	init_internet();
-	
-	
-	
+
 	xTaskCreate(read_server_data_task, "read_server_data_task", 4096, NULL, 0,
 				NULL);
-	
-	while (1) { 
+
+	while (1) {
 		if (xQueueReceive(internet_event_queue, &event, pdMS_TO_TICKS(100))) {
 
 			switch (event) {
@@ -881,6 +895,7 @@ void internet_task(void *args) {
 
 				if (!ret) {
 					ESP_LOGE(TAG, "Failed send telemetry");
+
 				} else {
 					ESP_LOGI(TAG, "Successfully sent telemetry");
 				}
@@ -921,18 +936,43 @@ void internet_task(void *args) {
 					ota_state = false;
 					ota_waiting = false;
 				}
-				break; 
+				break;
 			}
-		} 
-		// vTaskDelay(pdMS_TO_TICKS(100)); 
-		// уже ждем в if (xQueueReceive(..., 100 ms))
-		
+		}
+		// try send again unsuccessfull telemetry messages
+		/* if (nvs_log_get_telemetry()){
+
+			 if (walter_mode) {
+				 is_lte_connected = lteConnected();
+				 ESP_LOGI(TAG, "is_lte_connected = %d lte_state=%d",
+		   is_lte_connected, lte_state);
+			if (is_lte_connected){
+				   lte_print_failed_pump_telemetry();
+				   lte_send_failed_pump_telemetry();
+			   }
+
+			// если волтер не подключен то я не знаю
+		}
+		else {
+			for (uint8_t i=0; i<3;i++){
+			if (reconnect_esp_wifi()){break;}
+			}
+			for (uint8_t i=0; i < 5; i++){
+				if (wifi_connected){break}
+				VTaskDelay(100);
+			}
+			if (wifi_connected){
+				http_send_failed_pump_telemetry();
+			}
+
+		}
+
+			check_internet();
+		}*/
 	}
 
 	vTaskDelete(NULL);
 }
-
- 
 
 void ble_wifi_coex_init() {
 	int rc;
@@ -970,7 +1010,7 @@ void ble_wifi_coex_init() {
 	/* XXX Need to have template for store */
 	ble_store_config_init();
 	nimble_port_freertos_init(bleprph_host_task);
-	
+
 	internet_event_queue_init(5);
 
 	xTaskCreate(internet_task, "internet_task", 6144, NULL, 0, NULL);

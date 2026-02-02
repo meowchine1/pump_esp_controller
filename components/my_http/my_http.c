@@ -13,48 +13,18 @@
 
 #include "cJSON.h"
 #include "esp_mac.h"
-
 #include "esp_spiffs.h"
 #include "mbedtls/sha256.h"
 
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT BIT1
-
-// #define PATH "/api/v1/m0G6zzNJzZKh9bSc2jyC/telemetry"
-//  241000SBP168H-2507-110
-// #define PATH "/api/v1/T3u5OdBzdgPNlTjB9iDW/telemetry"
-// 241000SBP268H-2507-111
-// #define PATH "/api/v1/g2b4PPQEAtP5P6HwYMFg/telemetry"
-// 241000SBP368A-2507-112
-
-/*
-http://162.214.96.65:8000/db
-http://162.214.96.65:8000/api
-http://162.214.96.65:8000/api?mac=AA:BB:CC:DD:EE:FF
-
-*/
-
-/*#define MAX_HTTP_OUTPUT_BUFFER 2048*/
-static const char *TAG = "HTTP";
-extern void utc_update(uint32_t unix_time);
-
-/*extern EventGroupHandle_t s_wifi_event_group;
-extern bool http_data_ready;*/
-// External sensor data
-  
 #define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 #define HOST_POST "thingsboard.cloud"
 #define PORT_POST 80
 #define URL_BUF_LEN 256
-/*extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb, TorqueNm;
-extern uint32_t TimeStamp;
-extern uint32_t DALLASKEY;
-extern uint32_t ElongTime;
-extern float MaxLflow;
-extern uint8_t mac[6];
-extern char token[64];
-extern char mac_value[18];*/
 
+static const char *TAG = "HTTP";
+extern void utc_update(uint32_t unix_time);
 char *url;
 
 bool http_get_all_server_data(server_data_t *server_data) {
@@ -147,7 +117,6 @@ bool http_get_all_server_data(server_data_t *server_data) {
 			server_data->field[maxlen - 1] = '\0';                             \
 		}                                                                      \
 	} while (0)
-	// COPY_STR_FIELD("mac", mac_val);
 	COPY_STR_FIELD("location", location);
 	COPY_STR_FIELD("pumpname", pumpname);
 	COPY_STR_FIELD("sernum", sernum);
@@ -205,21 +174,18 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	cJSON_Delete(root);
 	heap_caps_free(response);
 	heap_caps_free(url);
-	url = NULL; // хорошая практика
+	url = NULL;
 	esp_http_client_cleanup(client);
 	return true;
 }
 
-// esp_err_t _http_event_handler(esp_http_client_event_t *evt) { return ESP_OK;
-// }
 esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 	switch (evt->event_id) {
 	case HTTP_EVENT_ON_DATA:
 		if (!esp_http_client_is_chunked_response(evt->client)) {
-			// evt->user_data должен быть заранее выделен (что ты уже сделал)
 			char *buffer = (char *)evt->user_data;
 
-			// Проверка на выход за пределы буфера не реализована — добавим:
+			// Проверка на выход за пределы буфера
 			int copy_len = evt->data_len;
 			int buffer_len = MAX_HTTP_OUTPUT_BUFFER;
 
@@ -271,7 +237,8 @@ bool http_send_pump_telemetry(void) {
 	}
 	get_http_pump_data(body, URL_BUF_LEN);*/
 	ESP_LOGI(TAG, "HTTP body: %s", telemetry_record);
-	esp_http_client_set_post_field(client, telemetry_record, strlen(telemetry_record));
+	esp_http_client_set_post_field(client, telemetry_record,
+								   strlen(telemetry_record));
 
 	esp_err_t err = esp_http_client_perform(client);
 	if (err == ESP_OK) {
@@ -354,132 +321,18 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 	return true;
 }
 
-// Храним ожидаемый SHA256 в виде строки (64 hex + '\0')
-/*static char expected_sha256[65] = {0};
-
-bool calc_file_sha256(char *out_hex, size_t out_len) {
-	if (!out_hex || out_len < 65) // проверяем корректность буфера
-		return false;
-
-	FILE *f = fopen(FIRMWARE_FILE_PATH_SPIFFS, "rb");
-	if (!f)
-		return false;
-
-	mbedtls_sha256_context ctx;
-	mbedtls_sha256_init(&ctx);
-	mbedtls_sha256_starts(&ctx, 0); // 0 = SHA-256, 1 = SHA-224
-
-	unsigned char *buf = (unsigned char *)malloc(1024);
-	if (!buf) {
-		fclose(f);
-		return false;
-	}
-
-	size_t r;
-	while ((r = fread(buf, 1, 1024, f)) > 0) {
-		mbedtls_sha256_update(&ctx, buf, r);
-	}
-
-	free(buf);
-	fclose(f);
-
-	uint8_t hash[32];
-	mbedtls_sha256_finish(&ctx, hash);
-
-	for (int i = 0; i < 32; i++) {
-		sprintf(out_hex + i * 2, "%02x", hash[i]);
-	}
-	out_hex[64] = '\0'; // нуль-терминатор
-	return true;
-}
-*/
 extern const char ca_pem_start[] asm("_binary_ca_pem_start");
 extern const char ca_pem_end[] asm("_binary_ca_pem_end");
 
 #include "esp_https_ota.h"
 
 bool download_firmware_to_spiffs(void) {
-	/*esp_http_client_config_t cfg = {
-		.url = BASE_URL_NOT_HTTPS GET_SHA256_FIRMWARE,
-		.timeout_ms = 8000,
-		//.cert_pem = ca_pem_start,
-		.method = HTTP_METHOD_GET,
-		//.transport_type = HTTP_TRANSPORT_OVER_SSL, // всё равно TLS, но без
-		// проверки сертификата
-		//.skip_cert_common_name_check = true,	   // не проверять CN
-		//.cert_pem = NULL,						   // не передаем CA
-	};
 
-	esp_http_client_handle_t client = esp_http_client_init(&cfg);
-	if (!client)
-		return false;
-
-	if (esp_http_client_open(client, 0) != ESP_OK) {
-		ESP_LOGE(TAG, "SHA open failed");
-		esp_http_client_cleanup(client);
-		return false;
-	}
-
-	int content_length = esp_http_client_fetch_headers(client);
-	int status = esp_http_client_get_status_code(client);
-
-	if (status != 200) {
-		ESP_LOGE(TAG, "SHA HTTP %d", status);
-		esp_http_client_close(client);
-		esp_http_client_cleanup(client);
-		return false;
-	}
-
-	if (content_length != 64) {
-		ESP_LOGE(TAG, "SHA length mismatch: %d", content_length);
-		esp_http_client_close(client);
-		esp_http_client_cleanup(client);
-		return false;
-	}
-
-	char sha_buf[70] = {0};
-	int read = 0;
-	while (read < content_length) {
-		int r =
-			esp_http_client_read(client, sha_buf + read, content_length - read);
-		if (r <= 0) {
-			ESP_LOGE(TAG, "SHA read failed");
-			esp_http_client_close(client);
-			esp_http_client_cleanup(client);
-			return false;
-		}
-		read += r;
-	}
-
-	// чистим потенциальные CRLF
-	for (int i = 0; i < read; i++) {
-		if (sha_buf[i] == '\r' || sha_buf[i] == '\n') {
-			sha_buf[i] = 0;
-			break;
-		}
-	}
-
-	if (strlen(sha_buf) != 64) {
-		ESP_LOGE(TAG, "SHA invalid len %d", (int)strlen(sha_buf));
-		esp_http_client_close(client);
-		esp_http_client_cleanup(client);
-		return false;
-	}
-
-	strncpy(expected_sha256, sha_buf, 65);
-	expected_sha256[64] = 0;
-
-	esp_http_client_close(client);
-	esp_http_client_cleanup(client);*/
-
-	// Настройка OTA
 	esp_http_client_config_t http_cfg = {
 		.url = BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
 		//.timeout_ms = 8000,
 		// .method = HTTP_METHOD_GET,
-		.cert_pem =
-			ca_pem_start // Сертификат сервера?почему сервера если esp - клиент
-	};
+		.cert_pem = ca_pem_start};
 
 	esp_https_ota_config_t ota_cfg = {
 		.http_config = &http_cfg
@@ -489,146 +342,14 @@ bool download_firmware_to_spiffs(void) {
 
 	if (ret == ESP_OK) {
 		ESP_LOGI("OTA", "OTA update successful, restarting...");
-		esp_restart(); // Перезагрузка для запуска новой прошивки
+		esp_restart();
 	} else {
 		ESP_LOGE("OTA", "OTA update failed: %s", esp_err_to_name(ret));
 	}
 
-	/*// download firmware
-	esp_http_client_config_t cfg2 = {
-		.url = BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
-		.timeout_ms = 8000,
-		//.cert_pem = ca_pem_start,
-		.method = HTTP_METHOD_GET,
-		//.transport_type = HTTP_TRANSPORT_OVER_SSL, // всё равно TLS, но без
-		// проверки сертификата
-		//.skip_cert_common_name_check = true, // не проверять CN
-		//.cert_pem = NULL,					 // не передаем CA
-	};
-
-	client = esp_http_client_init(&cfg2);
-	if (!client) {
-
-		ESP_LOGE(TAG, "Client init failed");
-		return false;
-	}
-
-	if (esp_http_client_open(client, 0) != ESP_OK) {
-		ESP_LOGE(TAG, "FW open failed");
-		esp_http_client_cleanup(client);
-		return false;
-	}
-
-	content_length = esp_http_client_fetch_headers(client);
-	status = esp_http_client_get_status_code(client);
-
-	if (status != 200) {
-		ESP_LOGE(TAG, "Firmware HTTP %d", status);
-		esp_http_client_close(client);
-		esp_http_client_cleanup(client);
-		return false;
-	}
-
-	if (content_length == 0) {
-		ESP_LOGE(TAG, "Firmware length == 0");
-		esp_http_client_close(client);
-		esp_http_client_cleanup(client);
-		return false;
-	}
-
-	FILE *fw = fopen(FIRMWARE_FILE_PATH_SPIFFS, "wb");
-	if (!fw) {
-		ESP_LOGE(TAG, "Cannot open firmware file");
-		esp_http_client_close(client);
-		esp_http_client_cleanup(client);
-		return false;
-	}
-
-	char *buf = malloc(1024);
-	if (!buf) {
-		fclose(fw);
-		esp_http_client_close(client);
-		esp_http_client_cleanup(client);
-		return false;
-	}
-
-	int r;
-	size_t total_bytes = 0; // счётчик общего размера
-	ESP_LOGI(TAG, "downloading ..." );
-	while ((r = esp_http_client_read(client, buf, 1024)) > 0) {
-		fwrite(buf, 1, r, fw);
-		total_bytes += r; // добавляем к общему счётчику
-		// ESP_LOGI(TAG, "got %d bytes", (int)total_bytes);
-		//printf(".");
-		//fflush(stdout);
-		//esp_log_write(ESP_LOG_INFO, TAG, ".");
-	}
-
-	ESP_LOGI(TAG, "Downloaded %d bytes", (int)total_bytes);
-
-	free(buf);
-	fclose(fw);
-	esp_http_client_close(client);
-	esp_http_client_cleanup(client);*/
-
-	//
-	// ПРОВЕРКА SHA
-	//
-
-	/*char calc_sha[65];
-	if (!calc_file_sha256(calc_sha, sizeof(calc_sha))) {
-		ESP_LOGE(TAG, "SHA calc failed");
-		return false;
-	}
-
-	if (strcasecmp(calc_sha, expected_sha256) != 0) {
-		ESP_LOGE(TAG, "SHA mismatch: expected %s, got %s", expected_sha256,
-				 calc_sha);
-		return false;
-	}
-*/
 	ESP_LOGI(TAG, "Firmware downloaded OK");
 
 	return true;
 }
 
 void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }
-
-void http_sender_task(void *arg) {
-	ESP_LOGI(TAG, "http_sender_task start");
-	http_send_pump_telemetry();
-
-	/*	EventBits_t bits =
-			xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
-								pdTRUE, pdMS_TO_TICKS(0));
-		if (!(bits & WIFI_CONNECTED_BIT)) {
-			esp_wifi_connect();
-			bits = xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT,
-									   pdFALSE, pdTRUE, pdMS_TO_TICKS(4000));
-
-			if ((bits & WIFI_CONNECTED_BIT)) {
-				ESP_LOGI(TAG, "wifi connected successfully, send");
-				http_rest_with_url();
-
-			} else {
-				ESP_LOGI(TAG, "wifi does not connected successfully");
-			}
-
-		} else {
-			http_rest_with_url();
-		}*/
-
-	vTaskDelete(NULL);
-}
-
-int http_create_task() {
-
-	BaseType_t xReturned =
-		xTaskCreate(http_sender_task, "http_sender_task", 8192, NULL, 5, NULL);
-	if (xReturned != pdPASS) {
-		ESP_LOGE(TAG, "Failed to create HTTP http_sender_task %d", xReturned);
-		return 1;
-	}
-
-	return 0;
-}

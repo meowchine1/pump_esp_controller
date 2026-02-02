@@ -171,6 +171,20 @@ void logger_write (void)
 	ESP_LOGI(TAG, "logger_write_record = %s", telemetry_record);
 	
 }
+#define NVS_KEY_LAST_SENT "last_sent"
+
+bool update_last_telemetry_log_index(void){
+	
+}
+
+void nvs_log_get_telemetry(void){
+	
+}
+
+void print_nvs_saved_telemetry(void){
+	
+	
+}
 
 void logger_read (uint16_t  rec_num)
 {
