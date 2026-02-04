@@ -221,16 +221,7 @@ bool lteConnect(void) {
 }
 
 #define CTBUF_SIZE 32
-#define RESPBUF_SIZE 1024
- 
-/*extern uint8_t mac[6];
-extern char token[64];
-extern char mac_value[18];
-extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb, TorqueNm;
-extern uint32_t TimeStamp;
-extern uint32_t DALLASKEY;
-extern uint32_t ElongTime;*/
-
+#define RESPBUF_SIZE 1024 
 bool lte_get_all_server_data(server_data_t *server_data) {
 
 	if (!server_data) {
@@ -414,199 +405,18 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 	return ok;
 }
 
-/*bool lte_get_all_server_data(void) {
-	// server_data на куче (RAII)
-	auto server_data = std::make_unique<server_data_t>();
-	if (!server_data) {
-		ESP_LOGE(TAG, "No memory for server_data");
-		return false;
-	}
-	memset(server_data.get(), 0, sizeof(server_data_t));
-
-	// Получаем MAC
-	if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
-		ESP_LOGE(TAG, "Failed to get MAC");
-		return false;
-	}
-
-	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
-			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-
-	char url[128];
-	snprintf(url, sizeof(url), "%s%s", GET_STR_WALTER, mac_value);
-	ESP_LOGI(TAG, "Request URL: %s", url);
-
-	WalterModemRsp rsp{};		  // оставляем на стеке (маленькая)
-	char ctbuf[CTBUF_SIZE] = {0}; // небольшой буфер — на стеке
-
-	// Большой ответный буфер в SPIRAM (fallback -> internal)
-	uint8_t *respBuf = (uint8_t *)heap_caps_malloc(
-		RESPBUF_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-	if (!respBuf) {
-		respBuf = (uint8_t *)heap_caps_malloc(
-			RESPBUF_SIZE, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-		if (!respBuf) {
-			ESP_LOGE(TAG, "No memory for respBuf");
-			return false;
-		}
-	}
-	memset(respBuf, 0, RESPBUF_SIZE);
-
-	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
-						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, CTBUF_SIZE)) {
-		ESP_LOGE(TAG, "GET %s failed (query)", url);
-		heap_caps_free(respBuf);
-		return false;
-	}
-
-	ESP_LOGI(TAG, "GET %s sent, waiting response...", url);
-
-	short attempts = 50;
-	bool ok = false;
-
-	while (attempts--) {
-		if (!modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
-							   &rsp)) {
-			vTaskDelay(pdMS_TO_TICKS(50));
-			continue;
-		}
-
-		ESP_LOGI(TAG, "status code: %d", rsp.data.httpResponse.httpStatus);
-		ESP_LOGI(TAG, "content type: %s", ctbuf);
-
-		// гарантируем null-termination
-		respBuf[RESPBUF_SIZE - 1] = '\0';
-		ESP_LOGI(TAG, "response1: %s", (char *)respBuf);
-
-		vTaskDelay(pdMS_TO_TICKS(50));
-
-		vTaskDelay(pdMS_TO_TICKS(50));
-
-		cJSON *root = cJSON_Parse((char *)respBuf);
-		if (!root) {
-			ESP_LOGE(TAG, "JSON parse failed 1");
-			heap_caps_free(respBuf);
-			return false;
-		}
-
-		// Лямбда для безопасного копирования одного поля из root в буфер
-		auto COPY_STR_FIELD = [&](const char *json_name, char *dest,
-								  size_t dest_size) {
-			cJSON *item = cJSON_GetObjectItem(root, json_name);
-			if (item && cJSON_IsString(item)) {
-				strncpy(dest, item->valuestring, dest_size - 1);
-				dest[dest_size - 1] = '\0';
-			} else {
-				dest[0] = '\0';
-			}
-		};
-
-		// Копируем поля в server_data (через указатель)
-		COPY_STR_FIELD("mac", server_data->mac_val,
-					   sizeof(server_data->mac_val));
-		COPY_STR_FIELD("location", server_data->location,
-					   sizeof(server_data->location));
-		COPY_STR_FIELD("pumpname", server_data->pumpname,
-					   sizeof(server_data->pumpname));
-		COPY_STR_FIELD("sernum", server_data->sernum,
-					   sizeof(server_data->sernum));
-		COPY_STR_FIELD("token", server_data->token, sizeof(server_data->token));
-
-		// Обновляем глобальный token (если нужно)
-		strncpy(token, server_data->token, sizeof(token) - 1);
-		token[sizeof(token) - 1] = '\0';
-
-		// UTC
-		cJSON *utc_item = cJSON_GetObjectItem(root, "utc");
-		if (utc_item && cJSON_IsNumber(utc_item)) {
-			server_data->utc = (uint32_t)utc_item->valuedouble;
-			utc_update(server_data->utc);
-		}
-			vTaskDelay(pdMS_TO_TICKS(150));
-
-		// Массив WiFi credentials
-		server_data->cred_count = 0;
-		cJSON *wifi_array = cJSON_GetObjectItem(root, "wifi_credentials");
-		if (wifi_array && cJSON_IsArray(wifi_array)) {
-			int count = cJSON_GetArraySize(wifi_array);
-			if (count > MAX_WIFI)
-				count = MAX_WIFI;
-
-			for (int i = 0; i < count; i++) {
-				cJSON *wifi_item = cJSON_GetArrayItem(wifi_array, i);
-				wifi_cred_t *cred = &server_data->wifi_credentials[i];
-
-				// SSID
-				cJSON *ssid = cJSON_GetObjectItem(wifi_item, "ssid");
-				if (ssid && cJSON_IsString(ssid)) {
-					strncpy(cred->ssid, ssid->valuestring,
-							sizeof(cred->ssid) - 1);
-					cred->ssid[sizeof(cred->ssid) - 1] = '\0';
-				} else {
-					cred->ssid[0] = '\0';
-				}
-
-				// Password (decrypt) — дешифрование может быть тяжёлым, даём
-				// планировщику уступить
-				cJSON *pwd = cJSON_GetObjectItem(wifi_item, "password");
-				if (pwd && cJSON_IsString(pwd)) {
-					uint8_t decrypted[128];
-					size_t decrypted_len = 0;
-					if (decrypt_aes_ctr_base64(pwd->valuestring, decrypted,
-											   &decrypted_len) == 0) {
-						if (decrypted_len >= sizeof(cred->password))
-							decrypted_len = sizeof(cred->password) - 1;
-						memcpy(cred->password, decrypted, decrypted_len);
-						cred->password[decrypted_len] = '\0';
-					} else {
-						cred->password[0] = '\0';
-					}
-					// уступаем планировщику после тяжёлой операции
-					taskYIELD(); // или vTaskDelay(pdMS_TO_TICKS(1));
-				} else {
-					cred->password[0] = '\0';
-				}
-
-				server_data->cred_count++;
-
-				// периодически уступаем CPU, чтобы не блокировать coex / BT
-				if ((i & 0x7) == 0) {
-					taskYIELD(); // легкий yield; при необходимости заменить на
-								 // vTaskDelay(1)
-				}
-			}
-		}
-
-		cJSON_Delete(root);
-
-		// сохраняем данные глобально, чтобы они не были утрачены при выходе
-		g_server_data = std::move(server_data); // теперь глобально доступно
-
-		ok = true;
-		break;
-	}
-
-	heap_caps_free(respBuf); // обязательно освободить
-	return ok;
-}*/
+ 
 extern char telemetry_record[256];
 bool lte_send_pump_telemetry(void) {
 	WalterModemRsp *rsp = new WalterModemRsp(); // нули автоматически
 	char *ctbuf = new char[32]();				// нули
 	uint8_t *respBuf = new uint8_t[256](); // нули
-
-	// Формируем тело запроса
-	/*
-		char body[144];
-	*/
-	/*char *body = (char *)heap_caps_malloc(URL_BUF_LEN,
-										  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);*/
-
-	/*if (!body) {
-		ESP_LOGE("HTTP", "No PSRAM for payload");
-		return false;
-	}*/
-	//get_http_pump_data(body, URL_BUF_LEN);
+ 
+ 
+ 	// dont use telemetry record
+	char  pump_data[256]; 
+	nvs_read_unsent_pump_data(pump_data);
+	
 	ESP_LOGI(TAG, "HTTP body: %s", telemetry_record);
 
 	// Отправляем POST
@@ -734,78 +544,7 @@ bool lte_check_server_updates(bool *ota_state) {
 	return ret;
 }
 
-/*
-#define UPDATES_FLAG_RESPONSE_BUF_SIZE 20
-enum OTA_Server_return_t lte_check_ota_updates(void) {
 
-	enum OTA_Server_return_t ret = UNDEFINED;
-	ESP_LOGI(TAG, "Checking server for firmware update...");
-
-	WalterModemRsp rsp;
-	char ct_dummy = 0; // content type буфер на 1 байт
-
-	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, CHECK_OTA_UPDATES,
-						 WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1, nullptr,
-						 &rsp)) {
-		ESP_LOGE(TAG, "CHECK_OTA_UPDATES HTTP-query failed %d", rsp.result);
-		ret = QUERY_ERROR;
-		// delete rsp;
-		return ret;
-	}
-
-	uint8_t respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE];
-	int attempts = 50;
-
-	bool got_response = false;
-
-	while (attempts--) {
-		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf,
-							  UPDATES_FLAG_RESPONSE_BUF_SIZE, &rsp)) {
-
-			got_response = true;
-
-			ESP_LOGI(TAG, "HTTP status: %d", rsp.data.httpResponse.httpStatus);
-
-			size_t len =
-				strnlen((char *)respBuf, UPDATES_FLAG_RESPONSE_BUF_SIZE);
-			if (len < UPDATES_FLAG_RESPONSE_BUF_SIZE) {
-				respBuf[len] = '\0';
-			} else {
-				respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE - 1] = '\0';
-			}
-
-			ESP_LOGI(TAG, "Response3: %s", (char *)respBuf);
-
-			cJSON *root = cJSON_Parse((char *)respBuf);
-			if (!root) {
-				ESP_LOGE(TAG, "JSON parse failed 2");
-				ret = JSON_ERROR;
-				break;
-			}
-
-			cJSON *need_update = cJSON_GetObjectItem(root, "updates");
-			if (!need_update || !cJSON_IsBool(need_update)) {
-				ESP_LOGE(TAG, "No 'updates' field in JSON");
-				ret = JSON_ERROR;
-				cJSON_Delete(root);
-				break;
-			}
-
-			ret = cJSON_IsTrue(need_update) ? UPDATES : NO_UPDATES;
-			cJSON_Delete(root);
-			break;
-		}
-
-		vTaskDelay(pdMS_TO_TICKS(50));
-	}
-
-	if (!got_response && ret == UNDEFINED) {
-		ret = RING_ERROR; // сервер не прислал данных
-	}
-
-	// delete rsp;
-	return ret;
-}*/
 
 extern "C" bool lte_init() {
 	ESP_LOGI(TAG, "WalterModem http example v1.0.0");

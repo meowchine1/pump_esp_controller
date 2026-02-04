@@ -676,8 +676,9 @@ void ElongStopted(void) {
 	} else {
 		http_send_pump_telemetry();
 	}*/
-	send_event_to_queue(INTERNET_STATE_SEND_TELEMETRY);
+	 
 	logger_write();
+	send_event_to_queue(INTERNET_STATE_SEND_TELEMETRY);
 
 	ESP_LOGD(LOG_TAG, "%d %d %d %d %.2f %d %d %d %d %d",
 			 temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV,

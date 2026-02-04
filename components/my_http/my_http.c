@@ -236,6 +236,10 @@ bool http_send_pump_telemetry(void) {
 		return false;
 	}
 	get_http_pump_data(body, URL_BUF_LEN);*/
+	
+	// dont use telemetry record
+	char  pump_data[256];
+	nvs_read_unsent_pump_data(pump_data);
 	ESP_LOGI(TAG, "HTTP body: %s", telemetry_record);
 	esp_http_client_set_post_field(client, telemetry_record,
 								   strlen(telemetry_record));
