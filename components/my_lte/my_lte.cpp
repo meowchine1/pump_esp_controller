@@ -68,6 +68,8 @@
 #include "my_lte.h"
 // #include "my_nvs.h"
 #include "wifi_types.h"
+#include "logger.h"
+ 
 #define URL_BUF_LEN 256
 // enum OTA_Server_return_t lte_check_server_for_update(void);
 bool lte_send_pump_telemetry(void);
@@ -155,10 +157,10 @@ uint16_t counter = 0;
  *
  * @return True when connected, False otherwise
  */
- uint8_t lte_state = 0;
+uint8_t lte_state = 0;
 bool lteConnected(void) {
 	WalterModemNetworkRegState regState = modem.getNetworkRegState();
-	lte_state = (uint8_t) regState;
+	lte_state = (uint8_t)regState;
 	return (regState == WALTER_MODEM_NETWORK_REG_REGISTERED_HOME ||
 			regState == WALTER_MODEM_NETWORK_REG_REGISTERED_ROAMING);
 }
@@ -221,7 +223,7 @@ bool lteConnect(void) {
 }
 
 #define CTBUF_SIZE 32
-#define RESPBUF_SIZE 1024 
+#define RESPBUF_SIZE 1024
 bool lte_get_all_server_data(server_data_t *server_data) {
 
 	if (!server_data) {
@@ -405,24 +407,33 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 	return ok;
 }
 
- 
-extern char telemetry_record[256];
+//extern esp_err_t logger_get_record(char *data, size_t len); 
+extern EXT_RAM_BSS_ATTR char pump_data[256];
 bool lte_send_pump_telemetry(void) {
 	WalterModemRsp *rsp = new WalterModemRsp(); // нули автоматически
 	char *ctbuf = new char[32]();				// нули
-	uint8_t *respBuf = new uint8_t[256](); // нули
- 
- 
- 	// dont use telemetry record
-	char  pump_data[256]; 
-	nvs_read_unsent_pump_data(pump_data);
-	
-	ESP_LOGI(TAG, "HTTP body: %s", telemetry_record);
+	uint8_t *respBuf = new uint8_t[256]();		// нули
+
+	// dont use telemetry record
+	const size_t len  = 256;
+	//char pump_data[256];
+
+	esp_err_t err = logger_get_record(pump_data, len);
+
+	if (err != ESP_OK) {
+		ESP_LOGI(TAG, "no new data");
+		delete rsp;
+		delete[] ctbuf;
+		delete[] respBuf;
+		return false;
+	}
+	ESP_LOGI(TAG, "HTTP body: %s", pump_data);
 
 	// Отправляем POST
-	bool ok = modem.httpSend(THINGSBOARD_PROFILE,			  // ID профиля
-							 token,							  // путь
-							 (uint8_t *)telemetry_record, strlen(telemetry_record),	  // тело запроса
+	bool ok = modem.httpSend(THINGSBOARD_PROFILE, // ID профиля
+							 token,				  // путь
+							 (uint8_t *)pump_data,
+							 strlen(pump_data),		  // тело запроса
 							 WALTER_MODEM_HTTP_SEND_CMD_POST, // тип POST
 							 WALTER_MODEM_HTTP_POST_PARAM_JSON, ctbuf,
 							 32,				// буфер для content-type
@@ -431,7 +442,7 @@ bool lte_send_pump_telemetry(void) {
 
 	if (!ok) {
 		ESP_LOGE(TAG, "POST %s failed (httpSend)", token);
-		//heap_caps_free(body);
+		// heap_caps_free(body);
 		delete rsp;
 		delete[] ctbuf;
 		delete[] respBuf;
@@ -444,23 +455,22 @@ bool lte_send_pump_telemetry(void) {
 
 	short attempts = 50;
 	while (attempts--) {
-		if (modem.httpDidRing(THINGSBOARD_PROFILE, respBuf,
-							  256, rsp)) {
+		if (modem.httpDidRing(THINGSBOARD_PROFILE, respBuf, 256, rsp)) {
 			ESP_LOGI(TAG, "status code: %d", rsp->data.httpResponse.httpStatus);
 			ESP_LOGI(TAG, "content type: %s", ctbuf);
 			ESP_LOGI(TAG, "response2: %s", respBuf);
 
-			//heap_caps_free(body);
+			// heap_caps_free(body);
 			delete rsp;
 			delete[] ctbuf;
 			delete[] respBuf;
-			return true;
+			return true; // временное решение
 		}
 		vTaskDelay(pdMS_TO_TICKS(100));
 	}
 
 	// ESP_LOGW(TAG, "POST %s no response", token);
-	//heap_caps_free(body);
+	// heap_caps_free(body);
 	delete rsp;
 	delete[] ctbuf;
 	delete[] respBuf;
@@ -481,13 +491,13 @@ bool lte_check_server_updates(bool *ota_state) {
 		// QUERY_ERROR; WALTER_MODEM_STATE_BUSY,
 
 	} else {*/
-	
+
 	char url[128];
 	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_WALTER, mac_value);
 
 	int retries = 50; // ждем до 5 секунд
 	while (retries-- > 0) {
-		if (modem.httpQuery(PYTHON_SERVER_PROFILE, url ,
+		if (modem.httpQuery(PYTHON_SERVER_PROFILE, url,
 							WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1,
 							nullptr, &rsp)) {
 			// команда принята
@@ -544,8 +554,6 @@ bool lte_check_server_updates(bool *ota_state) {
 	return ret;
 }
 
-
-
 extern "C" bool lte_init() {
 	ESP_LOGI(TAG, "WalterModem http example v1.0.0");
 	esp_read_mac(dataBuf, ESP_MAC_WIFI_STA);
@@ -569,8 +577,7 @@ extern "C" bool lte_init() {
 	ESP_LOGI(TAG,
 			 "PYTHON_HOST=%s\tPYTHON_PORT=%u\t"
 			 "THINGSBOARD_HOST=%s\tTHINGSBOARD_PORT=%u",
-			 PYTHON_HOST, PYTHON_PORT, THINGSBOARD_HOST,
-			 THINGSBOARD_PORT);
+			 PYTHON_HOST, PYTHON_PORT, THINGSBOARD_HOST, THINGSBOARD_PORT);
 
 	if (!modem.httpConfigProfile(PYTHON_SERVER_PROFILE, PYTHON_HOST,
 								 PYTHON_PORT)) {

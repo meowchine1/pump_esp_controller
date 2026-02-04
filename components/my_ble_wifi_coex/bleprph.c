@@ -41,7 +41,7 @@
 #include "lwip/sys.h"
 #include "networkInterface.h"
 
-// #include "../../main/logger.h"
+#include "logger.h"
 #include "nvc.h"
 #include "ping/ping_sock.h"
 #include "pump_data.h"
@@ -866,6 +866,9 @@ void read_server_data_task(void *args) {
 	vTaskDelete(NULL);
 }
 
+EXT_RAM_BSS_ATTR char pump_data[256];
+extern esp_err_t logger_increase_send_record_index();
+extern bool exist_unsended_records(void);
 void internet_task(void *args) {
 	vTaskDelay(pdMS_TO_TICKS(1000));
 
@@ -897,6 +900,7 @@ void internet_task(void *args) {
 					ESP_LOGE(TAG, "Failed send telemetry");
 
 				} else {
+					logger_increase_send_record_index();
 					ESP_LOGI(TAG, "Successfully sent telemetry");
 				}
 				telemetry_waiting = false;
@@ -939,36 +943,27 @@ void internet_task(void *args) {
 				break;
 			}
 		}
-		// try send again unsuccessfull telemetry messages
-		/* if (nvs_log_get_telemetry()){
 
-			 if (walter_mode) {
-				 is_lte_connected = lteConnected();
-				 ESP_LOGI(TAG, "is_lte_connected = %d lte_state=%d",
-		   is_lte_connected, lte_state);
-			if (is_lte_connected){
-				   lte_print_failed_pump_telemetry();
-				   lte_send_failed_pump_telemetry();
-			   }
-
-			// если волтер не подключен то я не знаю
-		}
-		else {
-			for (uint8_t i=0; i<3;i++){
-			if (reconnect_esp_wifi()){break;}
-			}
-			for (uint8_t i=0; i < 5; i++){
-				if (wifi_connected){break}
-				VTaskDelay(100);
-			}
-			if (wifi_connected){
-				http_send_failed_pump_telemetry();
+		timeout = 5;
+		while (exist_unsended_records() && timeout > 0) {
+			if (walter_mode) {
+				ret = lte_send_pump_telemetry();
+			} else if (wifi_connected) {
+				ret = http_send_pump_telemetry();
 			}
 
+			if (!ret) {
+				timeout--;
+			} else {
+
+				logger_increase_send_record_index();
+			}
 		}
 
-			check_internet();
-		}*/
+		if (timeout <= 0) {
+			// fix_internet();
+			ESP_LOGE(TAG, "Try to reconnect");
+		}
 	}
 
 	vTaskDelete(NULL);

@@ -202,7 +202,8 @@ esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 	return ESP_OK;
 }
 
-extern char telemetry_record[256];
+extern EXT_RAM_BSS_ATTR char pump_data[256];
+//extern esp_err_t logger_get_record(char *data, size_t len); 
 bool http_send_pump_telemetry(void) {
 	char response[256] = {0};
 	bool ret = false;
@@ -225,26 +226,21 @@ bool http_send_pump_telemetry(void) {
 	}
 
 	esp_http_client_set_header(client, "Content-Type", "application/json");
-	/*
-		char body[150];
-	*/
-	/*char *body = (char *)heap_caps_malloc(URL_BUF_LEN,
-										  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-
-	if (!body) {
-		ESP_LOGE("HTTP", "No PSRAM for payload");
+ 
+	const size_t len = 256;
+	//char pump_data[256];
+	esp_err_t err = logger_get_record(pump_data, len);
+	if (err != ESP_OK) {
+		ESP_LOGI(TAG, "no new data");
+		esp_http_client_cleanup(client);
 		return false;
 	}
-	get_http_pump_data(body, URL_BUF_LEN);*/
-	
-	// dont use telemetry record
-	char  pump_data[256];
-	nvs_read_unsent_pump_data(pump_data);
-	ESP_LOGI(TAG, "HTTP body: %s", telemetry_record);
-	esp_http_client_set_post_field(client, telemetry_record,
-								   strlen(telemetry_record));
+	ESP_LOGI(TAG, "HTTP body: %s", pump_data);
 
-	esp_err_t err = esp_http_client_perform(client);
+	esp_http_client_set_post_field(client, pump_data,
+								   strlen(pump_data));
+
+	err = esp_http_client_perform(client);
 	if (err == ESP_OK) {
 		ESP_LOGI(TAG, "HTTP Status = %d",
 				 esp_http_client_get_status_code(client));
