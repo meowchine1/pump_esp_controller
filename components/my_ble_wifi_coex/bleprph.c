@@ -47,10 +47,10 @@
 #include <stdbool.h>
 #include <string.h>
 
-#include "my_nvs_rename.h"
 #include "gatt_svr.h"
 #include "my_http.h"
 #include "my_lte.h"
+#include "my_nvs_rename.h"
 
 #include "freertos/queue.h"
 
@@ -945,6 +945,13 @@ void internet_task(void *args) {
 		}
 
 		timeout = 5;
+
+		if (exist_unsended_records()) {
+			ESP_LOGI(TAG, "Pump records exist");
+		} else {
+			ESP_LOGI(TAG, "No pump records");
+		}
+
 		while (exist_unsended_records() && timeout > 0) {
 			if (walter_mode) {
 				ret = lte_send_pump_telemetry();
