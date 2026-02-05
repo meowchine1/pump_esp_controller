@@ -4,8 +4,9 @@
  *  Created on: 5 авг. 2025 г.
  *      Author: katev
  */
+#include "my_nvs_rename.h"
+
 #include <stdint.h>
-#include "nvc.h"
 #include "esp_log.h" 
 #include "nvs_flash.h"
  

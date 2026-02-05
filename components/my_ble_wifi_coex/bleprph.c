@@ -42,12 +42,12 @@
 #include "networkInterface.h"
 
 #include "logger.h"
-#include "nvc.h"
 #include "ping/ping_sock.h"
 #include "pump_data.h"
 #include <stdbool.h>
 #include <string.h>
 
+#include "my_nvs_rename.h"
 #include "gatt_svr.h"
 #include "my_http.h"
 #include "my_lte.h"

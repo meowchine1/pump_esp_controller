@@ -6,8 +6,8 @@
  */
 #pragma once
 
-#ifndef COMPONENTS_NVC_NVC_H_
-#define COMPONENTS_NVC_NVC_H_
+#ifndef COMPONENTS_MY_NVS_RENAME_MY_NVS_RENAME_H_
+#define COMPONENTS_MY_NVS_RENAME_MY_NVS_RENAME_H_
 #include <stddef.h>
 #include <stdint.h>
 #include "esp_err.h"
@@ -19,4 +19,4 @@ void reset_all_nvs();
 int get_password_by_ssid(const char *ssid, char *password_out);
 void test_nvs_write_ONLY_FOR_TEST(void);
 esp_err_t write_server_data_to_nvc(server_data_t *server_data);
-#endif /* COMPONENTS_NVC_NVC_H_ */
+#endif /* COMPONENTS_MY_NVS_RENAME_MY_NVS_RENAME_H_ */

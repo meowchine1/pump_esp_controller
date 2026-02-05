@@ -1,5 +1,5 @@
 idf_component_register(
-		SRCS   "nvc.c"
+		SRCS   "my_nvs_rename.c"
 		INCLUDE_DIRS "."
 		REQUIRES nvs_flash common_types
 	 

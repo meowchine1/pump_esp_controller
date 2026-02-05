@@ -15,6 +15,7 @@
 #include "esp_mac.h"
 #include "esp_spiffs.h"
 #include "mbedtls/sha256.h"
+#include "logger.h"
 
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT BIT1
