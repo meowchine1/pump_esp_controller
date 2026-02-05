@@ -13,7 +13,7 @@
 
 #include "pump_data.h"
 
-#define NVS_STORAGE_NAMESPACE "storage"
+#define NVS_STORAGE_NAMESPACE "nvs"
 static const char *TAG = "DISP";
 static const char *TAG_CALIB = "CALIB";
 static const char *TAG_BTN_EVNT = "BTN_EVNT";

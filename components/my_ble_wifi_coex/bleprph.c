@@ -857,6 +857,10 @@ void read_server_data_task(void *args) {
 		}
 		 */
 
+		 logger_write();
+		//send_event_to_queue(INTERNET_STATE_SEND_TELEMETRY);
+		vTaskDelay(pdMS_TO_TICKS(5000));
+
 		if (!ota_waiting && !telemetry_waiting) {
 			send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
 		}
@@ -945,13 +949,7 @@ void internet_task(void *args) {
 		}
 
 		timeout = 5;
-
-		if (exist_unsended_records()) {
-			ESP_LOGI(TAG, "Pump records exist");
-		} else {
-			ESP_LOGI(TAG, "No pump records");
-		}
-
+		telemetry_waiting = true; 
 		while (exist_unsended_records() && timeout > 0) {
 			if (walter_mode) {
 				ret = lte_send_pump_telemetry();
@@ -965,12 +963,16 @@ void internet_task(void *args) {
 
 				logger_increase_send_record_index();
 			}
+			vTaskDelay(100);
 		}
 
 		if (timeout <= 0) {
 			// fix_internet();
 			ESP_LOGE(TAG, "Try to reconnect");
 		}
+
+		 
+		telemetry_waiting = false;
 	}
 
 	vTaskDelete(NULL);
