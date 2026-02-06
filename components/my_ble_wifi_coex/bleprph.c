@@ -856,10 +856,11 @@ void read_server_data_task(void *args) {
 		is_lte_connected, lte_state);
 		}
 		 */
-
-		 logger_write();
-		send_event_to_queue(INTERNET_STATE_SEND_TELEMETRY);
-		vTaskDelay(pdMS_TO_TICKS(5000));
+		/*if (!ota_waiting && !telemetry_waiting) {
+			logger_write();
+			send_event_to_queue(INTERNET_STATE_SEND_TELEMETRY);
+			vTaskDelay(pdMS_TO_TICKS(8000));
+		}*/
 
 		if (!ota_waiting && !telemetry_waiting) {
 			send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
@@ -880,6 +881,7 @@ void internet_task(void *args) {
 	int8_t timeout;
 	bool ret = false;
 	Internet_state_t event;
+	logger_nvs_reset_indices(); // delete
 
 	init_internet();
 
@@ -948,8 +950,8 @@ void internet_task(void *args) {
 			}
 		}
 
-		timeout = 5;
-		telemetry_waiting = true; 
+		/*timeout = 5;
+		telemetry_waiting = true;
 		if (exist_unsended_records() && timeout > 0) {
 			if (walter_mode) {
 				ret = lte_send_pump_telemetry();
@@ -971,8 +973,7 @@ void internet_task(void *args) {
 			ESP_LOGE(TAG, "Try to reconnect");
 		}
 
-		 
-		telemetry_waiting = false;
+		telemetry_waiting = false;*/
 	}
 
 	vTaskDelete(NULL);
