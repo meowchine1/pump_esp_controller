@@ -858,7 +858,7 @@ void read_server_data_task(void *args) {
 		 */
 
 		 logger_write();
-		//send_event_to_queue(INTERNET_STATE_SEND_TELEMETRY);
+		send_event_to_queue(INTERNET_STATE_SEND_TELEMETRY);
 		vTaskDelay(pdMS_TO_TICKS(5000));
 
 		if (!ota_waiting && !telemetry_waiting) {
@@ -950,7 +950,7 @@ void internet_task(void *args) {
 
 		timeout = 5;
 		telemetry_waiting = true; 
-		while (exist_unsended_records() && timeout > 0) {
+		if (exist_unsended_records() && timeout > 0) {
 			if (walter_mode) {
 				ret = lte_send_pump_telemetry();
 			} else if (wifi_connected) {
