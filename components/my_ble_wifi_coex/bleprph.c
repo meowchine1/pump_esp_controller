@@ -842,25 +842,10 @@ bool is_lte_connected = false;
 extern uint8_t lte_state;
 void read_server_data_task(void *args) {
 
-	/*if (walter_mode) {
-			is_lte_connected = lteConnected();
-			 ESP_LOGI(TAG, "is_lte_connected = %d lte_state=%d",
-	   is_lte_connected, lte_state);
-		}*/
-
-	vTaskDelay(pdMS_TO_TICKS(10000));
+	if (walter_mode) {
+		vTaskDelay(pdMS_TO_TICKS(10000));
+	}
 	while (1) {
-		/*if (walter_mode) {
-			is_lte_connected = lteConnected();
-			 ESP_LOGI(TAG, "is_lte_connected = %d lte_state=%d",
-		is_lte_connected, lte_state);
-		}
-		 */
-		/*if (!ota_waiting && !telemetry_waiting) {
-			logger_write();
-			send_event_to_queue(INTERNET_STATE_SEND_TELEMETRY);
-			vTaskDelay(pdMS_TO_TICKS(8000));
-		}*/
 
 		if (!ota_waiting && !telemetry_waiting) {
 			send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
@@ -881,7 +866,6 @@ void internet_task(void *args) {
 	int8_t timeout;
 	bool ret = false;
 	Internet_state_t event;
-	logger_nvs_reset_indices(); // delete
 
 	init_internet();
 
@@ -893,23 +877,27 @@ void internet_task(void *args) {
 
 			switch (event) {
 			case INTERNET_STATE_SEND_TELEMETRY:
-				telemetry_waiting = true;
-				ESP_LOGI(TAG, "Sending telemetry...");
-				ret = false;
-				if (walter_mode) {
-					ret = lte_send_pump_telemetry();
-				} else if (wifi_connected) {
-					ret = http_send_pump_telemetry();
-				}
 
-				if (!ret) {
-					ESP_LOGE(TAG, "Failed send telemetry");
+				if (exist_unsended_records()) {
 
-				} else {
-					logger_increase_send_record_index();
-					ESP_LOGI(TAG, "Successfully sent telemetry");
+					telemetry_waiting = true;
+					ESP_LOGI(TAG, "Sending telemetry...");
+					ret = false;
+					if (walter_mode) {
+						ret = lte_send_pump_telemetry();
+					} else if (wifi_connected) {
+						ret = http_send_pump_telemetry();
+					}
+
+					if (!ret) {
+						ESP_LOGE(TAG, "Failed send telemetry");
+
+					} else {
+						logger_increase_send_record_index();
+						ESP_LOGI(TAG, "Successfully sent telemetry");
+					}
+					telemetry_waiting = false;
 				}
-				telemetry_waiting = false;
 				break;
 
 			case INTERNET_STATE_CHECK_SERVER_UPDATES:
@@ -947,33 +935,40 @@ void internet_task(void *args) {
 					ota_waiting = false;
 				}
 				break;
+
+			case INTERNET_STATE_FIX_CONNECTION:
+
+				//
+				break;
 			}
-		}
+		} else {
 
-		/*timeout = 5;
-		telemetry_waiting = true;
-		if (exist_unsended_records() && timeout > 0) {
-			if (walter_mode) {
-				ret = lte_send_pump_telemetry();
-			} else if (wifi_connected) {
-				ret = http_send_pump_telemetry();
+			timeout = 5;
+			telemetry_waiting = true;
+			while (exist_unsended_records() && timeout > 0) {
+				if (walter_mode) {
+					ret = lte_send_pump_telemetry();
+				} else if (wifi_connected) {
+					ret = http_send_pump_telemetry();
+				}
+
+				if (!ret) {
+					timeout--;
+				} else {
+
+					logger_increase_send_record_index();
+				}
+				vTaskDelay(100);
 			}
 
-			if (!ret) {
-				timeout--;
-			} else {
-
-				logger_increase_send_record_index();
+			if (timeout <= 0) {
+				// fix_internet();
+				send_event_to_queue(INTERNET_STATE_FIX_CONNECTION);
+				ESP_LOGE(TAG, "INTERNET_STATE_FIX_CONNECTION");
 			}
-			vTaskDelay(100);
-		}
 
-		if (timeout <= 0) {
-			// fix_internet();
-			ESP_LOGE(TAG, "Try to reconnect");
+			telemetry_waiting = false;
 		}
-
-		telemetry_waiting = false;*/
 	}
 
 	vTaskDelete(NULL);
@@ -1020,6 +1015,6 @@ void ble_wifi_coex_init() {
 
 	xTaskCreate(internet_task, "internet_task", 6144, NULL, 0, NULL);
 
-	/*xTaskCreate(read_server_data_task, "read_server_data_task", 4096, NULL, 0,
-				NULL);*/
+	/*xTaskCreate(read_server_data_task, "read_server_data_task", 4096,
+	   NULL, 0, NULL);*/
 }
