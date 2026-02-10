@@ -148,10 +148,10 @@ void wifi_disp(uint8_t wifi_lte_state)
         wifi_lte_state ? LV_OPA_TRANSP : LV_OPA_COVER,
         LV_PART_MAIN | LV_STATE_ANY);
 
-    /*lv_obj_set_style_radius(
+    lv_obj_set_style_radius(
         ui_btnSettingsWiFi,
         20,
-        LV_PART_MAIN | LV_STATE_ANY);*/
+        LV_PART_MAIN | LV_STATE_ANY);
 }
 
 
@@ -335,10 +335,10 @@ static void ui_update_callback(void *user_data) {
 	    (wifi_connected & 1) |
 	    ((is_lte_connected & 1) << 1);
 	
-	//if (wifi_state != new_state) {
+	if (wifi_state != new_state) {
 	    wifi_state = new_state;
 	    wifi_disp(wifi_state);
-	//}
+	}
 
 	// Обновление времени
 	static int32_t last_time_in_tens = -1;
