@@ -53,7 +53,7 @@
 #include "my_nvs_rename.h"
 
 #include "freertos/queue.h"
-
+#include "..\..\main\disp_proc.h"
 QueueHandle_t internet_event_queue;
 // #include "wifi_types.h"
 /*
@@ -103,7 +103,7 @@ EventGroupHandle_t s_wifi_event_group;
 static const char *TAG = "wifi_prph_coex";
 static int s_retry_num = 0;
 
-bool wifi_connected = false;
+//bool wifi_connected = false;
 bool telemetry_waiting = false;
 bool ota_waiting = false;
 EXT_RAM_BSS_ATTR static server_data_t server_data;
@@ -191,7 +191,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			} else {
 				ESP_LOGE(TAG, "Max retries reached. Setting FAIL bit.");
 				xEventGroupSetBits(s_wifi_event_group, WIFI_FAIL_BIT);
-				wifi_connected = false;
+				ui_data.button_state &= ~wifi_connected;
 			}
 			break;
 		case WIFI_EVENT_HOME_CHANNEL_CHANGE:
@@ -207,7 +207,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			break;
 		}
 	} else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
-		wifi_connected = true;
+		ui_data.button_state |= wifi_connected;
 		ip_event_got_ip_t *event = (ip_event_got_ip_t *)event_data;
 		ESP_LOGI(TAG, "Got IP Address: " IPSTR, IP2STR(&event->ip_info.ip));
 		s_retry_num = 0;
@@ -811,7 +811,7 @@ void internet_event_queue_init(size_t queue_length) {
 		}
 	}
 }
-bool is_lte_connected = false;
+//bool is_lte_connected = false;
 extern uint8_t lte_state;
 
 
@@ -824,7 +824,7 @@ void init_internet() {
 			ESP_LOGE(TAG, "lte_init failed, switch to wifi sta");
 		} else {
 			ESP_LOGI(TAG, "lte_init successed");
-			 is_lte_connected = true;
+			ui_data.button_state |= lte_connected; // Бит для LTE выставляем в 1
 			ret = false;
 			timeout = 10;
 			while (!ret && timeout-- > 0) {
@@ -855,8 +855,10 @@ void read_server_data_task(void *args) {
 			send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
 		}
 		vTaskDelay(pdMS_TO_TICKS(5000));
-		
-		is_lte_connected = lteConnected();
+
+		ui_data.button_state = // Принимает значение от lteConnected() в бите lte_connected
+	    (ui_data.button_state & ~lte_connected) |
+	    (lteConnected() ? lte_connected : 0);
 	}
 
 	vTaskDelete(NULL);

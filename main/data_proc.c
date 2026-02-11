@@ -85,7 +85,7 @@ extern bool command_pending;
 extern uint16_t pending_command;
 // extern int run_internet_task(void);
 void utc_update(uint32_t UnixTime);
-extern bool is_lte_connected;
+//extern bool is_lte_connected;
 uint8_t new_state = 0;
 // static const char *LOG_TAG1 = "presstest";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit
@@ -110,7 +110,7 @@ uint32_t color = 0;
 
 EXT_RAM_BSS_ATTR UiData_t ui_data; // shared data
 EXT_RAM_BSS_ATTR UiData_t temp;	  // as buffer
-extern bool wifi_connected;
+//extern bool wifi_connected;
 static volatile bool ui_data_ready = false;
 // static volatile bool ui_btn_ready = false;
 void wifi_disp_(uint8_t wifi_lte_state)
@@ -330,12 +330,10 @@ static void ui_update_callback(void *user_data) {
 	}
 
 	// WiFi Status
-//	static uint8_t wifi_state = 0;
 
-	 new_state =
-	    (wifi_connected & 1) |
-	    ((is_lte_connected & 1) << 1);
-	
+	new_state = // Принимает биты WiFi и LTE состояний подключения
+    ((ui_data.button_state >> 8) & 0x03);	
+    
 	//if (wifi_state != new_state) {
 	    wifi_state = new_state;
 	    wifi_disp(wifi_state);

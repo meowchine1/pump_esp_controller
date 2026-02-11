@@ -32,4 +32,6 @@ typedef struct {
     uint16_t button_state;
 } UiData_t;
 
+extern UiData_t ui_data;
+
 #endif /* COMPONENTS_MY_BLE_WIFI_COEX_PUMP_DATA_H_ */
