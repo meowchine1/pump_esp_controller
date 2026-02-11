@@ -86,6 +86,7 @@ extern uint16_t pending_command;
 // extern int run_internet_task(void);
 void utc_update(uint32_t UnixTime);
 extern bool is_lte_connected;
+uint8_t new_state = 0;
 // static const char *LOG_TAG1 = "presstest";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit
 	return (*C * 9 / 5) + 32;
@@ -135,23 +136,23 @@ void wifi_disp(uint8_t wifi_lte_state)
         ((wifi_lte_state & 0x01) ? 0x0000FF : 0) |   // WiFi → синий
         ((wifi_lte_state & 0x02) ? 0x00FF00 : 0);    // LTE  → зелёный
         
-	sprintf(str, "%06X", (int)wifi_lte_state);
+	sprintf(str, "%06X", (int)color);
 	lv_label_set_text(ui_Label6, str);
 	
     lv_obj_set_style_bg_color(
         ui_btnSettingsWiFi,
         lv_color_hex(color),
-        LV_PART_MAIN | LV_STATE_ANY);
+        0);
 
     lv_obj_set_style_bg_opa(
         ui_btnSettingsWiFi,
-        wifi_lte_state ? LV_OPA_TRANSP : LV_OPA_COVER,
-        LV_PART_MAIN | LV_STATE_ANY);
+        wifi_lte_state ? LV_OPA_COVER : LV_OPA_TRANSP,
+        0);
 
     lv_obj_set_style_radius(
         ui_btnSettingsWiFi,
         20,
-        LV_PART_MAIN | LV_STATE_ANY);
+        0);
 }
 
 
@@ -331,14 +332,14 @@ static void ui_update_callback(void *user_data) {
 	// WiFi Status
 //	static uint8_t wifi_state = 0;
 
-	uint8_t new_state =
+	 new_state =
 	    (wifi_connected & 1) |
 	    ((is_lte_connected & 1) << 1);
 	
-	if (wifi_state != new_state) {
+	//if (wifi_state != new_state) {
 	    wifi_state = new_state;
 	    wifi_disp(wifi_state);
-	}
+	//}
 
 	// Обновление времени
 	static int32_t last_time_in_tens = -1;

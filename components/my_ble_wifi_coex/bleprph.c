@@ -811,6 +811,9 @@ void internet_event_queue_init(size_t queue_length) {
 		}
 	}
 }
+bool is_lte_connected = false;
+extern uint8_t lte_state;
+
 
 void init_internet() {
 	bool ret = false;
@@ -821,6 +824,7 @@ void init_internet() {
 			ESP_LOGE(TAG, "lte_init failed, switch to wifi sta");
 		} else {
 			ESP_LOGI(TAG, "lte_init successed");
+			 is_lte_connected = true;
 			ret = false;
 			timeout = 10;
 			while (!ret && timeout-- > 0) {
@@ -838,19 +842,21 @@ void init_internet() {
 		wifi_init_sta();
 	}
 }
-bool is_lte_connected = false;
-extern uint8_t lte_state;
+ 
+ extern uint8_t new_state;
 void read_server_data_task(void *args) {
 
 	if (walter_mode) {
 		vTaskDelay(pdMS_TO_TICKS(10000));
 	}
 	while (1) {
-
+		ESP_LOGI(TAG, "internet state = %d",new_state);
 		if (!ota_waiting && !telemetry_waiting) {
 			send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
 		}
 		vTaskDelay(pdMS_TO_TICKS(5000));
+		
+		is_lte_connected = lteConnected();
 	}
 
 	vTaskDelete(NULL);
@@ -938,7 +944,7 @@ void internet_task(void *args) {
 
 			case INTERNET_STATE_FIX_CONNECTION:
 
-				//
+				// lteConnect();
 				break;
 			}
 		} else {
