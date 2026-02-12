@@ -456,7 +456,9 @@ void dataProc(void) {
 				ESP_LOGD("TIME", "Time Error");
 			}
 		}
+		uint16_t button_temp = ui_data.button_state & (wifi_connected | lte_connected);
 		ui_data = temp;
+		ui_data.button_state |= button_temp;
 		ui_data_ready = true;
 
 		send_ble_UIdata(); // Send ble telemetry 
