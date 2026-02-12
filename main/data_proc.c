@@ -86,7 +86,7 @@ extern uint16_t pending_command;
 // extern int run_internet_task(void);
 void utc_update(uint32_t UnixTime);
 //extern bool is_lte_connected;
-uint8_t new_state = 0;
+//uint8_t new_state = 0;
 // static const char *LOG_TAG1 = "presstest";
 int32_t CtoF(int32_t *C) { // celsius to fahrenheit
 	return (*C * 9 / 5) + 32;
@@ -98,7 +98,7 @@ void RetractStarted(void);
 void RetractStopted(void);
 bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time, char *out,
 									size_t out_size, bool use_local);
-static uint8_t wifi_state = 0;
+//static uint8_t wifi_state = 0;
 uint32_t color = 0;
 // lv_chart_series_t *pressure_series;
 // lv_chart_series_t *linear_series;
@@ -331,12 +331,13 @@ static void ui_update_callback(void *user_data) {
 
 	// WiFi Status
 
-	new_state = // Принимает биты WiFi и LTE состояний подключения
-    ((ui_data.button_state >> 8) & 0x03);	
+	//new_state = // Принимает биты WiFi и LTE состояний подключения
+    //((ui_data.button_state >> 8) & 0x03);
+     	
     
 	//if (wifi_state != new_state) {
-	    wifi_state = new_state;
-	    wifi_disp(wifi_state);
+	//    wifi_state = new_state;
+	    wifi_disp(((ui_data.button_state >> 8) & 0x03));
 	//}
 
 	// Обновление времени

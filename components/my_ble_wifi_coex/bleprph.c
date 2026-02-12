@@ -842,14 +842,14 @@ void init_internet() {
 	}
 }
  
- extern uint8_t new_state;
+ //extern uint8_t new_state;
 void read_server_data_task(void *args) {
 
 	if (walter_mode) {
 		vTaskDelay(pdMS_TO_TICKS(10000));
 	}
 	while (1) {
-		ESP_LOGI(TAG, "internet state = %d",new_state);
+		ESP_LOGI(TAG, "internet state %d", ui_data.button_state);
 		if (!ota_waiting && !telemetry_waiting) {
 			send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
 		}
