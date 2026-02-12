@@ -856,9 +856,12 @@ void read_server_data_task(void *args) {
 		}
 		vTaskDelay(pdMS_TO_TICKS(5000));
 
-		ui_data.button_state = // Принимает значение от lteConnected() в бите lte_connected
-	    (ui_data.button_state & ~lte_connected) |
-	    (lteConnected() ? lte_connected : 0);
+		// Принимает значение от lteConnected() в бите lte_connected
+		if (lteConnected()) {
+			ui_data.button_state |= lte_connected; // установить бит
+		} else {
+			ui_data.button_state &= ~lte_connected; // очистить бит
+		}
 	}
 
 	vTaskDelete(NULL);
