@@ -191,7 +191,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			} else {
 				ESP_LOGE(TAG, "Max retries reached. Setting FAIL bit.");
 				xEventGroupSetBits(s_wifi_event_group, WIFI_FAIL_BIT);
-				ui_data.button_state &= ~wifi_connected;
+				ui_data.button_state &= ~wifi_connected; // = false
 			}
 			break;
 		case WIFI_EVENT_HOME_CHANNEL_CHANGE:
@@ -207,7 +207,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			break;
 		}
 	} else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
-		ui_data.button_state |= wifi_connected;
+		ui_data.button_state |= wifi_connected; // = true
 		ip_event_got_ip_t *event = (ip_event_got_ip_t *)event_data;
 		ESP_LOGI(TAG, "Got IP Address: " IPSTR, IP2STR(&event->ip_info.ip));
 		s_retry_num = 0;
@@ -893,7 +893,7 @@ void internet_task(void *args) {
 					ret = false;
 					if (walter_mode) {
 						ret = lte_send_pump_telemetry();
-					} else if (wifi_connected) {
+					} else if ((ui_data.button_state & wifi_connected) != 0) {
 						ret = http_send_pump_telemetry();
 					}
 
@@ -919,15 +919,15 @@ void internet_task(void *args) {
 					ota_waiting = true;
 					ESP_LOGI(TAG, "Start OTA");
 
-					if (walter_mode && !wifi_connected) {
+					if (walter_mode && !(ui_data.button_state & wifi_connected)) {
 						wifi_init_sta();
 						timeout = 100;
-						while (!wifi_connected && timeout-- > 0) {
+						while (!(ui_data.button_state & wifi_connected) && timeout-- > 0) {
 							vTaskDelay(pdMS_TO_TICKS(500));
 						}
 					}
 
-					if (!wifi_connected) {
+					if ((ui_data.button_state & wifi_connected) == 0) {
 						ESP_LOGE(TAG, "Wifi init failed");
 						ota_state = false;
 						break;
@@ -956,7 +956,7 @@ void internet_task(void *args) {
 			while (exist_unsended_records() && timeout > 0) {
 				if (walter_mode) {
 					ret = lte_send_pump_telemetry();
-				} else if (wifi_connected) {
+				} else if ((ui_data.button_state & wifi_connected) != 0) {
 					ret = http_send_pump_telemetry();
 				}
 
