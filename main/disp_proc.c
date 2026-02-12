@@ -29,7 +29,7 @@ extern aspep_t aspep_packet;
 //extern uint16_t CrossState;
 //extern uint16_t DispState;
 //extern uint16_t ButtonState;
-extern UiData_t ui_data;
+extern volatile UiData_t ui_data;
 extern uint16_t mc_reg_name;
 //extern uint16_t temp_pressure;
 uint8_t state_lvgl_screens = 0;

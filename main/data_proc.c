@@ -108,7 +108,7 @@ uint32_t color = 0;
 // LV_CHART_AXIS_SECONDARY_Y);; linear_series = lv_chart_add_series(ui_Chart1,
 // lv_color_hex(0x0C00FF), LV_CHART_AXIS_PRIMARY_Y);;
 
-EXT_RAM_BSS_ATTR UiData_t ui_data; // shared data
+EXT_RAM_BSS_ATTR volatile UiData_t ui_data; // shared data
 EXT_RAM_BSS_ATTR UiData_t temp;	  // as buffer
 //extern bool wifi_connected;
 static volatile bool ui_data_ready = false;

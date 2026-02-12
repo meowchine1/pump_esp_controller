@@ -792,8 +792,7 @@ void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count) {
 	}
 	return NULL; // совпадений нет
 }*/
-
-extern UiData_t ui_data;
+extern volatile UiData_t ui_data;
 void send_ble_UIdata() { // Многоклиентский Notify
 	send_pumpData_bleNotify(&ui_data);
 
