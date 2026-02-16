@@ -16,17 +16,28 @@
 #include "esp_log.h"
 
 // ====== Настройки GPIO ====== 
-/*
+/* ORBIC PCB
 GPIO_NUM_41 // CH_D
 GPIO_NUM_40 // CH_C
 GPIO_NUM_39 // CH_B
 GPIO_NUM_42 // CH_A
 */
 
-#define MY_GPIO_1  GPIO_NUM_41 // CH_D
-#define MY_GPIO_2  GPIO_NUM_40 // CH_C
-#define MY_GPIO_3  GPIO_NUM_39 // CH_B
-#define MY_GPIO_4  GPIO_NUM_42 // CH_A
+#if CONFIG_SPIRAM_MODE_QUAD   // плата WALTER с QSPI PSRAM
+
+#define REM_START  GPIO_NUM_42
+#define REM_ELONG  GPIO_NUM_40
+#define REM_RETRA  GPIO_NUM_39
+#define REM_RESRV  GPIO_NUM_41
+
+#else                        // плата ORBIC с OPI PSRAM
+
+#define REM_START  GPIO_NUM_42
+#define REM_ELONG  GPIO_NUM_40
+#define REM_RETRA  GPIO_NUM_41
+#define REM_RESRV  GPIO_NUM_39
+
+#endif
 
 static const char *TAG = "MY_GPIO";
 
@@ -51,22 +62,22 @@ static void gpio_task(void *arg) {
 			// Здесь можно добавить вашу логику обработки
 			if (level) {
 				switch (pin) {
-				case GPIO_NUM_42: // CH_A
+				case REM_START: // CH_A
 					//btn_event_handler(Touch_Motor);
 					send_command(MC_REG_CROSS_STATE, Touch_Motor);
 					break;
 
-				case GPIO_NUM_39: // CH_D
-					//btn_event_handler(Touch_Retract);
-					send_command(MC_REG_CROSS_STATE, Touch_Retract);
-					break;
-
-				case GPIO_NUM_40: // CH_C
+				case REM_ELONG: // CH_C
 					//btn_event_handler(Touch_Elong);
 					send_command(MC_REG_CROSS_STATE, Touch_Elong);
 					break;
 
-				case GPIO_NUM_41:
+				case REM_RETRA: // CH_D
+					//btn_event_handler(Touch_Retract);
+					send_command(MC_REG_CROSS_STATE, Touch_Retract);
+					break;
+
+				case REM_RESRV: // CH_B
 					// btn_event_handler(Touch_CaliMotor);
 					break;
 				default:
@@ -88,7 +99,7 @@ static void setup_gpio_interrupts(void)
         .pull_down_en = GPIO_PULLDOWN_DISABLE
     };
 
-    gpio_num_t pins[] = {MY_GPIO_1, MY_GPIO_2, MY_GPIO_3, MY_GPIO_4};
+    gpio_num_t pins[] = {REM_START, REM_ELONG, REM_RETRA, REM_RESRV};
     const size_t pin_count = sizeof(pins) / sizeof(pins[0]);
 
     for (size_t i = 0; i < pin_count; i++) {
