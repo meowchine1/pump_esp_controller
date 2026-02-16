@@ -23,6 +23,14 @@ GPIO_NUM_39 // CH_B
 GPIO_NUM_42 // CH_A
 */
 
+/*
+Программирование приемника:
+Режим 1
+Очистка - нажать на кнопку 8 раз для входа в программирование
+Выбор режима 1 - один раз нажать на кнопку и сразу нажать на любую кнопку пульта
+Привязка пульта прошла в момент нажатия кнопки на нем
+*/
+
 #if CONFIG_SPIRAM_MODE_QUAD   // плата WALTER с QSPI PSRAM
 
 #define REM_START  GPIO_NUM_42
@@ -32,10 +40,10 @@ GPIO_NUM_42 // CH_A
 
 #else                        // плата ORBIC с OPI PSRAM
 
-#define REM_START  GPIO_NUM_42
-#define REM_ELONG  GPIO_NUM_40
-#define REM_RETRA  GPIO_NUM_41
-#define REM_RESRV  GPIO_NUM_39
+#define REM_START  GPIO_NUM_41
+#define REM_ELONG  GPIO_NUM_39
+#define REM_RETRA  GPIO_NUM_42
+#define REM_RESRV  GPIO_NUM_40
 
 #endif
 
