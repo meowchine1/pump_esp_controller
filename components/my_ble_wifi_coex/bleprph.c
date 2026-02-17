@@ -257,7 +257,7 @@ void wifi_init_sta(void) {
 	ESP_LOGI(TAG, "wifi_init_sta finished.");
 
 	// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не блокировать
-	// xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
+	 xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
 }
 
 // отдельная функция для повторного подключения
@@ -857,7 +857,7 @@ void read_server_data_task(void *args) {
 		vTaskDelay(pdMS_TO_TICKS(5000));
 
 		// Принимает значение от lteConnected() в бите lte_connected
-		if (lteConnected()) {
+		if (walter_mode && lteConnected()) {
 			ui_data.button_state |= lte_connected; // установить бит
 		} else {
 			ui_data.button_state &= ~lte_connected; // очистить бит

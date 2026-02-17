@@ -47,8 +47,8 @@ extern const ble_uuid128_t uuid_button_state_ch; /*=
 extern uint16_t pump_data_conn_handle;
 /** GATT server. */
 #define GATT_SVR_SVC_ALERT_UUID 0x1811
-void send_pumpData_bleNotify(UiData_t *uidata);
-void send_pumpData_bleRead(UiData_t *uidata);
+void send_pumpData_bleNotify(volatile UiData_t *uidata);
+void send_pumpData_bleRead(volatile UiData_t *uidata);
 void gatt_svr_register_cb(struct ble_gatt_register_ctxt *ctxt, void *arg);
 int gatt_svr_init(void);
 void ble_button_callback(uint16_t  button_state);

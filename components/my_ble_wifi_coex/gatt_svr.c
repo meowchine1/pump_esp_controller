@@ -142,8 +142,14 @@ static int gatt_svr_chr_access_cccd(uint16_t conn_handle, uint16_t attr_handle,
 	return BLE_ATT_ERR_UNLIKELY;
 }
 
-void send_pumpData_bleRead(UiData_t *uidata) {
-	memcpy(&global_pump_data, uidata, sizeof(UiData_t));
+static portMUX_TYPE my_spinlock = portMUX_INITIALIZER_UNLOCKED;
+void send_pumpData_bleRead(volatile UiData_t *uidata) {
+	//memcpy(&global_pump_data, uidata, sizeof(UiData_t));
+	// Если копируете из волатильной структуры в глобальную
+	portENTER_CRITICAL_SAFE(&my_spinlock); 
+// Используем приведение, чтобы memcpy не ругалась
+	memcpy(&global_pump_data, (const void *)uidata, sizeof(UiData_t));
+	portEXIT_CRITICAL_SAFE(&my_spinlock);
 }
 
 static void log_hex_dump(const char *prefix, const uint8_t *data, size_t len) {
@@ -155,7 +161,7 @@ static void log_hex_dump(const char *prefix, const uint8_t *data, size_t len) {
 	ESP_LOGI(TAG, "%s (%d bytes): %s", prefix, (int)len, buf);
 }
 
-void send_pumpData_bleNotify(UiData_t *uidata) {
+void send_pumpData_bleNotify(volatile UiData_t *uidata) {
 	for (int i = 0; i < MAX_CLIENTS; i++) {
 		uint16_t conn_handle = conn_handles[i];
 		if (conn_handle != BLE_HS_CONN_HANDLE_NONE &&
