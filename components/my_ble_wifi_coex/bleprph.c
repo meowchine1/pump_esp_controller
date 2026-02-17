@@ -108,17 +108,21 @@ bool telemetry_waiting = false;
 bool ota_waiting = false;
 EXT_RAM_BSS_ATTR static server_data_t server_data;
 
-#define wifi_connection()(((ui_data.button_state) >> 8) & 0x01)
+#define wifi_connection() (((ui_data.button_state) >> 8) & 0x01)
 
 // постоянная проверка подключения к wifi why does it need
 void wifi_init_task(void *pvParameters) {
 	while (1) {
-		EventBits_t bits =
+		if (!wifi_connection()) {
+			esp_wifi_connect();
+		}
+
+		/*EventBits_t bits =
 			xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
 								pdTRUE, pdMS_TO_TICKS(10000));
 		if (!(bits & WIFI_CONNECTED_BIT)) {
 			esp_wifi_connect();
-		}
+		}*/
 		vTaskDelay(5000);
 	}
 }
@@ -259,7 +263,7 @@ void wifi_init_sta(void) {
 	ESP_LOGI(TAG, "wifi_init_sta finished.");
 
 	// Запускаем Wi-Fi инициализацию в отдельной задаче, чтобы не блокировать
-	// xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
+	xTaskCreate(wifi_init_task, "wifi_init_task", 4096, NULL, 5, NULL);
 }
 
 // отдельная функция для повторного подключения
