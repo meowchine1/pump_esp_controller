@@ -21,7 +21,7 @@
 #define WIFI_FAIL_BIT BIT1
 #define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 #define HOST_POST "thingsboard.cloud"
-#define PORT_POST 443
+#define PORT_POST 80
 #define URL_BUF_LEN 256
 
 static const char *TAG = "HTTP";
@@ -212,6 +212,14 @@ extern EXT_RAM_BSS_ATTR char pump_data[256];
 bool http_send_pump_telemetry(void) {
 	char response[256] = {0};
 	bool ret = false;
+	/*
+	esp_http_client_config_t config = {.url = url,
+									   .buffer_size = 1024,
+									   .buffer_size_tx = 1024,
+									   .cert_pem = ca_pem_start,
+									   .cert_len = ca_pem_end - ca_pem_start,
+									   .method = HTTP_METHOD_GET};
+	*/
 
 	esp_http_client_config_t config = {
 		.host = HOST_POST,
@@ -220,6 +228,7 @@ bool http_send_pump_telemetry(void) {
 		.buffer_size_tx = 1024,
 		.path = token,
 		.method = HTTP_METHOD_POST,
+		.skip_cert_common_name_check = true,
 		.event_handler = _http_event_handler,
 		.cert_pem = ca_pem_start,
 		.cert_len = ca_pem_end - ca_pem_start,
