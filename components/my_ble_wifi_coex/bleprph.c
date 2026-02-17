@@ -108,6 +108,8 @@ bool telemetry_waiting = false;
 bool ota_waiting = false;
 EXT_RAM_BSS_ATTR static server_data_t server_data;
 
+#define wifi_connection()(((ui_data.button_state) >> 8) & 0x01)
+
 // постоянная проверка подключения к wifi why does it need
 void wifi_init_task(void *pvParameters) {
 	while (1) {
@@ -914,7 +916,7 @@ void internet_task(void *args) {
 			case INTERNET_STATE_CHECK_SERVER_UPDATES:
 				if (walter_mode) {
 					lte_check_server_updates(&ota_state);
-				} else {
+				} else if (wifi_connection()) {
 					esp_wifi_check_server_updates(&ota_state);
 				}
 
