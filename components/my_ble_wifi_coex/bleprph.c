@@ -58,7 +58,6 @@ QueueHandle_t internet_event_queue;
 // #include "wifi_types.h"
 /*
 You should define in sdkconfig this parameters:
-
  CONFIG_ESP_WIFI_SSID
  CONFIG_ESP_WIFI_PASSWORD
  CONFIG_ESP_MAXIMUM_RETRY

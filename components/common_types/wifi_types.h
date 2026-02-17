@@ -29,7 +29,7 @@ extern "C" {
 #define GET_COMMON_INFO_WALTER "/api?mac=%s&type=INIT"
 
 #define GET_OTA_STATUS_ORBIC "https://pump.iotex.biz/api?mac=%s&type=OTA"
-#define GET_COMMON_INFO_ORBIC "https://pump.iotex.biz/api?mac=%s&type=INFO"
+#define GET_COMMON_INFO_ORBIC "https://pump.iotex.biz/api?mac=%s&type=INIT"
 
 // for walter configuration
 #define PYTHON_HOST "pump.iotex.biz"

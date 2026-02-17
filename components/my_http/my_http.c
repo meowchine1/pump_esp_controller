@@ -21,8 +21,8 @@
 #define WIFI_FAIL_BIT BIT1
 #define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 #define HOST_POST "thingsboard.cloud"
-#define PORT_POST 80
-#define URL_BUF_LEN 512
+#define PORT_POST 443
+#define URL_BUF_LEN 256
 
 static const char *TAG = "HTTP";
 extern void utc_update(uint32_t unix_time);
@@ -68,6 +68,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 									   .buffer_size = 1024,
 									   .buffer_size_tx = 1024,
 									   .cert_pem = ca_pem_start,
+									   .cert_len = ca_pem_end - ca_pem_start,
 									   .method = HTTP_METHOD_GET};
 	esp_http_client_handle_t client = esp_http_client_init(&config);
 	if (!client) {
@@ -177,7 +178,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 
 	cJSON_Delete(root);
 	heap_caps_free(response);
-	heap_caps_free(url);
+	
 	//url = NULL;
 	esp_http_client_cleanup(client);
 	return true;
@@ -221,6 +222,7 @@ bool http_send_pump_telemetry(void) {
 		.method = HTTP_METHOD_POST,
 		.event_handler = _http_event_handler,
 		.cert_pem = ca_pem_start,
+		.cert_len = ca_pem_end - ca_pem_start,
 		.user_data = response,
 	};
 
@@ -266,6 +268,7 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 		.url = url,
 		.method = HTTP_METHOD_GET,
 		.cert_pem = ca_pem_start,
+		.cert_len = ca_pem_end - ca_pem_start,
 		.timeout_ms = 8000,
 	};
 
