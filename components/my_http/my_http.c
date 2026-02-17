@@ -26,8 +26,10 @@
 
 static const char *TAG = "HTTP";
 extern void utc_update(uint32_t unix_time);
-char *url;
-
+EXT_RAM_BSS_ATTR static char url[URL_BUF_LEN];
+extern const char ca_pem_start[] asm("_binary_ca_pem_start");
+extern const char ca_pem_end[] asm("_binary_ca_pem_end");
+ 
 bool http_get_all_server_data(server_data_t *server_data) {
 
 	if (!server_data) {
@@ -51,7 +53,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
 	// char url[256];
-	url = (char *)heap_caps_malloc(URL_BUF_LEN,
+	 url = (char *)heap_caps_malloc(URL_BUF_LEN,
 								   MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 
 	if (!url) {
@@ -65,6 +67,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	esp_http_client_config_t config = {.url = url,
 									   .buffer_size = 1024,
 									   .buffer_size_tx = 1024,
+									   .cert_pem = ca_pem_start,
 									   .method = HTTP_METHOD_GET};
 	esp_http_client_handle_t client = esp_http_client_init(&config);
 	if (!client) {
@@ -217,6 +220,7 @@ bool http_send_pump_telemetry(void) {
 		.path = token,
 		.method = HTTP_METHOD_POST,
 		.event_handler = _http_event_handler,
+		.cert_pem = ca_pem_start,
 		.user_data = response,
 	};
 
@@ -261,6 +265,7 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 	esp_http_client_config_t config = {
 		.url = url,
 		.method = HTTP_METHOD_GET,
+		.cert_pem = ca_pem_start,
 		.timeout_ms = 8000,
 	};
 
@@ -322,9 +327,7 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 	return true;
 }
 
-extern const char ca_pem_start[] asm("_binary_ca_pem_start");
-extern const char ca_pem_end[] asm("_binary_ca_pem_end");
-
+ 
 #include "esp_https_ota.h"
 
 bool download_firmware_to_spiffs(void) {
