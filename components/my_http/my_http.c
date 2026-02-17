@@ -22,11 +22,12 @@
 #define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 #define HOST_POST "thingsboard.cloud"
 #define PORT_POST 80
-#define URL_BUF_LEN 256
+#define URL_BUF_LEN 512
 
 static const char *TAG = "HTTP";
 extern void utc_update(uint32_t unix_time);
-char *url;
+//char *url;
+EXT_RAM_BSS_ATTR static char url[URL_BUF_LEN];
 
 bool http_get_all_server_data(server_data_t *server_data) {
 
@@ -51,13 +52,13 @@ bool http_get_all_server_data(server_data_t *server_data) {
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
 	// char url[256];
-	url = (char *)heap_caps_malloc(URL_BUF_LEN,
-								   MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	//url = (char *)heap_caps_malloc(URL_BUF_LEN,
+	//							   MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 
-	if (!url) {
+	/*if (!url) {
 		ESP_LOGE("HTTP", "No PSRAM for payload");
 		return false;
-	}
+	}*/
 
 	snprintf(url, URL_BUF_LEN, GET_COMMON_INFO_ORBIC, mac_value);
 	ESP_LOGI(TAG, "Request URL: %s", url);
@@ -175,7 +176,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	cJSON_Delete(root);
 	heap_caps_free(response);
 	heap_caps_free(url);
-	url = NULL;
+	//url = NULL;
 	esp_http_client_cleanup(client);
 	return true;
 }
