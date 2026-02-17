@@ -21,21 +21,21 @@
 #include "esp_heap_caps.h"
 #include "esp_log_level.h"
 // #include "esp_system.h"
-#include "esp_log.h"
-#include "esp_timer.h"
-#include "logger.h"
 #include "aspep.h"
+#include "bleprph.h"
 #include "data_proc.h"
 #include "disp_proc.h"
+#include "esp_log.h"
+#include "esp_psram.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "logger.h"
 #include "lvgl.h"
 #include "lvgl_helpers.h"
 #include "my_gpio.h"
 #include "ui/ui.h"
-#include "esp_psram.h"
-#include "bleprph.h"
 
 #include "my_lte.h"
 
@@ -64,7 +64,17 @@
 #define TAG_LVGL "LVGL"
 #define show_usage_memory 1
 // extern request_status_t Requested;
+
+#if CONFIG_SPIRAM_MODE_QUAD // плата WALTER с QSPI PSRAM
+
 bool walter_mode = true;
+
+#else // плата ORBIC с OPI PSRAM
+
+bool walter_mode = false;
+
+#endif
+
 uint32_t *user_data;
 extern uint16_t ZeroL;
 extern uint16_t AvLinear;
@@ -109,7 +119,6 @@ void uart_write(const char *data) {
 /**********************
  *   APPLICATION MAIN
  **********************/
- 
 
 void app_main() {
 	ESP_LOGI(TAG, "START MAIN");
@@ -124,8 +133,8 @@ void app_main() {
 	/*dimerm logs*/
 	//	esp_log_level_set("ble_cent", ESP_LOG_DEBUG);
 
-	//esp_log_level_set("aspep", ESP_LOG_INFO);
-	//esp_log_level_set("DATA", ESP_LOG_DEBUG);
+	// esp_log_level_set("aspep", ESP_LOG_INFO);
+	// esp_log_level_set("DATA", ESP_LOG_DEBUG);
 	esp_log_level_set("LOGGER", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
 	//	esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
@@ -175,8 +184,7 @@ void app_main() {
 	// определить есть ли walter
 	//  walter_mode = find_walte(); // TODO
 
-	ble_wifi_coex_init();  
- 
+	ble_wifi_coex_init();
 
 #if show_usage_memory
 	ESP_LOGI(TAG, "before GUI Free HEAP: %u", esp_get_free_heap_size());
@@ -206,8 +214,6 @@ void app_main() {
 	xTaskCreatePinnedToCore(mcp_transaction_task, "mcp_transaction_task", 3072,
 							NULL, 3, NULL, 1);
 	logger_init();
-	
-								
 
 #if show_usage_memory
 	ESP_LOGI(TAG, "before END Free HEAP: %u", esp_get_free_heap_size());
@@ -222,8 +228,6 @@ void app_main() {
 	/*if (walter_mode) {
 		lte_get_all_server_data();
 	}*/
-	
-
 }
 
 /* Creates a semaphore to handle concurrent call to lvgl stuff
@@ -241,28 +245,26 @@ static void guiTask(void *pvParameter) {
 	/* Initialize SPI or I2C bus used by the drivers */
 	lvgl_driver_init();
 	// Инициируем один непрерывный сегмент под два буфера
-	lv_color_t *buf =
-	    heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
-	                     MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+	lv_color_t *buf = heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
+									   MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
 	assert(buf);
-	
+
 	lv_color_t *buf1 = buf;
 	lv_color_t *buf2 = NULL;
 
-/*	lv_color_t *buf1 =
-		heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_DMA);
+	/*	lv_color_t *buf1 =
+			heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
+	   MALLOC_CAP_DMA);
 
-	assert(buf1 != NULL);
-*/
+		assert(buf1 != NULL);
+	*/
 	/* Use double buffered when not working with monochrome displays */
-/*#ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
-	lv_color_t *buf2 =
-		heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_DMA);
-	assert(buf2 != NULL);
-#else
-	static lv_color_t *buf2 = NULL;
-#endif
-*/
+	/*#ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
+		lv_color_t *buf2 =
+			heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
+	MALLOC_CAP_DMA); assert(buf2 != NULL); #else static lv_color_t *buf2 = NULL;
+	#endif
+	*/
 	static lv_disp_draw_buf_t disp_buf;
 
 	uint32_t size_in_px = DISP_BUF_SIZE;
