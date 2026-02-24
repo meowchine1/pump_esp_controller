@@ -79,7 +79,7 @@ extern "C" void utc_update(uint32_t UnixTime);
 /**
  * @brief Cellular APN for SIM card. Leave empty to autodetect APN.
  */
-CONFIG(CELLULAR_APN, const char *, "m2m.public.com") // APN для OneSimCard !!!!!!!!!
+//CONFIG(CELLULAR_APN, const char *, "m2m.public.com") // APN для OneSimCard !!!!!!!!!
 
 /**
  * @brief http address
@@ -195,7 +195,7 @@ bool lteConnect(void) {
 	}
 
 	/* Create PDP context */
-	if (modem.definePDPContext(1, CELLULAR_APN)) {
+	if (modem.definePDPContext()) { //1, CELLULAR_APN убрано по аналогии с примером HTTP, без него соединяется OneSimCard
 		ESP_LOGI(TAG, "Created PDP context");
 	} else {
 		ESP_LOGI(TAG, "Could not create PDP context");
