@@ -402,10 +402,8 @@ uint8_t decode_reg_values(void) {
   return 1;
 }
 
-
 void mcp_transaction_task(void *arg) {
     uart_event_t event;
-    //uint8_t rx_buffer[128];
     bool wait_response = true;
     static TickType_t last_tx_time = 0;
 
@@ -413,21 +411,21 @@ void mcp_transaction_task(void *arg) {
 
     while (1) {
         if (wait_response) {
-            mcp_stm_loop();
-            uint8_t s = send_mcp_packet();
+            mcp_stm_loop(); // Основной цикл обработки MCP пакетов
+            uint8_t s = send_mcp_packet(); // Отправка пакета MCP
             ESP_LOGD(LOG_TAG, "Tx sent %d", s);
             wait_response = false;
             last_tx_time = xTaskGetTickCount();
         }
 
+        // Ожидание данных по UART с блокировкой до 20 мс
         if (xQueueReceive(uart_evt_queue, &event, pdMS_TO_TICKS(20))) {
             if (event.type == UART_DATA) {
-                //int len = uart_read_bytes(UART_NUM, rx_buffer, sizeof(rx_buffer), pdMS_TO_TICKS(250));
-                uint8_t len = uart_read_bytes(UART_NUM, aspep_packet.rx_data, sizeof(aspep_packet.rx_data), pdMS_TO_TICKS(250));
+                uint8_t len = uart_read_bytes(UART_NUM, aspep_packet.rx_data,
+                                             sizeof(aspep_packet.rx_data),
+                                             pdMS_TO_TICKS(250));
                 if (len > 0) {
                     aspep_packet.rx_data_length = len;
-                    //memcpy(aspep_packet.rx_data, rx_buffer, len);
-                    //aspep_packet.rx_data_type = (uint32_t)(rx_buffer[0] & 0x0F);
                     aspep_packet.rx_data_type = (uint32_t)(aspep_packet.rx_data[0] & 0x0F);
                     wait_response = true;
                     ESP_LOGI(LOG_TAG, "Response received: %d bytes", len);
@@ -445,127 +443,118 @@ void mcp_transaction_task(void *arg) {
             aspep_errors++;
         }
 
-        vTaskDelay(pdMS_TO_TICKS(50));
+        // Минимальная пауза, чтобы IDLE task могла выполняться
+        vTaskDelay(pdMS_TO_TICKS(1));
     }
 }
 
-uint8_t mcp_stm_loop(void) {
-  char hexstring[512] = "";
-  //    uint8_t nn = 0;
-  uint8_t cc = 0;
-  aspep_packet.tx_data_length = 0;
-  for (int i = 0; i < aspep_packet.rx_data_length; i++) {
-    // sprintf(hexstring, "%s %02X", hexstring, aspep_packet.rx_data[i]);
-    // sprintf(hexstring, "%02X", aspep_packet.rx_data[i]);
-    sprintf(&hexstring[i * 2], "%02x", aspep_packet.rx_data[i]);
-  }
-  hexstring[aspep_packet.rx_data_length * 2] = 0;
-  ESP_LOGD(LOG_TAG, "rx_data %s", hexstring);
-  // ESP_LOGI(LOG_TAG, "before switch state - %d", aspep_packet.state);
-  switch (aspep_packet.state) {
-  case ASPEP_IDLE: {
-    if (BEACON == aspep_packet.rx_data_type) {
-      ESP_LOGI(LOG_TAG, "beacon created and check RX");
-      if ((aspep_packet.rx_data[0] == 0x05) &&
-          (aspep_packet.rx_data[1] == 0xC3) &&
-          (aspep_packet.rx_data[2] == 0x00) &&
-          (aspep_packet.rx_data[3] == 0x60)) {
-        aspep_packet.state = ASPEP_CONFIGURED;
-        ESP_LOGD(LOG_TAG, "CONFIGURED %s", hexstring);
-        create_ping();
-      } else {
-        create_beacon();
-      }
-    } else if (PING == aspep_packet.rx_data_type) {
-      cc = (aspep_packet.rx_data[0] >> 4) & 0x03;
-      //              nn = aspep_packet.rx_data[0] >> 6;
-      if (cc == 0x03) {
-        aspep_packet.state = ASPEP_CONNECTED;
-        ESP_LOGD(LOG_TAG, "CONNECTED %s", hexstring);
-      }
-    } else {
-      create_beacon();
-    }
-    break;
-  }
-  case ASPEP_CONFIGURED: {
-    if (PING == aspep_packet.rx_data_type) {
-      cc = (aspep_packet.rx_data[0] >> 4) & 0x03;
-      //                nn = aspep_packet.rx_data[0] >> 6;
-      if (cc == 0x03) {
-        aspep_packet.state = ASPEP_CONNECTED;
-        ESP_LOGD(LOG_TAG, "CONFIGUREDED %s", hexstring);
-      }
-    } else {
-      create_ping();
-      ESP_LOGD(LOG_TAG, "after create_ping()");
-    }
-    break;
-  }
-  case ASPEP_CONNECTED: {
-    if (PING == aspep_packet.rx_data_type) {
-      cc = (aspep_packet.rx_data[0] >> 4) & 0x03;
-      //               nn = aspep_packet.rx_data[0] >> 6;
-      if (cc == 0x03) {
-        aspep_packet.state = ASPEP_CONNECTED;
-        ESP_LOGD(LOG_TAG, "CONNECTED %s", hexstring);
-      }
-    } else if (NACK == aspep_packet.rx_data_type) {
-      ESP_LOGD(LOG_TAG, "NACK %s", hexstring);
-      switch (aspep_packet.rx_data[1]) {
-      case 1:
-        ESP_LOGE(LOG_TAG,
-                 "Bad Packet Type: the type of the packet sent by the "
-                 "Controller is either unknown or not allowed. %s",
-                 hexstring);
-        break;
-      case 2:
-        ESP_LOGE(LOG_TAG,
-                 "Bad Packet Size: The payload of the last REQUEST packet sent "
-                 "by the Controller is too large: the value of its Payload "
-                 "Length field is greater than the RXS Max parameter "
-                 "negotiated on the connection. %s",
-                 hexstring);
-        break;
-      case 4:
-        ESP_LOGE(
-            LOG_TAG,
-            "Bad Header: Verification of the CRCH field of the last " // here
-                                                                      // receive
-            "packet received from the Controller failed. %s",
-            hexstring);
-        break;
-      case 5:
-        ESP_LOGE(LOG_TAG,
-                 "Bad Payload CRC: Verification of the CRC field of the last "
-                 "packet received from the Controller failed. %s",
-                 hexstring);
-        break;
-      default:
-        ESP_LOGE(LOG_TAG, "Unknown error %s", hexstring);
-        break;
-      }
- 
-	 }else if (ACK == aspep_packet.rx_data_type) {
-	    ESP_LOGD(LOG_TAG, "ACK %s %d %d", hexstring, Requested.type, Requested.status);
 
-		decode_reg_values();
-        dataProc();
-		//check_command();
-	} else {
-      ESP_LOGD(LOG_TAG, "UNKNOWN TYPE %d  %s", (int)aspep_packet.rx_data_type,
-               hexstring);
+// MCP цикл
+uint8_t mcp_stm_loop(void) {
+    char hexstring[512] = "";
+    uint8_t cc = 0;
+    aspep_packet.tx_data_length = 0;
+
+    // Форматирование принятых байт в hex строку (с yield для WDT)
+    for (int i = 0; i < aspep_packet.rx_data_length; i++) {
+        sprintf(&hexstring[i * 2], "%02x", aspep_packet.rx_data[i]);
+        if (i % 16 == 0) taskYIELD(); // Отдаём управление scheduler
     }
-    create_data(); // Новый запрос на создание пакета
-    break;
-  }
-  default:
-    ESP_LOGD(LOG_TAG, "UNKNOWN STATE %d  %s", aspep_packet.state, hexstring);
-    break;
-  }
-  ESP_LOGD(LOG_TAG, "State - %d, TXLEN - %d %d %d", aspep_packet.state,
-           aspep_packet.tx_data_length, Requested.type, Requested.status);
-  return 1;
+    hexstring[aspep_packet.rx_data_length * 2] = 0;
+    ESP_LOGD(LOG_TAG, "rx_data %s", hexstring);
+
+    switch (aspep_packet.state) {
+    case ASPEP_IDLE: {
+        if (BEACON == aspep_packet.rx_data_type) {
+            ESP_LOGI(LOG_TAG, "beacon created and check RX");
+            if ((aspep_packet.rx_data[0] == 0x05) &&
+                (aspep_packet.rx_data[1] == 0xC3) &&
+                (aspep_packet.rx_data[2] == 0x00) &&
+                (aspep_packet.rx_data[3] == 0x60)) {
+                aspep_packet.state = ASPEP_CONFIGURED;
+                ESP_LOGD(LOG_TAG, "CONFIGURED %s", hexstring);
+                create_ping();
+            } else {
+                create_beacon();
+            }
+        } else if (PING == aspep_packet.rx_data_type) {
+            cc = (aspep_packet.rx_data[0] >> 4) & 0x03;
+            if (cc == 0x03) {
+                aspep_packet.state = ASPEP_CONNECTED;
+                ESP_LOGD(LOG_TAG, "CONNECTED %s", hexstring);
+            }
+        } else {
+            create_beacon();
+        }
+        break;
+    }
+    case ASPEP_CONFIGURED: {
+        if (PING == aspep_packet.rx_data_type) {
+            cc = (aspep_packet.rx_data[0] >> 4) & 0x03;
+            if (cc == 0x03) {
+                aspep_packet.state = ASPEP_CONNECTED;
+                ESP_LOGD(LOG_TAG, "CONFIGUREDED %s", hexstring);
+            }
+        } else {
+            create_ping();
+            ESP_LOGD(LOG_TAG, "after create_ping()");
+        }
+        break;
+    }
+    case ASPEP_CONNECTED: {
+        if (PING == aspep_packet.rx_data_type) {
+            cc = (aspep_packet.rx_data[0] >> 4) & 0x03;
+            if (cc == 0x03) {
+                aspep_packet.state = ASPEP_CONNECTED;
+                ESP_LOGD(LOG_TAG, "CONNECTED %s", hexstring);
+            }
+        } else if (NACK == aspep_packet.rx_data_type) {
+            ESP_LOGD(LOG_TAG, "NACK %s", hexstring);
+            switch (aspep_packet.rx_data[1]) {
+            case 1:
+                ESP_LOGE(LOG_TAG,
+                         "Bad Packet Type: the type of the packet sent by the Controller is either unknown or not allowed. %s",
+                         hexstring);
+                break;
+            case 2:
+                ESP_LOGE(LOG_TAG,
+                         "Bad Packet Size: The payload of the last REQUEST packet sent by the Controller is too large: the value of its Payload Length field is greater than the RXS Max parameter negotiated on the connection. %s",
+                         hexstring);
+                break;
+            case 4:
+                ESP_LOGE(LOG_TAG,
+                         "Bad Header: Verification of the CRCH field of the last packet received from the Controller failed. %s",
+                         hexstring);
+                break;
+            case 5:
+                ESP_LOGE(LOG_TAG,
+                         "Bad Payload CRC: Verification of the CRC field of the last packet received from the Controller failed. %s",
+                         hexstring);
+                break;
+            default:
+                ESP_LOGE(LOG_TAG, "Unknown error %s", hexstring);
+                break;
+            }
+        } else if (ACK == aspep_packet.rx_data_type) {
+            ESP_LOGD(LOG_TAG, "ACK %s %d %d", hexstring, Requested.type, Requested.status);
+
+            decode_reg_values();
+            dataProc(); // Асинхронная обработка данных
+
+        } else {
+            ESP_LOGD(LOG_TAG, "UNKNOWN TYPE %d  %s", (int)aspep_packet.rx_data_type, hexstring);
+        }
+        create_data(); // Новый запрос на создание пакета
+        break;
+    }
+    default:
+        ESP_LOGD(LOG_TAG, "UNKNOWN STATE %d  %s", aspep_packet.state, hexstring);
+        break;
+    }
+
+    ESP_LOGD(LOG_TAG, "State - %d, TXLEN - %d %d %d", aspep_packet.state,
+             aspep_packet.tx_data_length, Requested.type, Requested.status);
+    return 1;
 }
 
 void send_command(uint16_t mc_reg, uint32_t cmd_value) {

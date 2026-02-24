@@ -32,6 +32,10 @@ void btnCalibElong01sec_pressed(lv_event_t * e);
 void btnCalibRetract1sec_pressed(lv_event_t * e);
 void btnCalibSave_pressed(lv_event_t * e);
 void btnCalibPressureField(lv_event_t * e);
+void btnUpdFWesp_pressed(lv_event_t * e);
+void btnUpdFWcross_pressed(lv_event_t * e);
+void btnUpdFWmorot_pressed(lv_event_t * e);
+void btnUpdInfo_pressed(lv_event_t * e);
 
 #ifdef __cplusplus
 } /*extern "C"*/

@@ -14,13 +14,31 @@ extern "C" {
 extern void ui_AccessSetting_screen_init(void);
 extern void ui_AccessSetting_screen_destroy(void);
 extern lv_obj_t * ui_AccessSetting;
-extern lv_obj_t * ui_Button110;
-extern lv_obj_t * ui_Dev110;
-extern lv_obj_t * ui_Button111;
-extern lv_obj_t * ui_Dev111;
-extern lv_obj_t * ui_Button112;
-extern lv_obj_t * ui_Dev112;
+extern void ui_event_btnScreenMain3(lv_event_t * e);
+extern lv_obj_t * ui_btnScreenMain3;
+extern void ui_event_btnUpdFWesp(lv_event_t * e);
+extern lv_obj_t * ui_btnUpdFWesp;
+extern lv_obj_t * ui_lblUpdFWesp;
+extern void ui_event_btnUpdFWcross(lv_event_t * e);
+extern lv_obj_t * ui_btnUpdFWcross;
+extern lv_obj_t * ui_lblUpdFWcross;
+extern void ui_event_btnUpdFWmotor(lv_event_t * e);
+extern lv_obj_t * ui_btnUpdFWmotor;
+extern lv_obj_t * ui_lblUpdFWotor;
+extern void ui_event_btnUpdInfo(lv_event_t * e);
+extern lv_obj_t * ui_btnUpdInfo;
+extern lv_obj_t * ui_lblUpdInfo;
+extern lv_obj_t * ui_TextAreaInfo;
 // CUSTOM VARIABLES
+extern lv_obj_t * uic_btnUpdFWesp;
+extern lv_obj_t * uic_lblUpdFWesp;
+extern lv_obj_t * uic_btnUpdFWcross;
+extern lv_obj_t * uic_lblUpdFWcross;
+extern lv_obj_t * uic_btnUpdFWmotor;
+extern lv_obj_t * uic_lblUpdFWotor;
+extern lv_obj_t * uic_btnUpdInfo;
+extern lv_obj_t * uic_lblUpdInfo;
+extern lv_obj_t * uic_TextAreaInfo;
 
 #ifdef __cplusplus
 } /*extern "C"*/

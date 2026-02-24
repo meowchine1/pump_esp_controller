@@ -8,6 +8,7 @@
 lv_obj_t * uic_PressureThresholdSetLevel;
 lv_obj_t * uic_PressureTreshhold;
 lv_obj_t * uic_Label1;
+lv_obj_t * uic_DeviceName;
 lv_obj_t * uic_TorqueNmValueLbl;
 lv_obj_t * uic_LinearLbl;
 lv_obj_t * uic_Data;
@@ -40,6 +41,7 @@ lv_obj_t * ui_TorqueLbl = NULL;
 lv_obj_t * ui_TorqueNmLbl = NULL;
 lv_obj_t * ui_TorqueNmValueLbl = NULL;
 lv_obj_t * ui_PressureLbl = NULL;
+lv_obj_t * ui_DeviceName = NULL;
 lv_obj_t * ui_PressureLblpsi = NULL;
 lv_obj_t * ui_PressureVolLblpsi = NULL;
 lv_obj_t * ui_SpeedLblrpm = NULL;
@@ -149,20 +151,20 @@ void ui_screenPump_screen_init(void)
     ui_Data = lv_label_create(ui_Container2);
     lv_obj_set_width(ui_Data, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_Data, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_Data, 469);
-    lv_obj_set_y(ui_Data, 18);
-    lv_label_set_text(ui_Data, "07/30/2025 09:15 PM");
+    lv_obj_set_x(ui_Data, 458);
+    lv_obj_set_y(ui_Data, 9);
+    lv_label_set_text(ui_Data, "--/--/---- \n--:-- AM");
     lv_obj_set_style_text_color(ui_Data, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(ui_Data, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_align(ui_Data, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_font(ui_Data, &lv_font_montserrat_12, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_Data, &lv_font_montserrat_22, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_BatteryVolumeLbl = lv_label_create(ui_Container2);
     lv_obj_set_width(ui_BatteryVolumeLbl, lv_pct(12));
     lv_obj_set_height(ui_BatteryVolumeLbl, lv_pct(52));
     lv_obj_set_x(ui_BatteryVolumeLbl, 697);
     lv_obj_set_y(ui_BatteryVolumeLbl, 7);
-    lv_label_set_text(ui_BatteryVolumeLbl, "58v");
+    lv_label_set_text(ui_BatteryVolumeLbl, "--v");
     lv_obj_set_style_text_color(ui_BatteryVolumeLbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(ui_BatteryVolumeLbl, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_align(ui_BatteryVolumeLbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -228,7 +230,7 @@ void ui_screenPump_screen_init(void)
     lv_obj_set_x(ui_LinearLbl, 15);
     lv_obj_set_y(ui_LinearLbl, -107);
     lv_obj_set_align(ui_LinearLbl, LV_ALIGN_LEFT_MID);
-    lv_label_set_text(ui_LinearLbl, "Elong");
+    lv_label_set_text(ui_LinearLbl, "Elong 0,56");
     lv_obj_set_style_text_color(ui_LinearLbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(ui_LinearLbl, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_decor(ui_LinearLbl, LV_TEXT_DECOR_UNDERLINE, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -410,8 +412,8 @@ void ui_screenPump_screen_init(void)
     ui_SpeedLbl = lv_label_create(ui_screenPump);
     lv_obj_set_width(ui_SpeedLbl, LV_SIZE_CONTENT);   /// 157
     lv_obj_set_height(ui_SpeedLbl, LV_SIZE_CONTENT);    /// 44
-    lv_obj_set_x(ui_SpeedLbl, 247);
-    lv_obj_set_y(ui_SpeedLbl, -66);
+    lv_obj_set_x(ui_SpeedLbl, 297);
+    lv_obj_set_y(ui_SpeedLbl, -73);
     lv_obj_set_align(ui_SpeedLbl, LV_ALIGN_LEFT_MID);
     lv_label_set_text(ui_SpeedLbl, "Speed");
     lv_obj_set_style_text_color(ui_SpeedLbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -422,8 +424,8 @@ void ui_screenPump_screen_init(void)
     ui_SpeedRPMLbl = lv_label_create(ui_screenPump);
     lv_obj_set_width(ui_SpeedRPMLbl, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_SpeedRPMLbl, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_SpeedRPMLbl, 26);
-    lv_obj_set_y(ui_SpeedRPMLbl, -66);
+    lv_obj_set_x(ui_SpeedRPMLbl, 62);
+    lv_obj_set_y(ui_SpeedRPMLbl, -71);
     lv_obj_set_align(ui_SpeedRPMLbl, LV_ALIGN_CENTER);
     lv_label_set_text(ui_SpeedRPMLbl, "0000");
     lv_obj_set_style_text_color(ui_SpeedRPMLbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -433,8 +435,8 @@ void ui_screenPump_screen_init(void)
     ui_TorqueLbl = lv_label_create(ui_screenPump);
     lv_obj_set_width(ui_TorqueLbl, LV_SIZE_CONTENT);   /// 157
     lv_obj_set_height(ui_TorqueLbl, LV_SIZE_CONTENT);    /// 44
-    lv_obj_set_x(ui_TorqueLbl, 249);
-    lv_obj_set_y(ui_TorqueLbl, -26);
+    lv_obj_set_x(ui_TorqueLbl, 285);
+    lv_obj_set_y(ui_TorqueLbl, -37);
     lv_obj_set_align(ui_TorqueLbl, LV_ALIGN_LEFT_MID);
     lv_label_set_text(ui_TorqueLbl, "Torque");
     lv_obj_set_style_text_color(ui_TorqueLbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -445,8 +447,8 @@ void ui_screenPump_screen_init(void)
     ui_TorqueNmLbl = lv_label_create(ui_screenPump);
     lv_obj_set_width(ui_TorqueNmLbl, LV_SIZE_CONTENT);   /// 157
     lv_obj_set_height(ui_TorqueNmLbl, LV_SIZE_CONTENT);    /// 44
-    lv_obj_set_x(ui_TorqueNmLbl, 491);
-    lv_obj_set_y(ui_TorqueNmLbl, -26);
+    lv_obj_set_x(ui_TorqueNmLbl, 525);
+    lv_obj_set_y(ui_TorqueNmLbl, -33);
     lv_obj_set_align(ui_TorqueNmLbl, LV_ALIGN_LEFT_MID);
     lv_label_set_text(ui_TorqueNmLbl, "(Nm)");
     lv_obj_set_style_text_color(ui_TorqueNmLbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -456,8 +458,8 @@ void ui_screenPump_screen_init(void)
     ui_TorqueNmValueLbl = lv_label_create(ui_screenPump);
     lv_obj_set_width(ui_TorqueNmValueLbl, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_TorqueNmValueLbl, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_TorqueNmValueLbl, 23);
-    lv_obj_set_y(ui_TorqueNmValueLbl, -26);
+    lv_obj_set_x(ui_TorqueNmValueLbl, 63);
+    lv_obj_set_y(ui_TorqueNmValueLbl, -32);
     lv_obj_set_align(ui_TorqueNmValueLbl, LV_ALIGN_CENTER);
     lv_label_set_text(ui_TorqueNmValueLbl, "0.00");
     lv_obj_set_style_text_color(ui_TorqueNmValueLbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -475,6 +477,17 @@ void ui_screenPump_screen_init(void)
     lv_obj_set_style_text_opa(ui_PressureLbl, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_decor(ui_PressureLbl, LV_TEXT_DECOR_UNDERLINE, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_font(ui_PressureLbl, &lv_font_montserrat_48, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    ui_DeviceName = lv_label_create(ui_screenPump);
+    lv_obj_set_width(ui_DeviceName, 250);
+    lv_obj_set_height(ui_DeviceName, 70);
+    lv_obj_set_x(ui_DeviceName, 11);
+    lv_obj_set_y(ui_DeviceName, -56);
+    lv_obj_set_align(ui_DeviceName, LV_ALIGN_LEFT_MID);
+    lv_label_set_text(ui_DeviceName, "Model\n#ser.no");
+    lv_obj_set_style_text_color(ui_DeviceName, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_opa(ui_DeviceName, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_DeviceName, &lv_font_montserrat_30, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_PressureLblpsi = lv_label_create(ui_screenPump);
     lv_obj_set_width(ui_PressureLblpsi, LV_SIZE_CONTENT);   /// 157
@@ -501,8 +514,8 @@ void ui_screenPump_screen_init(void)
     ui_SpeedLblrpm = lv_label_create(ui_screenPump);
     lv_obj_set_width(ui_SpeedLblrpm, LV_SIZE_CONTENT);   /// 157
     lv_obj_set_height(ui_SpeedLblrpm, LV_SIZE_CONTENT);    /// 44
-    lv_obj_set_x(ui_SpeedLblrpm, 485);
-    lv_obj_set_y(ui_SpeedLblrpm, -66);
+    lv_obj_set_x(ui_SpeedLblrpm, 521);
+    lv_obj_set_y(ui_SpeedLblrpm, -71);
     lv_obj_set_align(ui_SpeedLblrpm, LV_ALIGN_LEFT_MID);
     lv_label_set_text(ui_SpeedLblrpm, "(rpm)");
     lv_obj_set_style_text_color(ui_SpeedLblrpm, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -708,13 +721,13 @@ void ui_screenPump_screen_init(void)
     ui_btnSettingsWiFi = lv_btn_create(ui_screenPump);
     lv_obj_set_width(ui_btnSettingsWiFi, 40);
     lv_obj_set_height(ui_btnSettingsWiFi, 37);
-    lv_obj_set_x(ui_btnSettingsWiFi, 236);
+    lv_obj_set_x(ui_btnSettingsWiFi, 240);
     lv_obj_set_y(ui_btnSettingsWiFi, -214);
     lv_obj_set_align(ui_btnSettingsWiFi, LV_ALIGN_CENTER);
     lv_obj_add_flag(ui_btnSettingsWiFi, LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
     lv_obj_clear_flag(ui_btnSettingsWiFi, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
     lv_obj_set_style_bg_color(ui_btnSettingsWiFi, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_btnSettingsWiFi, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(ui_btnSettingsWiFi, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_img_src(ui_btnSettingsWiFi, &ui_img_icn_wifi_png, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_PressureThreshold = lv_label_create(ui_screenPump);
@@ -744,8 +757,8 @@ void ui_screenPump_screen_init(void)
     lv_imgbtn_set_src(ui_ImgButton2, LV_IMGBTN_STATE_PRESSED, NULL, &ui_img_thingsboard_32_png, NULL);
     lv_obj_set_width(ui_ImgButton2, 32);
     lv_obj_set_height(ui_ImgButton2, 33);
-    lv_obj_set_x(ui_ImgButton2, -368);
-    lv_obj_set_y(ui_ImgButton2, -61);
+    lv_obj_set_x(ui_ImgButton2, 252);
+    lv_obj_set_y(ui_ImgButton2, 3);
     lv_obj_set_align(ui_ImgButton2, LV_ALIGN_CENTER);
     lv_obj_set_style_bg_color(ui_ImgButton2, lv_color_hex(0xFF004A), LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(ui_ImgButton2, 255, LV_PART_MAIN | LV_STATE_PRESSED);
@@ -760,6 +773,7 @@ void ui_screenPump_screen_init(void)
     uic_Data = ui_Data;
     uic_LinearLbl = ui_LinearLbl;
     uic_TorqueNmValueLbl = ui_TorqueNmValueLbl;
+    uic_DeviceName = ui_DeviceName;
     uic_Label1 = ui_Label1;
     uic_PressureTreshhold = ui_PressureThreshold;
     uic_PressureThresholdSetLevel = ui_PressureThresholdSetLevel;
@@ -803,6 +817,8 @@ void ui_screenPump_screen_destroy(void)
     uic_TorqueNmValueLbl = NULL;
     ui_TorqueNmValueLbl = NULL;
     ui_PressureLbl = NULL;
+    uic_DeviceName = NULL;
+    ui_DeviceName = NULL;
     ui_PressureLblpsi = NULL;
     ui_PressureVolLblpsi = NULL;
     ui_SpeedLblrpm = NULL;
