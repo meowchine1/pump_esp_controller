@@ -79,7 +79,7 @@ extern "C" void utc_update(uint32_t UnixTime);
 /**
  * @brief Cellular APN for SIM card. Leave empty to autodetect APN.
  */
-CONFIG(CELLULAR_APN, const char *, "m2m.public.com") // APN для OneSimCard !!!!!!!!!
+CONFIG(CELLULAR_APN, const char *, "OSC") // APN для OneSimCard !!!!!!!!!
 
 /**
  * @brief http address
