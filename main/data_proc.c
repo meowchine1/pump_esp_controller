@@ -414,7 +414,7 @@ void dataProc(void) {
             uint32_t u32;
             float f32;
         } u;
-        u.u32 = ((uint32_t)aspep_packet.regs[13]);
+        u.u32 = ((uint32_t)aspep_packet.regs[13].value);
         temp.power = u.f32;
         temp.fault_flags = aspep_packet.regs[14].value;
         temp.unix_time = aspep_packet.regs[15].value;
