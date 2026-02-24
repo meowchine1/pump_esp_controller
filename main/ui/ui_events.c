@@ -4,7 +4,8 @@
 // Project name: Pump_Display_1
 
 #include "ui.h"
-#define __weak   __attribute__((weak))
+#define __weak   __attribute__((weak)) //Return this row ad change all __weak void to __weak __weak void
+
 __weak void btnStart_event_handler(lv_event_t * e)
 {
 	// Your code here
@@ -166,6 +167,26 @@ __weak void fn_dig_ENTER(lv_event_t * e)
 }
 
 __weak void btnCalibPressureField(lv_event_t * e)
+{
+	// Your code here
+}
+
+__weak void btnUpdFWesp_pressed(lv_event_t * e)
+{
+	// Your code here
+}
+
+__weak void btnUpdFWcross_pressed(lv_event_t * e)
+{
+	// Your code here
+}
+
+__weak void btnUpdFWmorot_pressed(lv_event_t * e)
+{
+	// Your code here
+}
+
+__weak void btnUpdInfo_pressed(lv_event_t * e)
 {
 	// Your code here
 }
