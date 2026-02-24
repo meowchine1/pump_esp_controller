@@ -402,53 +402,6 @@ uint8_t decode_reg_values(void) {
   return 1;
 }
 
-
-void mcp_transaction_task(void *arg) {
-    uart_event_t event;
-    //uint8_t rx_buffer[128];
-    bool wait_response = true;
-    static TickType_t last_tx_time = 0;
-
-    ESP_LOGI(LOG_TAG, "Transaction task started");
-
-    while (1) {
-        if (wait_response) {
-            mcp_stm_loop();
-            uint8_t s = send_mcp_packet();
-            ESP_LOGD(LOG_TAG, "Tx sent %d", s);
-            wait_response = false;
-            last_tx_time = xTaskGetTickCount();
-        }
-
-        if (xQueueReceive(uart_evt_queue, &event, pdMS_TO_TICKS(20))) {
-            if (event.type == UART_DATA) {
-                //int len = uart_read_bytes(UART_NUM, rx_buffer, sizeof(rx_buffer), pdMS_TO_TICKS(250));
-                uint8_t len = uart_read_bytes(UART_NUM, aspep_packet.rx_data, sizeof(aspep_packet.rx_data), pdMS_TO_TICKS(250));
-                if (len > 0) {
-                    aspep_packet.rx_data_length = len;
-                    //memcpy(aspep_packet.rx_data, rx_buffer, len);
-                    //aspep_packet.rx_data_type = (uint32_t)(rx_buffer[0] & 0x0F);
-                    aspep_packet.rx_data_type = (uint32_t)(aspep_packet.rx_data[0] & 0x0F);
-                    wait_response = true;
-                    ESP_LOGI(LOG_TAG, "Response received: %d bytes", len);
-                    crc = ASPEP_ComputeCRC4(aspep_packet.rx_data + 4, len - 6);
-                } else {
-                    ESP_LOGW(LOG_TAG, "UART_DATA event but no bytes read");
-                }
-            }
-        }
-
-        // Таймаут: если слишком долго нет ответа — повтор
-        if (!wait_response && (xTaskGetTickCount() - last_tx_time > pdMS_TO_TICKS(750))) {
-            ESP_LOGW(LOG_TAG, "Timeout: No response, retrying...");
-            wait_response = true;
-            aspep_errors++;
-        }
-
-        vTaskDelay(pdMS_TO_TICKS(50));
-    }
-}
-
 void mcp_transaction_task(void *arg) {
     uart_event_t event;
     bool wait_response = true;
@@ -494,6 +447,7 @@ void mcp_transaction_task(void *arg) {
         vTaskDelay(pdMS_TO_TICKS(1));
     }
 }
+
 
 // MCP цикл
 uint8_t mcp_stm_loop(void) {
