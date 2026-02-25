@@ -182,6 +182,36 @@ bool waitForNetwork(void) {
 	return true;
 }
 
+
+bool ensureLteMMode(void)
+{
+    WalterModemRsp rsp = {};
+
+    // Проверяем текущий режим
+    if(modem.getRAT(&rsp)) {
+        if(rsp.data.rat == WALTER_MODEM_RAT_LTEM) {
+            ESP_LOGI(TAG, "LTE-M mode already set, no change needed");
+            return true;
+        }
+    }
+
+    // Устанавливаем LTE-M режим
+    ESP_LOGW(TAG, "Setting LTE-M only mode (requires modem reset)...");
+    if(!modem.setRAT(WALTER_MODEM_RAT_LTEM)) {
+        ESP_LOGE(TAG, "Failed to set LTE-M mode");
+        return false;
+    }
+
+    // Мягкий сброс — ждём +SYSSTART
+    if(!modem.softReset()) {
+        ESP_LOGE(TAG, "Modem did not restart after RAT change");
+        return false;
+    }
+
+    ESP_LOGI(TAG, "LTE-M mode set successfully");
+    return true;
+}
+
 /**
  * @brief This function tries to connect the modem to the cellular network.
  * @return true if the connection attempt is successful, else false.
@@ -567,6 +597,12 @@ extern "C" bool lte_init() {
 		ESP_LOGE(TAG, "Could not initialize modem");
 		return false;
 	}
+	
+	// Проверяем и устанавливаем LTE-M режим
+    if(!ensureLteMMode()) {
+        ESP_LOGE(TAG, "Failed to ensure LTE-M mode");
+        return false;
+    }
 
 	/* Connect the modem to the lte network */
 	if (!lteConnect()) {
