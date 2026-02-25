@@ -1,4 +1,14 @@
+#ifndef MAIN_DISP_PROC_H_
+#define MAIN_DISP_PROC_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <unistd.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "pump_data.h"
 
 #define	dont_use				0x0001  //MOTOR_ID bit
 #define	ButtonMotorDisp			0x0002
@@ -96,4 +106,10 @@ void btnValve2ON(void);
 void btnValve2OFF(void);*/
 //void btnZeroLinear(void);
 
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* MAIN_DISP_PROC_H_ */
 

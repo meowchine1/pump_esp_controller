@@ -859,7 +859,7 @@ void read_server_data_task(void *args) {
 		vTaskDelay(pdMS_TO_TICKS(10000));
 	}
 	while (1) {
-		ESP_LOGI(TAG, "internet state %d", ui_data.button_state);
+		ESP_LOGI(TAG, "internet state 0x%04X", ui_data.button_state);
 		/*if (!ota_waiting && !telemetry_waiting) {
 			send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
 		}*/

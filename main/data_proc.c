@@ -111,7 +111,7 @@ uint32_t color = 0;
 EXT_RAM_BSS_ATTR volatile UiData_t ui_data; // shared data
 EXT_RAM_BSS_ATTR UiData_t temp;	  // as buffer
 //extern bool wifi_connected;
-static volatile bool ui_data_ready = false;
+volatile bool ui_data_ready = false;
 // static volatile bool ui_btn_ready = false;
 void wifi_disp_(uint8_t wifi_lte_state)
 {
@@ -157,9 +157,8 @@ void wifi_disp(uint8_t wifi_lte_state)
 
 
 
-static void ui_update_callback(void *user_data) {
-	if (!ui_data_ready)
-		return;
+//static void ui_update_callback(void *user_data) {
+void dispProc(void) {
 
 	static typeof(ui_data) prev_data = {0};
 	//char str[64];
@@ -462,8 +461,10 @@ void dataProc(void) {
 		ui_data_ready = true;
 
 		send_ble_UIdata(); // Send ble telemetry 
-		ESP_LOGD(LOG_TAG, "Color = %06X", color);
-		lv_async_call(ui_update_callback, NULL);
+		//ESP_LOGD(LOG_TAG, "Color = %06X", color);
+		
+		//lv_async_call(ui_update_callback, NULL);
+		
 		if (Requested.status == COMMAND_REQUESTED) {
 			Requested.type = COMMAND;
 			Requested.status = RECIVED;
@@ -724,7 +725,8 @@ bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time, char *out,
 	}
 
 	// %m 01..12, %d 01..31, %Y 4-значный год, %I 01..12, %M 00..59, %p AM/PM
-	size_t n = strftime(out, out_size, "%m/%d/%Y %I:%M %p", &tmv);
+    size_t n = strftime(out, out_size, "%m/%d/%Y \n %I:%M %p", &tmv);
+
 	return n > 0;
 }
 

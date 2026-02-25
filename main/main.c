@@ -133,9 +133,9 @@ void app_main() {
 	/*dimerm logs*/
 	//	esp_log_level_set("ble_cent", ESP_LOG_DEBUG);
 
-	// esp_log_level_set("aspep", ESP_LOG_INFO);
-	// esp_log_level_set("DATA", ESP_LOG_DEBUG);
-	esp_log_level_set("LOGGER", ESP_LOG_DEBUG);
+	 //esp_log_level_set("aspep", ESP_LOG_INFO);
+	 //esp_log_level_set("DATA", ESP_LOG_DEBUG);
+	//esp_log_level_set("LOGGER", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
 	//	esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MEM", ESP_LOG_INFO);
@@ -181,8 +181,6 @@ void app_main() {
 			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 #endif
 
-	// определить есть ли walter
-	//  walter_mode = find_walte(); // TODO
 
 	ble_wifi_coex_init();
 
@@ -197,7 +195,8 @@ void app_main() {
 			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 #endif
 
-	xTaskCreatePinnedToCore(guiTask, "gui", 8092, NULL, 0, NULL, 1);
+	xTaskCreatePinnedToCore(guiTask, "gui", 32768, NULL, 0, NULL, 1);//было 8192
+	
 	mcp_uart_init();
 
 #if show_usage_memory
@@ -325,16 +324,18 @@ static void guiTask(void *pvParameter) {
 	/* Create the demo application */
 	create_demo_application();
 
-	while (1) {
-		/* Delay 1 tick (assumes FreeRTOS tick is 10ms */
-		vTaskDelay(pdMS_TO_TICKS(10));
-
-		/* Try to take the semaphore, call lvgl related function on success */
-		if (pdTRUE == xSemaphoreTake(xGuiSemaphore, portMAX_DELAY)) {
-			lv_timer_handler();
-			xSemaphoreGive(xGuiSemaphore);
-		}
-	}
+	    while (1) {
+        vTaskDelay(pdMS_TO_TICKS(100));
+        
+        if (pdTRUE == xSemaphoreTake(xGuiSemaphore, portMAX_DELAY)) {
+            if(ui_data_ready){
+            dispProc();
+            }  
+                      
+            lv_timer_handler();
+            xSemaphoreGive(xGuiSemaphore);
+        }
+    }
 
 	/* A task should NEVER return */
 	free(buf1);
