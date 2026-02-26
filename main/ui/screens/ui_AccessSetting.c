@@ -5,7 +5,7 @@
 
 #include "../ui.h"
 
-lv_obj_t * uic_TextAreaInfo;
+lv_obj_t * uic_GeneralInfo;
 lv_obj_t * uic_lblUpdInfo;
 lv_obj_t * uic_btnUpdInfo;
 lv_obj_t * uic_lblUpdFWotor;
@@ -24,7 +24,7 @@ lv_obj_t * ui_btnUpdFWmotor = NULL;
 lv_obj_t * ui_lblUpdFWotor = NULL;
 lv_obj_t * ui_btnUpdInfo = NULL;
 lv_obj_t * ui_lblUpdInfo = NULL;
-lv_obj_t * ui_TextAreaInfo = NULL;
+lv_obj_t * ui_GeneralInfo = NULL;
 // event funtions
 void ui_event_btnScreenMain3(lv_event_t * e)
 {
@@ -200,15 +200,11 @@ void ui_AccessSetting_screen_init(void)
     lv_obj_set_align(ui_lblUpdInfo, LV_ALIGN_CENTER);
     lv_label_set_text(ui_lblUpdInfo, "Update\nInfo");
 
-    ui_TextAreaInfo = lv_textarea_create(ui_AccessSetting);
-    lv_obj_set_width(ui_TextAreaInfo, 780);
-    lv_obj_set_height(ui_TextAreaInfo, 340);
-    lv_obj_set_align(ui_TextAreaInfo, LV_ALIGN_CENTER);
-    lv_textarea_set_text(ui_TextAreaInfo, "General Info");
-    lv_textarea_set_placeholder_text(ui_TextAreaInfo, "Placeholder...");
-    lv_obj_set_style_text_font(ui_TextAreaInfo, &lv_font_montserrat_14, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_color(ui_TextAreaInfo, lv_color_hex(0xDFF1FC), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_TextAreaInfo, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    ui_GeneralInfo = lv_label_create(ui_AccessSetting);
+    lv_obj_set_width(ui_GeneralInfo, LV_SIZE_CONTENT);   /// 1
+    lv_obj_set_height(ui_GeneralInfo, LV_SIZE_CONTENT);    /// 1
+    lv_obj_set_align(ui_GeneralInfo, LV_ALIGN_CENTER);
+    lv_label_set_text(ui_GeneralInfo, "General info");
 
     lv_obj_add_event_cb(ui_btnScreenMain3, ui_event_btnScreenMain3, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_btnUpdFWesp, ui_event_btnUpdFWesp, LV_EVENT_ALL, NULL);
@@ -223,7 +219,7 @@ void ui_AccessSetting_screen_init(void)
     uic_lblUpdFWotor = ui_lblUpdFWotor;
     uic_btnUpdInfo = ui_btnUpdInfo;
     uic_lblUpdInfo = ui_lblUpdInfo;
-    uic_TextAreaInfo = ui_TextAreaInfo;
+    uic_GeneralInfo = ui_GeneralInfo;
 
 }
 
@@ -250,7 +246,7 @@ void ui_AccessSetting_screen_destroy(void)
     ui_btnUpdInfo = NULL;
     uic_lblUpdInfo = NULL;
     ui_lblUpdInfo = NULL;
-    uic_TextAreaInfo = NULL;
-    ui_TextAreaInfo = NULL;
+    uic_GeneralInfo = NULL;
+    ui_GeneralInfo = NULL;
 
 }

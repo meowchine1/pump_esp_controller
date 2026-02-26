@@ -119,7 +119,7 @@ void ui_event_ImgButton2(lv_event_t * e)
     lv_event_code_t event_code = lv_event_get_code(e);
 
     if(event_code == LV_EVENT_CLICKED) {
-        _ui_screen_change(&ui_AccessSetting, LV_SCR_LOAD_ANIM_FADE_ON, 500, 0, &ui_AccessSetting_screen_init);
+        _ui_screen_change(&ui_AccessSetting, LV_SCR_LOAD_ANIM_NONE, 500, 0, &ui_AccessSetting_screen_init);
     }
 }
 
@@ -230,7 +230,7 @@ void ui_screenPump_screen_init(void)
     lv_obj_set_x(ui_LinearLbl, 15);
     lv_obj_set_y(ui_LinearLbl, -107);
     lv_obj_set_align(ui_LinearLbl, LV_ALIGN_LEFT_MID);
-    lv_label_set_text(ui_LinearLbl, "Elong 0,56");
+    lv_label_set_text(ui_LinearLbl, "Elong");
     lv_obj_set_style_text_color(ui_LinearLbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(ui_LinearLbl, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_decor(ui_LinearLbl, LV_TEXT_DECOR_UNDERLINE, LV_PART_MAIN | LV_STATE_DEFAULT);

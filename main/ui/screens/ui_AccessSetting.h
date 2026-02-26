@@ -28,7 +28,7 @@ extern lv_obj_t * ui_lblUpdFWotor;
 extern void ui_event_btnUpdInfo(lv_event_t * e);
 extern lv_obj_t * ui_btnUpdInfo;
 extern lv_obj_t * ui_lblUpdInfo;
-extern lv_obj_t * ui_TextAreaInfo;
+extern lv_obj_t * ui_GeneralInfo;
 // CUSTOM VARIABLES
 extern lv_obj_t * uic_btnUpdFWesp;
 extern lv_obj_t * uic_lblUpdFWesp;
@@ -38,7 +38,7 @@ extern lv_obj_t * uic_btnUpdFWmotor;
 extern lv_obj_t * uic_lblUpdFWotor;
 extern lv_obj_t * uic_btnUpdInfo;
 extern lv_obj_t * uic_lblUpdInfo;
-extern lv_obj_t * uic_TextAreaInfo;
+extern lv_obj_t * uic_GeneralInfo;
 
 #ifdef __cplusplus
 } /*extern "C"*/
