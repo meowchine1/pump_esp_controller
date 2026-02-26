@@ -8,7 +8,7 @@
 lv_obj_t * ui_ScreenWiFi = NULL;
 lv_obj_t * ui_btnScreenMain2 = NULL;
 lv_obj_t * ui_Keyboard1 = NULL;
-lv_obj_t * ui_TextAreaWiFiList = NULL;
+//lv_obj_t * ui_TextAreaWiFiList = NULL;
 lv_obj_t * ui_LabelWiFiList = NULL;
 lv_obj_t * ui_btnScrollWiFi = NULL;
 // event funtions
@@ -54,13 +54,13 @@ void ui_ScreenWiFi_screen_init(void)
     lv_obj_set_y(ui_Keyboard1, 138);
     lv_obj_set_align(ui_Keyboard1, LV_ALIGN_CENTER);
 
-    ui_TextAreaWiFiList = lv_textarea_create(ui_ScreenWiFi);
+    /*ui_TextAreaWiFiList = lv_textarea_create(ui_ScreenWiFi);
     lv_obj_set_width(ui_TextAreaWiFiList, 640);
     lv_obj_set_height(ui_TextAreaWiFiList, 219);
     lv_obj_set_x(ui_TextAreaWiFiList, -71);
     lv_obj_set_y(ui_TextAreaWiFiList, -73);
     lv_obj_set_align(ui_TextAreaWiFiList, LV_ALIGN_CENTER);
-    lv_textarea_set_placeholder_text(ui_TextAreaWiFiList, "WiFi found...");
+    lv_textarea_set_placeholder_text(ui_TextAreaWiFiList, "WiFi found...");*/
 
     ui_LabelWiFiList = lv_label_create(ui_ScreenWiFi);
     lv_obj_set_width(ui_LabelWiFiList, LV_SIZE_CONTENT);   /// 1
@@ -93,7 +93,7 @@ void ui_ScreenWiFi_screen_destroy(void)
     ui_ScreenWiFi = NULL;
     ui_btnScreenMain2 = NULL;
     ui_Keyboard1 = NULL;
-    ui_TextAreaWiFiList = NULL;
+    //ui_TextAreaWiFiList = NULL;
     ui_LabelWiFiList = NULL;
     ui_btnScrollWiFi = NULL;
 

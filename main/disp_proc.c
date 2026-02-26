@@ -161,8 +161,9 @@ void btn_digit_pressure(uint8_t digit) {
 		digit_enter((psi_input));
 		lv_obj_add_flag(ui_pnlDigNum, LV_OBJ_FLAG_HIDDEN);     /// Flags
 	}
-	lv_async_call(SetCalibValue, &psi_input);
-	//temp_pressure = psi_input;
+	//lv_async_call(SetCalibValue, &psi_input);
+	SetCalibValue(&psi_input);
+	//temp_prSetCalibValueessure = psi_input;
 }
 
 // Функция для сохранения значения PressCalib в NVS

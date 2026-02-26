@@ -74,7 +74,7 @@ bool walter_mode = true;
 bool walter_mode = false;
 
 #endif
-
+uint32_t scrnum = 0;
 uint32_t *user_data;
 extern uint16_t ZeroL;
 extern uint16_t AvLinear;
@@ -195,7 +195,7 @@ void app_main() {
 			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 #endif
 
-	xTaskCreatePinnedToCore(guiTask, "gui", 32768, NULL, 0, NULL, 1);//было 8192
+	xTaskCreatePinnedToCore(guiTask, "gui", 8192, NULL, 0, NULL, 1);//было 8192
 	
 	mcp_uart_init();
 
@@ -224,11 +224,11 @@ void app_main() {
 			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
 			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 #endif
-	/*if (walter_mode) {
-		lte_get_all_server_data();
-	}*/
+	while (1){
+		ESP_LOGD(TAG,"Screen num %d", scrnum);
+        vTaskDelay(pdMS_TO_TICKS(1000));
+	}
 }
-
 /* Creates a semaphore to handle concurrent call to lvgl stuff
  * If you wish to call *any* lvgl function from other threads/tasks
  * you should lock on the very same semaphore! */
@@ -324,17 +324,27 @@ static void guiTask(void *pvParameter) {
 	/* Create the demo application */
 	create_demo_application();
 
-	    while (1) {
+    while (1) {
         vTaskDelay(pdMS_TO_TICKS(100));
-        
-        if (pdTRUE == xSemaphoreTake(xGuiSemaphore, portMAX_DELAY)) {
-            if(ui_data_ready){
-            dispProc();
-            }  
-                      
-            lv_timer_handler();
-            xSemaphoreGive(xGuiSemaphore);
+        scrnum++;
+        if (pdTRUE == xSemaphoreTake(xGuiSemaphore, pdMS_TO_TICKS(500))) {
+	        if(ui_data_ready){
+	        ui_update_callback();
+	        }  
+	        lv_timer_handler();
+	        xSemaphoreGive(xGuiSemaphore);
         }
+        /*if (pdTRUE == xSemaphoreTake(xGuiSemaphore, pdMS_TO_TICKS(500))) {
+	    if (ui_data_ready) {
+	        ESP_LOGI(TAG, ">>> ui_update_callback");
+	        ui_update_callback();
+	        ESP_LOGI(TAG, "<<< ui_update_callback OK");
+	    }
+	    ESP_LOGI(TAG, ">>> lv_timer_handler");
+	    lv_timer_handler();
+	    ESP_LOGI(TAG, "<<< lv_timer_handler OK");
+	    xSemaphoreGive(xGuiSemaphore);
+		}*/
     }
 
 	/* A task should NEVER return */

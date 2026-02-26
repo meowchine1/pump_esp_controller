@@ -8,7 +8,7 @@ void dataProc(void);
 void check_command(void);
 void create_data(void);
 void init_timezone_texas_central(void);
-void dispProc(void);
+void ui_update_callback(void);
 extern volatile bool ui_data_ready;
 /** @addtogroup Exported_macros
   * @{

@@ -158,7 +158,7 @@ void wifi_disp(uint8_t wifi_lte_state)
 
 
 //static void ui_update_callback(void *user_data) {
-void dispProc(void) {
+void ui_update_callback(void) {
 
 	static typeof(ui_data) prev_data = {0};
 	//char str[64];
