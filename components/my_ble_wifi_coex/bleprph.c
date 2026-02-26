@@ -55,7 +55,7 @@
 #include "..\..\main\disp_proc.h"
 
 #include "lvgl.h"
-//#include "ui_events.h"
+// #include "ui_events.h"
 
 #include "freertos/queue.h"
 QueueHandle_t internet_event_queue;
@@ -875,46 +875,9 @@ void read_server_data_task(void *args) {
 
 	vTaskDelete(NULL);
 }
- 
 
 void btnUpdFWesp_pressed(lv_event_t *e) {
-	bool ota_state = false;
-	int8_t timeout;
-	
-	ESP_LOGI(TAG, "btnUpdFWesp_pressed");
-	if (walter_mode && lteConnected()) {
-		lte_check_server_updates(&ota_state);
-	} else if (wifi_connection()) {
-		esp_wifi_check_server_updates(&ota_state);
-	}
-
-	if (ota_state) {
-		ota_waiting = true;
-		ESP_LOGI(TAG, "Start OTA");
-
-		if (walter_mode && !(ui_data.button_state & wifi_connected)) {
-			wifi_init_sta();
-			timeout = 100;
-			while (!(ui_data.button_state & wifi_connected) && timeout-- > 0) {
-				vTaskDelay(pdMS_TO_TICKS(500));
-			}
-		}
-
-		if ((ui_data.button_state & wifi_connected) == 0) {
-			ESP_LOGE(TAG, "Wifi init failed");
-			//ota_state = false;
-
-		} else {
-			if (!download_firmware_to_spiffs()) {
-				ESP_LOGE(TAG, "Firmware downloading to spiffs failed");
-			} else {
-				ESP_LOGI(TAG, "Finish OTA");
-			}
-		}
-
-		ota_state = false;
-		ota_waiting = false;
-	}
+	 send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
 }
 
 EXT_RAM_BSS_ATTR char pump_data[256];
@@ -923,7 +886,7 @@ extern bool exist_unsended_records(void);
 void internet_task(void *args) {
 	vTaskDelay(pdMS_TO_TICKS(1000));
 
-	// bool ota_state = false;
+	 bool ota_state = false;
 	int8_t timeout;
 	bool ret = false;
 	Internet_state_t event;
@@ -958,6 +921,46 @@ void internet_task(void *args) {
 						ESP_LOGI(TAG, "Successfully sent telemetry");
 					}
 					telemetry_waiting = false;
+				}
+				break;
+
+			case INTERNET_STATE_CHECK_SERVER_UPDATES:
+				ESP_LOGI(TAG, "btnUpdFWesp_pressed");
+				if (walter_mode && lteConnected()) {
+					lte_check_server_updates(&ota_state);
+				} else if (wifi_connection()) {
+					esp_wifi_check_server_updates(&ota_state);
+				}
+
+				if (ota_state) {
+					ota_waiting = true;
+					ESP_LOGI(TAG, "Start OTA");
+
+					if (walter_mode &&
+						!(ui_data.button_state & wifi_connected)) {
+						wifi_init_sta();
+						timeout = 100;
+						while (!(ui_data.button_state & wifi_connected) &&
+							   timeout-- > 0) {
+							vTaskDelay(pdMS_TO_TICKS(500));
+						}
+					}
+
+					if ((ui_data.button_state & wifi_connected) == 0) {
+						ESP_LOGE(TAG, "Wifi init failed");
+						// ota_state = false;
+
+					} else {
+						if (!download_firmware_to_spiffs()) {
+							ESP_LOGE(TAG,
+									 "Firmware downloading to spiffs failed");
+						} else {
+							ESP_LOGI(TAG, "Finish OTA");
+						}
+					}
+
+					ota_state = false;
+					ota_waiting = false;
 				}
 				break;
 
