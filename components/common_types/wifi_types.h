@@ -68,6 +68,7 @@ typedef struct {
 	char token[64];
 	uint32_t utc;
 	bool valid;
+	bool valid_battery;
 } server_data_t;
 
 typedef enum {

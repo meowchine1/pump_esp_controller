@@ -24,7 +24,7 @@
 #include "aspep.h"
 #include "bleprph.h"
 #include "data_proc.h"
-#include "disp_proc.h"
+//#include "disp_proc.h"
 #include "esp_log.h"
 #include "esp_psram.h"
 #include "esp_timer.h"
