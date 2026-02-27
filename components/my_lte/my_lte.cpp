@@ -67,9 +67,9 @@
 
 #include "my_lte.h"
 // #include "my_nvs.h"
-#include "wifi_types.h"
 #include "logger.h"
- 
+#include "wifi_types.h"
+
 #define URL_BUF_LEN 256
 // enum OTA_Server_return_t lte_check_server_for_update(void);
 bool lte_send_pump_telemetry(void);
@@ -79,7 +79,8 @@ extern "C" void utc_update(uint32_t UnixTime);
 /**
  * @brief Cellular APN for SIM card. Leave empty to autodetect APN.
  */
-//CONFIG(CELLULAR_APN, const char *, "m2m.public.com") // APN для OneSimCard !!!!!!!!!
+// CONFIG(CELLULAR_APN, const char *, "m2m.public.com") // APN для OneSimCard
+// !!!!!!!!!
 
 /**
  * @brief http address
@@ -182,34 +183,32 @@ bool waitForNetwork(void) {
 	return true;
 }
 
+bool ensureLteMMode(void) {
+	WalterModemRsp rsp = {};
 
-bool ensureLteMMode(void)
-{
-    WalterModemRsp rsp = {};
+	// Проверяем текущий режим
+	if (modem.getRAT(&rsp)) {
+		if (rsp.data.rat == WALTER_MODEM_RAT_LTEM) {
+			ESP_LOGI(TAG, "LTE-M mode already set, no change needed");
+			return true;
+		}
+	}
 
-    // Проверяем текущий режим
-    if(modem.getRAT(&rsp)) {
-        if(rsp.data.rat == WALTER_MODEM_RAT_LTEM) {
-            ESP_LOGI(TAG, "LTE-M mode already set, no change needed");
-            return true;
-        }
-    }
+	// Устанавливаем LTE-M режим
+	ESP_LOGW(TAG, "Setting LTE-M only mode (requires modem reset)...");
+	if (!modem.setRAT(WALTER_MODEM_RAT_LTEM)) {
+		ESP_LOGE(TAG, "Failed to set LTE-M mode");
+		return false;
+	}
 
-    // Устанавливаем LTE-M режим
-    ESP_LOGW(TAG, "Setting LTE-M only mode (requires modem reset)...");
-    if(!modem.setRAT(WALTER_MODEM_RAT_LTEM)) {
-        ESP_LOGE(TAG, "Failed to set LTE-M mode");
-        return false;
-    }
+	// Мягкий сброс — ждём +SYSSTART
+	if (!modem.softReset()) {
+		ESP_LOGE(TAG, "Modem did not restart after RAT change");
+		return false;
+	}
 
-    // Мягкий сброс — ждём +SYSSTART
-    if(!modem.softReset()) {
-        ESP_LOGE(TAG, "Modem did not restart after RAT change");
-        return false;
-    }
-
-    ESP_LOGI(TAG, "LTE-M mode set successfully");
-    return true;
+	ESP_LOGI(TAG, "LTE-M mode set successfully");
+	return true;
 }
 
 /**
@@ -225,7 +224,9 @@ bool lteConnect(void) {
 	}
 
 	/* Create PDP context */
-	if (modem.definePDPContext()) { //1, CELLULAR_APN убрано по аналогии с примером HTTP, без него соединяется OneSimCard
+	if (modem.definePDPContext()) { // 1, CELLULAR_APN убрано по аналогии с
+									// примером HTTP, без него соединяется
+									// OneSimCard
 		ESP_LOGI(TAG, "Created PDP context");
 	} else {
 		ESP_LOGI(TAG, "Could not create PDP context");
@@ -354,6 +355,14 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 		COPY_STR_FIELD("sernum", server_data->sernum,
 					   sizeof(server_data->sernum));
 		COPY_STR_FIELD("token", server_data->token, sizeof(server_data->token));
+		
+		cJSON *item = cJSON_GetObjectItem(root, "valid_battery");
+		if (item && cJSON_IsNumber(item)) {
+			server_data->valid_battery =
+				(item->valueint != 0);  
+		} else {
+			server_data->valid_battery = false;  
+		}
 
 		// Обновляем глобальный token (если нужно)
 		strncpy(token, server_data->token, sizeof(token) - 1);
@@ -437,7 +446,7 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 	return ok;
 }
 
-//extern esp_err_t logger_get_record(char *data, size_t len); 
+// extern esp_err_t logger_get_record(char *data, size_t len);
 extern EXT_RAM_BSS_ATTR char pump_data[256];
 bool lte_send_pump_telemetry(void) {
 	WalterModemRsp *rsp = new WalterModemRsp(); // нули автоматически
@@ -445,8 +454,8 @@ bool lte_send_pump_telemetry(void) {
 	uint8_t *respBuf = new uint8_t[256]();		// нули
 
 	// dont use telemetry record
-	const size_t len  = 256;
-	//char pump_data[256];
+	const size_t len = 256;
+	// char pump_data[256];
 
 	esp_err_t err = logger_get_record(pump_data, len);
 
@@ -463,7 +472,7 @@ bool lte_send_pump_telemetry(void) {
 	bool ok = modem.httpSend(THINGSBOARD_PROFILE, // ID профиля
 							 token,				  // путь
 							 (uint8_t *)pump_data,
-							 strlen(pump_data),		  // тело запроса
+							 strlen(pump_data),				  // тело запроса
 							 WALTER_MODEM_HTTP_SEND_CMD_POST, // тип POST
 							 WALTER_MODEM_HTTP_POST_PARAM_JSON, ctbuf,
 							 32,				// буфер для content-type
@@ -597,12 +606,12 @@ extern "C" bool lte_init() {
 		ESP_LOGE(TAG, "Could not initialize modem");
 		return false;
 	}
-	
+
 	// Проверяем и устанавливаем LTE-M режим
-    if(!ensureLteMMode()) {
-        ESP_LOGE(TAG, "Failed to ensure LTE-M mode");
-        return false;
-    }
+	if (!ensureLteMMode()) {
+		ESP_LOGE(TAG, "Failed to ensure LTE-M mode");
+		return false;
+	}
 
 	/* Connect the modem to the lte network */
 	if (!lteConnect()) {
