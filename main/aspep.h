@@ -347,7 +347,7 @@ typedef struct {
   uint8_t packet_sent;
 } aspep_t;
 
-typedef enum {
+/*typedef enum {
 	FW_NAME,
 	REGISTERS,
 	COMMAND,
@@ -359,13 +359,14 @@ typedef enum {
 	PREPARED,
 	WAS_SENT,
 	RECIVED,
+	FW_NAME_REQUESTED
 }requested_status_t;
 
 typedef struct {
 	requested_type_t type;
 	requested_status_t status;
 	uint32_t command;
-} request_status_t;
+} request_status_t;*/
 
 enum SENSORS {
     SENSOR_FWD_ENERGY,
@@ -400,7 +401,6 @@ void mcp_uart_init(void);
  //	void mcp_rx_task(void *arg);
  //	void mcp_request_task(void *arg);
 void mcp_transaction_task(void *arg);
-void send_command(uint16_t mc_reg, uint32_t cmd_value);
 uint8_t mcp_stm_loop(void);
 extern uint16_t aspep_errors;
 #ifdef __cplusplus

@@ -55,6 +55,16 @@ extern uint32_t compute_header_crc(uint32_t headerPtr);
 
  extern void logger_write();
 
+
+// Инициализация: первым делом запрашиваем FW_NAME
+request_status_t Requested = {
+    .type            = FW_NAME,
+    .status          = PREPARED,
+    .command         = 0,
+    .command_pending = false,
+    .fw_name_pending = false
+};
+
 uint32_t DALLASKEY = 0;
 bool MaxPressureFlag = 0;
 bool calib_pressure_editing;
@@ -370,121 +380,161 @@ void ui_update_callback(void) {
 
 	ui_data_ready = false; // сброс флага
 }
-
- 
-void dataProc(void) {
-	static uint16_t temp_state = 0;
-	switch (Requested.type) {
-	case REGISTERS:
-		if (!Data_CRC_Valid) {
-			return;
-		}
-		temp.pressure_threshold = aspep_packet.regs[0].value;
-		if (temp.pressure_threshold == PressCalib) {
-			CalibAlarm = 0;
-		} else {
-			CalibAlarm = 1;
-		}
-
-		if ((CalibInit == 0) && (CalibAlarm == 1)) {
-			CalibInit = 1;
-			send_command(MC_REG_OIL_PRESSURE, PressCalib);
-			ESP_LOGD(LOG_TAG, "Sent calib %d", PressCalib);
-		}
-		temp.pressure_psi = aspep_packet.regs[1].value;
-		temp.oil_temp_c = (aspep_packet.regs[2].value / 400) - 39;
-		temp.oil_temp_f = temp.oil_temp_c * 9 / 5 + 32;
-		temp.battery_mv = aspep_packet.regs[3].value;
-		temp.speed_rpm = aspep_packet.regs[4].value / 8;
-		temp.motor_temp_c = NTC_calc(aspep_packet.regs[5].value);
-		temp.motor_temp_f = temp.motor_temp_c * 9 / 5 + 32;
-		temp.flow_cm = aspep_packet.regs[6].value * 0.021F;
-		temp.flow_in = aspep_packet.regs[6].value *
-					   0.00827F; // More than 514 inches  to 65536 vslue
-		temp.button_state = aspep_packet.regs[7].value; // & 0x03FE;
-		temp.max_pressure = aspep_packet.regs[8].value;
-		temp.elong_time_millis = aspep_packet.regs[10].value;
-		temp.torque = (float)aspep_packet.regs[11].value / 1000;
-		temp.board_temp = aspep_packet.regs[12].value;
-		union {
-			uint32_t u32;
-			float f32;
-		} u;
-		u.u32 = ((uint32_t)aspep_packet.regs[13]
-					 .value); // << 16) | (uint32_t)aspep_packet.regs[14].value;
-		temp.power = u.f32;
-		// Fault Flags
-		temp.fault_flags = aspep_packet.regs[14].value;
-		// Time field
-		temp.unix_time = aspep_packet.regs[15].value;
-		// << 16) | (uint32_t)aspep_packet.regs[16].value;
-
-		if ((READ_BIT(temp_state, ValveElongActiv) == 0) &&
-			(READ_BIT(temp.button_state, ValveElongActiv) == ValveElongActiv)) {
-			// EVENT Elongation Started
-			ElongStarted();
-			SET_BIT(temp_state, ValveElongActiv);
-		} else if ((READ_BIT(temp_state, ValveElongActiv) == ValveElongActiv) &&
-				   (READ_BIT(temp.button_state, ValveElongActiv) == 0)) {
-			// EVENT Elongation Stoped
-			ElongStopted();
-			CLEAR_BIT(temp_state, ValveElongActiv);
-		}
-		if ((READ_BIT(temp_state, ValveRetractActiv) == 0) &&
-			(READ_BIT(temp.button_state, ValveRetractActiv) ==
-			 ValveRetractActiv)) {
-			// EVENT Retract Started
-			RetractStarted();
-			SET_BIT(temp_state, ValveRetractActiv);
-		} else if ((READ_BIT(temp_state, ValveRetractActiv) ==
-					ValveRetractActiv) &&
-				   (READ_BIT(temp.button_state, ValveRetractActiv) == 0)) {
-			// EVENT Retract Stoped
-			RetractStopted();
-			CLEAR_BIT(temp_state, ValveRetractActiv);
-		}
-		static uint8_t UnixTime_count = 19;
-		if (++UnixTime_count > 20) {
-			UnixTime_count = 0;
-			if (format_time_mmddyyyy_hhmm_ampm(ui_data.unix_time, unix_time_str,
-											   sizeof(unix_time_str), true)) {
-				ESP_LOGI("TIME", "UnixTime  %d to %s", ui_data.unix_time,
-						 unix_time_str);
-				time_update_flag = 1;
-			} else {
-				ESP_LOGD("TIME", "Time Error");
-			}
-		}
-		uint16_t button_temp = ui_data.button_state & (wifi_connected | lte_connected);
-		ui_data = temp;
-		ui_data.button_state |= button_temp;
-		ui_data_ready = true;
-
-		send_ble_UIdata(); // Send ble telemetry 
-		//ESP_LOGD(LOG_TAG, "Color = %06X", color);
-		
-		//lv_async_call(ui_update_callback, NULL);
-		
-		if (Requested.status == COMMAND_REQUESTED) {
-			Requested.type = COMMAND;
-			Requested.status = RECIVED;
-		}
-		break;
-
-	case COMMAND:
-		// if (Requested.status == RECIVED) {
-		Requested.type = REGISTERS;
-		ESP_LOGI(LOG_TAG, "Switch to REGISTERS");
-		//}
-		break;
-	case FW_NAME:
-	case NONE:
-	default:
-		break;
-	}
+void extract_fw_name_data(void){
+	
 }
 
-void create_data(void) { // ToDataProc
+void extract_command_answer(void){
+	
+}
+
+void extract_registers_data(void){
+	static uint16_t temp_state = 0;
+
+	temp.pressure_threshold = aspep_packet.regs[0].value;
+	if (temp.pressure_threshold == PressCalib) {
+		CalibAlarm = 0;
+	} else {
+		CalibAlarm = 1;
+	}
+
+	if ((CalibInit == 0) && (CalibAlarm == 1)) {
+		CalibInit = 1;
+		send_command(MC_REG_OIL_PRESSURE, PressCalib);
+		ESP_LOGD(LOG_TAG, "Sent calib %d", PressCalib);
+	}
+	temp.pressure_psi = aspep_packet.regs[1].value;
+	temp.oil_temp_c = (aspep_packet.regs[2].value / 400) - 39;
+	temp.oil_temp_f = temp.oil_temp_c * 9 / 5 + 32;
+	temp.battery_mv = aspep_packet.regs[3].value;
+	temp.speed_rpm = aspep_packet.regs[4].value / 8;
+	temp.motor_temp_c = NTC_calc(aspep_packet.regs[5].value);
+	temp.motor_temp_f = temp.motor_temp_c * 9 / 5 + 32;
+	temp.flow_cm = aspep_packet.regs[6].value * 0.021F;
+	temp.flow_in = aspep_packet.regs[6].value *
+				   0.00827F; // More than 514 inches  to 65536 vslue
+	temp.button_state = aspep_packet.regs[7].value; // & 0x03FE;
+	temp.max_pressure = aspep_packet.regs[8].value;
+	temp.elong_time_millis = aspep_packet.regs[10].value;
+	temp.torque = (float)aspep_packet.regs[11].value / 1000;
+	temp.board_temp = aspep_packet.regs[12].value;
+	union {
+		uint32_t u32;
+		float f32;
+	} u;
+	u.u32 = ((uint32_t)aspep_packet.regs[13]
+				 .value); // << 16) | (uint32_t)aspep_packet.regs[14].value;
+	temp.power = u.f32;
+	// Fault Flags
+	temp.fault_flags = aspep_packet.regs[14].value;
+	// Time field
+	temp.unix_time = aspep_packet.regs[15].value;
+	// << 16) | (uint32_t)aspep_packet.regs[16].value;
+
+	if ((READ_BIT(temp_state, ValveElongActiv) == 0) &&
+		(READ_BIT(temp.button_state, ValveElongActiv) == ValveElongActiv)) {
+		// EVENT Elongation Started
+		ElongStarted();
+		SET_BIT(temp_state, ValveElongActiv);
+	} else if ((READ_BIT(temp_state, ValveElongActiv) == ValveElongActiv) &&
+			   (READ_BIT(temp.button_state, ValveElongActiv) == 0)) {
+		// EVENT Elongation Stoped
+		ElongStopted();
+		CLEAR_BIT(temp_state, ValveElongActiv);
+	}
+	if ((READ_BIT(temp_state, ValveRetractActiv) == 0) &&
+		(READ_BIT(temp.button_state, ValveRetractActiv) ==
+		 ValveRetractActiv)) {
+		// EVENT Retract Started
+		RetractStarted();
+		SET_BIT(temp_state, ValveRetractActiv);
+	} else if ((READ_BIT(temp_state, ValveRetractActiv) ==
+				ValveRetractActiv) &&
+			   (READ_BIT(temp.button_state, ValveRetractActiv) == 0)) {
+		// EVENT Retract Stoped
+		RetractStopted();
+		CLEAR_BIT(temp_state, ValveRetractActiv);
+	}
+	static uint8_t UnixTime_count = 19;
+	if (++UnixTime_count > 20) {
+		UnixTime_count = 0;
+		if (format_time_mmddyyyy_hhmm_ampm(ui_data.unix_time, unix_time_str,
+										   sizeof(unix_time_str), true)) {
+			ESP_LOGI("TIME", "UnixTime  %d to %s", ui_data.unix_time,
+					 unix_time_str);
+			time_update_flag = 1;
+		} else {
+			ESP_LOGD("TIME", "Time Error");
+		}
+	}
+	uint16_t button_temp = ui_data.button_state & (wifi_connected | lte_connected);
+	ui_data = temp;
+	ui_data.button_state |= button_temp;
+	ui_data_ready = true;
+
+	send_ble_UIdata(); // Send ble telemetry 
+	//ESP_LOGD(LOG_TAG, "Color = %06X", color);
+	
+	//lv_async_call(ui_update_callback, NULL);
+
+}
+ 
+ static requested_type_t next_request_type(void) {
+    // FW_NAME — наивысший приоритет (разовый запрос)
+    if (Requested.fw_name_pending) {
+        Requested.fw_name_pending = false;
+        return FW_NAME;
+    }
+    // COMMAND — средний приоритет
+    if (Requested.command_pending) {
+        Requested.command_pending = false;
+        return COMMAND;
+    }
+    // REGISTERS — фоновый непрерывный поток
+    return REGISTERS;
+}
+
+void dataProc(void) {
+    if (Requested.status != RECEIVED) {
+        return;
+    }
+
+    // 1. Обработка полученного ответа
+    switch (Requested.type) {
+
+    case FW_NAME:
+        extract_fw_name_data();
+        ESP_LOGI(LOG_TAG, "FW_NAME received");
+        break;
+
+    case REGISTERS:
+        if (!Data_CRC_Valid) {
+            // CRC плохой — повторяем тот же запрос
+            Requested.status = PREPARED;
+            return;
+        }
+        extract_registers_data();
+        break;
+
+    case COMMAND:
+        extract_command_answer();
+        ESP_LOGI(LOG_TAG, "COMMAND received");
+        break;
+
+    case NONE:
+    default:
+        break;
+    }
+
+    // 2. Выбор следующего типа
+    Requested.type   = next_request_type();
+    Requested.status = PREPARED;
+}
+
+void create_data(void) {
+    if (Requested.status != PREPARED) {
+    	return;  // не отправляем новый запрос пока не получен ответ
+    }
 	uint32_t packet = 0;
 	int len = 0;
 	int ind = 0;
@@ -610,6 +660,20 @@ void create_data(void) { // ToDataProc
 	packet = compute_header_crc(packet);
 	b32.source = packet;
 	memcpy(aspep_packet.tx_header, b32.res, sizeof(b32.res));
+    Requested.status = WAS_SENT;
+}
+
+void send_command(uint16_t mc_reg, uint32_t cmd_value) {
+    if (Requested.command_pending) {
+        ESP_LOGW(LOG_TAG, "Previous command not yet sent, overwriting");
+    }
+    mc_reg_name               = mc_reg;
+    Requested.command         = cmd_value;
+    Requested.command_pending = true;
+}
+
+void request_fw_name(void) {
+    Requested.fw_name_pending = true;
 }
 
 float NTC_calc(uint16_t adc_ntc) {
