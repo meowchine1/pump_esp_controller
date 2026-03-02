@@ -79,28 +79,6 @@ static inline uint32_t __bswap_32(uint32_t x) {
 }
 uint8_t crc = 0;
 static QueueHandle_t uart_evt_queue;
-//SemaphoreHandle_t response_sem;
-
-request_status_t Requested = {
-    .type = REGISTERS, .status = RECIVED, .command = 0};
-    
-//int32_t CtoF(uint32_t *C);
-/*
-void mcp_init(void) {
-    const uart_config_t uart_config = {
-        .baud_rate = 9600,
-        .data_bits = UART_DATA_8_BITS,
-        .parity    = UART_PARITY_DISABLE,
-        .stop_bits = UART_STOP_BITS_1,
-        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
-        .source_clk = UART_SCLK_DEFAULT,
-    };
-
-    uart_param_config(UART_NUM, &uart_config); // ✅ Сначала конфигурация
-    uart_set_pin(UART_NUM, TXD_PIN, RXD_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
-    uart_driver_install(UART_NUM, RX_BUF_SIZE * 2, 0, 0, NULL, 0); // ✅ Потом установка драйвера
-
-}*/
 
 void mcp_uart_init(void) {
     const uart_config_t uart_config = {
@@ -287,18 +265,22 @@ void create_beacon(void) {
 }
 
 void create_ping(void) {
-  Requested.type = REGISTERS; // Если COMMAND не отработана и сброщено
-                              // соединение - начинаем с чтения регистров
-  aspep_packet.tx_data_type = PING;
-  aspep_packet.tx_data_length = 4;
-  /*union {
-      uint32_t u;
-      uint8_t r[4];
-  } data;
-  data.u = __bswap_32(0x06000060);
-  memcpy(aspep_packet.tx_data, data.r, aspep_packet.tx_data_length);
-  */
-  *(uint32_t *)aspep_packet.tx_data = __bswap_32(0x06000060);
+	// Сброс state machine — после ping начинаем с REGISTERS
+	// (FW_NAME уже был получен при старте, повторно не нужен)
+	Requested.type            = REGISTERS;
+	Requested.status          = PREPARED;
+	Requested.command_pending = false;  // отложенные команды теряем —
+                                        // соединение было разорвано
+	aspep_packet.tx_data_type = PING;
+ 	aspep_packet.tx_data_length = 4;
+	  /*union {
+	      uint32_t u;
+	      uint8_t r[4];
+	  } data;
+	  data.u = __bswap_32(0x06000060);
+	  memcpy(aspep_packet.tx_data, data.r, aspep_packet.tx_data_length);
+	  */
+	*(uint32_t *)aspep_packet.tx_data = __bswap_32(0x06000060);
 }
 
 uint16_t get_command(uint16_t command, uint16_t motor_id) {
@@ -427,7 +409,7 @@ void mcp_transaction_task(void *arg) {
                 if (len > 0) {
                     aspep_packet.rx_data_length = len;
                     //memcpy(aspep_packet.rx_data, rx_buffer, len);
-                    //aspep_packet.rx_data_type = (uint32_t)(rx_buffer[0] & 0x0F);
+                    //rx_type = (uint32_t)(rx_buffer[0] & 0x0F);
                     aspep_packet.rx_data_type = (uint32_t)(aspep_packet.rx_data[0] & 0x0F);
                     wait_response = true;
                     ESP_LOGI(LOG_TAG, "Response received: %d bytes", len);
@@ -438,13 +420,14 @@ void mcp_transaction_task(void *arg) {
             }
         }
 
-        // Таймаут: если слишком долго нет ответа — повтор
-        if (!wait_response && (xTaskGetTickCount() - last_tx_time > pdMS_TO_TICKS(750))) {
-            ESP_LOGW(LOG_TAG, "Timeout: No response, retrying...");
-            wait_response = true;
-            aspep_errors++;
-        }
-
+		// Таймаут — не трогаем rx_data, просто сигнализируем что надо переотправить
+		if (!wait_response && (xTaskGetTickCount() - last_tx_time > pdMS_TO_TICKS(750))) {
+		    ESP_LOGW(LOG_TAG, "Timeout: retrying...");
+		    aspep_packet.rx_data_length = 0;   // гарантируем пустой rx
+		    aspep_packet.rx_data_type   = 0xFF;
+		    wait_response = true;
+		    aspep_errors++;
+		}
         vTaskDelay(pdMS_TO_TICKS(50));
     }
 }
@@ -453,7 +436,16 @@ uint8_t mcp_stm_loop(void) {
   char hexstring[512] = "";
   //    uint8_t nn = 0;
   uint8_t cc = 0;
-  aspep_packet.tx_data_length = 0;
+  
+    // Снимаем локальные копии и сразу сбрасываем — повторный вызов не переобработает
+    uint32_t rx_type = aspep_packet.rx_data_type;
+    //uint8_t  rx_len  = aspep_packet.rx_data_length;
+    aspep_packet.rx_data_length = 0;
+    aspep_packet.rx_data_type   = 0xFF; // невалидный тип
+
+
+    // ... далее используем rx_type вместо aspep_packet.rx_data_type
+
   for (int i = 0; i < aspep_packet.rx_data_length; i++) {
     // sprintf(hexstring, "%s %02X", hexstring, aspep_packet.rx_data[i]);
     // sprintf(hexstring, "%02X", aspep_packet.rx_data[i]);
@@ -462,9 +454,10 @@ uint8_t mcp_stm_loop(void) {
   hexstring[aspep_packet.rx_data_length * 2] = 0;
   ESP_LOGD(LOG_TAG, "rx_data %s", hexstring);
   // ESP_LOGI(LOG_TAG, "before switch state - %d", aspep_packet.state);
+  
   switch (aspep_packet.state) {
   case ASPEP_IDLE: {
-    if (BEACON == aspep_packet.rx_data_type) {
+    if (BEACON == rx_type) {
       ESP_LOGI(LOG_TAG, "beacon created and check RX");
       if ((aspep_packet.rx_data[0] == 0x05) &&
           (aspep_packet.rx_data[1] == 0xC3) &&
@@ -476,7 +469,7 @@ uint8_t mcp_stm_loop(void) {
       } else {
         create_beacon();
       }
-    } else if (PING == aspep_packet.rx_data_type) {
+    } else if (PING == rx_type) {
       cc = (aspep_packet.rx_data[0] >> 4) & 0x03;
       //              nn = aspep_packet.rx_data[0] >> 6;
       if (cc == 0x03) {
@@ -489,7 +482,7 @@ uint8_t mcp_stm_loop(void) {
     break;
   }
   case ASPEP_CONFIGURED: {
-    if (PING == aspep_packet.rx_data_type) {
+    if (PING == rx_type) {
       cc = (aspep_packet.rx_data[0] >> 4) & 0x03;
       //                nn = aspep_packet.rx_data[0] >> 6;
       if (cc == 0x03) {
@@ -503,14 +496,14 @@ uint8_t mcp_stm_loop(void) {
     break;
   }
   case ASPEP_CONNECTED: {
-    if (PING == aspep_packet.rx_data_type) {
+    if (PING == rx_type) {
       cc = (aspep_packet.rx_data[0] >> 4) & 0x03;
       //               nn = aspep_packet.rx_data[0] >> 6;
       if (cc == 0x03) {
         aspep_packet.state = ASPEP_CONNECTED;
         ESP_LOGD(LOG_TAG, "CONNECTED %s", hexstring);
       }
-    } else if (NACK == aspep_packet.rx_data_type) {
+    } else if (NACK == rx_type) {
       ESP_LOGD(LOG_TAG, "NACK %s", hexstring);
       switch (aspep_packet.rx_data[1]) {
       case 1:
@@ -546,14 +539,13 @@ uint8_t mcp_stm_loop(void) {
         break;
       }
  
-	 }else if (ACK == aspep_packet.rx_data_type) {
+	 }else if (ACK == rx_type) {
 	    ESP_LOGD(LOG_TAG, "ACK %s %d %d", hexstring, Requested.type, Requested.status);
-
 		decode_reg_values();
+	    Requested.status = RECEIVED;  // ← сигнализируем что ответ пришёл
         dataProc();
-		//check_command();
 	} else {
-      ESP_LOGD(LOG_TAG, "UNKNOWN TYPE %d  %s", (int)aspep_packet.rx_data_type,
+      ESP_LOGD(LOG_TAG, "UNKNOWN TYPE %d  %s", (int)rx_type,
                hexstring);
     }
     create_data(); // Новый запрос на создание пакета
@@ -567,39 +559,3 @@ uint8_t mcp_stm_loop(void) {
            aspep_packet.tx_data_length, Requested.type, Requested.status);
   return 1;
 }
-
-void send_command(uint16_t mc_reg, uint32_t cmd_value) {
-		mc_reg_name = mc_reg;
-		Requested.command = cmd_value;
-        Requested.status = COMMAND_REQUESTED;
-//        ESP_LOGI("COMMAND", "COMMAND: reg=0x%04X cmd=0x%04X", mc_reg, cmd_value);
-}/*		
-	return;
-    if ((Requested.status == RECIVED || Requested.type == REGISTERS)) {
-        
-        mc_reg_name = mc_reg;
-        Requested.command = cmd_value;
-        Requested.status = COMMAND_REQUESTED;
-        Requested.type = COMMAND;
-
-        ESP_LOGI(LOG_TAG, "Command scheduled: reg=0x%04X cmd=0x%04X", mc_reg, cmd_value);
-    } 
-    else if (Requested.type == COMMAND) {
-        if (command_pending) {
-            ESP_LOGW(LOG_TAG, 
-                     "Another command is already pending (reg=0x%04X, cmd=0x%04X), ignoring new command reg=0x%04X cmd=0x%04X",
-                     pending_command_reg, pending_command, mc_reg, cmd_value);
-            return;
-        }
-
-        command_pending = true;
-        pending_command = cmd_value;
-        pending_command_reg = mc_reg;
-
-        ESP_LOGD(LOG_TAG, "Command queued for later: reg=0x%04X cmd=0x%04X", mc_reg, cmd_value);
-    } 
-    else {
-        ESP_LOGW(LOG_TAG, "Command rejected due to unexpected state: status=%d, type=%d",
-                 Requested.status, Requested.type);
-    }
-}*/

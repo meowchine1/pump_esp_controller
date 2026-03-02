@@ -62,7 +62,7 @@
 #define portTICK_RATE_MS 30
 // #define fwef CONFIG_LV_HOR_RES_MAX
 #define TAG_LVGL "LVGL"
-#define show_usage_memory 1
+#define show_usage_memory 0
 // extern request_status_t Requested;
 
 #if CONFIG_SPIRAM_MODE_QUAD // плата WALTER с QSPI PSRAM
@@ -133,11 +133,11 @@ void app_main() {
 	/*dimerm logs*/
 	//	esp_log_level_set("ble_cent", ESP_LOG_DEBUG);
 
-	 //esp_log_level_set("aspep", ESP_LOG_INFO);
-	 //esp_log_level_set("DATA", ESP_LOG_DEBUG);
+	 esp_log_level_set("aspep", ESP_LOG_INFO);
+	 esp_log_level_set("DATA", ESP_LOG_DEBUG);
 	//esp_log_level_set("LOGGER", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
-	//	esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
+		esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MEM", ESP_LOG_INFO);
 	//	esp_log_level_set("UnixTime", ESP_LOG_DEBUG);
 	//	esp_log_level_set("TIME", ESP_LOG_DEBUG);
@@ -180,7 +180,6 @@ void app_main() {
 			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
 			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 #endif
-
 
 	ble_wifi_coex_init();
 
@@ -225,7 +224,7 @@ void app_main() {
 			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 #endif
 	while (1){
-		ESP_LOGD(TAG,"Screen num %d", scrnum);
+		//ESP_LOGD(TAG,"Screen num %d", scrnum);
         vTaskDelay(pdMS_TO_TICKS(1000));
 	}
 }
@@ -325,7 +324,7 @@ static void guiTask(void *pvParameter) {
 	create_demo_application();
 
     while (1) {
-        vTaskDelay(pdMS_TO_TICKS(100));
+        vTaskDelay(pdMS_TO_TICKS(20));
         scrnum++;
         if (pdTRUE == xSemaphoreTake(xGuiSemaphore, pdMS_TO_TICKS(500))) {
 	        if(ui_data_ready){
