@@ -78,7 +78,7 @@ bool time_update_flag = 0;
 extern uint16_t pending_command_reg;
 static bool CalibAlarm = 0;
 EXT_RAM_BSS_ATTR uint8_t mac[6];
-EXT_RAM_BSS_ATTR char mac_value[18];
+EXT_RAM_BSS_ATTR char api_arguments[18];
 uint32_t ElongTime = 0;
 int16_t MaxPressure = 0;
 uint32_t TorqueNm = 0;
