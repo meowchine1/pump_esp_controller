@@ -10,7 +10,7 @@
 #include <stdio.h>
 #include "nvs_flash.h"
 #include "esp_wifi.h"
-
+#include "bleprph.h"
 #include "pump_data.h"
 
 #define NVS_STORAGE_NAMESPACE "nvs"
@@ -67,8 +67,13 @@ void btn_event_handler(TouchButtonType btn_code) {
 										LV_PART_MAIN | LV_STATE_DEFAULT);
 		}
 		break;
+		case Touch_Motor:
+			send_command(MC_REG_CROSS_STATE, btn_code);
+		break;
 	default:
-		send_command(MC_REG_CROSS_STATE, btn_code);
+		if ((dallas_key != 0) || (get_valid_battery_flag())) {
+			send_command(MC_REG_CROSS_STATE, btn_code);
+		}
 		ESP_LOGD(TAG_BTN_EVNT, "touch event occured %d", btn_code);
 		break;
 	}

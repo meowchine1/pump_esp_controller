@@ -34,4 +34,8 @@ typedef struct {
 
 extern volatile UiData_t ui_data;
 
+extern char fw_name[64];
+extern uint32_t dallas_key;
+
+
 #endif /* COMPONENTS_MY_BLE_WIFI_COEX_PUMP_DATA_H_ */

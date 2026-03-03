@@ -10,10 +10,12 @@ REGISTERS
 // #include "esp_rtc_time.h"
 // #include "extra/widgets/chart/lv_chart.h"
 #include "data_proc.h"
+#include "core/lv_obj_style.h"
 #include "disp_proc.h"
 // #include "lvgl.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "screens/ui_AccessSetting.h"
 #include "screens/ui_screenCalib.h"
 #include "screens/ui_screenPump.h"
 #include "widgets/lv_slider.h"
@@ -53,7 +55,10 @@ extern void digit_enter(uint16_t to_MC);
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
 
- extern void logger_write();
+extern void logger_write();
+char fw_name[64] = {0};
+uint32_t dallas_key = 0xffff;
+bool dallas_received = false;
 
 
 // Инициализация: первым делом запрашиваем FW_NAME
@@ -65,7 +70,7 @@ request_status_t Requested = {
     .fw_name_pending = false
 };
 
-uint32_t DALLASKEY = 0;
+uint32_t DALLASKEY = 0xffffffff;
 bool MaxPressureFlag = 0;
 bool calib_pressure_editing;
 static bool CalibInit = 0;
@@ -165,9 +170,6 @@ void wifi_disp(uint8_t wifi_lte_state)
         0);
 }
 
-
-
-//static void ui_update_callback(void *user_data) {
 void ui_update_callback(void) {
 
 	static typeof(ui_data) prev_data = {0};
@@ -181,12 +183,33 @@ void ui_update_callback(void) {
 		sprintf(str, "%08X", (int)aspep_packet.regs[14].value);
 		lv_label_set_text(ui_Label4, str);
 	}
+	
+	
 	// DALLAS
-	if (DALLASKEY != aspep_packet.regs[16].value) {
-		DALLASKEY = aspep_packet.regs[16].value;
-		sprintf(str, "%08X", (int)DALLASKEY);
-		lv_label_set_text(ui_Label2, str);
+	static bool valid_flag = false;
+	if ((DALLASKEY != dallas_key) || (valid_flag != get_valid_battery_flag())) {
+		DALLASKEY = dallas_key;
+		valid_flag = get_valid_battery_flag();
+		lv_obj_set_style_bg_img_opa(ui_BatteryVolumeLbl, 255, 0);
+		if (DALLASKEY != 0) {
+			// Green state
+			lv_obj_set_style_bg_img_recolor(ui_BatteryVolumeLbl, lv_color_hex(0x00FF00), 0);
+		} else {
+			if (valid_flag) {
+				// Yellow state
+				lv_obj_set_style_bg_img_recolor(ui_BatteryVolumeLbl, lv_color_hex(0xFFFF00), 0);
+			} else {
+				// Red state
+				lv_obj_set_style_bg_img_recolor(ui_BatteryVolumeLbl, lv_color_hex(0xFF0000), 0);
+			}
+		}
+	    lv_obj_set_style_bg_img_recolor_opa(ui_BatteryVolumeLbl, 255, 0);
+
+		sprintf(str, "Battery code is %08X", (int)DALLASKEY);
+		// lv_label_set_text(ui_Label2, str);
+		lv_label_set_text(ui_GeneralInfo, str);
 	}
+	
 	// torque
 	if (ui_data.torque != prev_data.torque) {
 		sprintf(str, "%.2f", ui_data.torque);
@@ -380,8 +403,15 @@ void ui_update_callback(void) {
 
 	ui_data_ready = false; // сброс флага
 }
-void extract_fw_name_data(void){
-	
+
+
+void extract_fw_name_data(void) {
+   // strncpy(fw_name, (char *)aspep_packet.regs[0].str, sizeof(fw_name) - 1);
+   // fw_name[sizeof(fw_name) - 1] = '\0';  // гарантируем завершение
+    dallas_key = aspep_packet.regs[0].value;
+    dallas_received = true;
+    //ESP_LOGI(LOG_TAG, "%s, dallas %08X", fw_name, (unsigned int)dallas_key);
+    ESP_LOGI(LOG_TAG, "Dallas %08X", (unsigned int)dallas_key);
 }
 
 void extract_command_answer(void){
@@ -514,6 +544,9 @@ void dataProc(void) {
             return;
         }
         extract_registers_data();
+        /*if (fw_name[0] == '\0') {
+        Requested.fw_name_pending = true;
+    }*/
         break;
 
     case COMMAND:
@@ -550,12 +583,27 @@ void create_data(void) {
 
 	switch (Requested.type) {
 	case FW_NAME:
-		aspep_packet.regs[len++].id = MC_REG_FW_NAME;
-		aspep_packet.regs[len++].id = MC_REG_PUMP_DALLASKEY;
-		aspep_packet.regs_nums = len;
-		ESP_LOGD(LOG_TAG, "FW_NAME");
-		break;
-	case REGISTERS:
+	    //aspep_packet.regs[len++].id = MC_REG_FW_NAME;
+	    aspep_packet.regs[len++].id = MC_REG_PUMP_DALLASKEY;
+	    aspep_packet.regs_nums = len;
+	
+	    // Команда GET_DATA_ELEMENT
+	    aspep_packet.tx_data[ind++] = (uint8_t)(get_command(GET_DATA_ELEMENT, MOTOR_ID) & 0x00FF);
+	    aspep_packet.tx_data[ind++] = (uint8_t)(get_command(GET_DATA_ELEMENT, MOTOR_ID) >> 8U);
+	
+	    // Упаковка ID регистров
+	    for (int i = 0; i < len; i++) {
+	        b16.source = aspep_packet.regs[i].id;
+	        aspep_packet.tx_data[ind++] = b16.res[0] | MOTOR_ID;
+	        aspep_packet.tx_data[ind++] = b16.res[1];
+	    }
+	    ESP_LOGD(LOG_TAG, "FW_NAME");
+	  /*  ESP_LOGI(LOG_TAG, "FW_NAME TX ind=%d", ind);
+    for (int i = 0; i < ind; i++) {
+        ESP_LOGI(LOG_TAG, "TX[%d] = %02X", i, aspep_packet.tx_data[i]);
+    }*/
+	    break;	
+    case REGISTERS:
 		aspep_packet.regs[len++].id = MC_REG_LINEAR_VAL;   // 7889 Linear
 		aspep_packet.regs[len++].id = MC_REG_OIL_PRESSURE; // 7761 oil pressure
 		aspep_packet.regs[len++].id =
@@ -575,9 +623,8 @@ void create_data(void) {
 			MC_REG_MOTOR_POWER; // 32 bit//7001 motor power
 		aspep_packet.regs[len++].id = MC_REG_FAULTS_FLAGS; // 32 bit
 		aspep_packet.regs[len++].id = MC_REG_UNIX_TIME;	   // 32 bit
-		aspep_packet.regs[len++].id =
-			MC_REG_PUMP_DALLASKEY; // dallas ds2401 32 bit of 64
-		aspep_packet.regs[len++].id = MC_REG_PUMP_DATA_CRC;
+		aspep_packet.regs[len++].id = MC_REG_PUMP_DALLASKEY; // May be re-assined 
+		aspep_packet.regs[len++].id = MC_REG_PUMP_DATA_CRC; // Must be last
 		//    arrangement required
 		aspep_packet.regs_nums = len;
 		// ESP_LOGD(LOG_TAG, "REGISTERS");
