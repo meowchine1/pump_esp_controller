@@ -272,12 +272,19 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 		ESP_LOGE(TAG, "Failed to get MAC");
 		return false;
 	}
+	
+	#if CONFIG_SPIRAM_MODE_QUAD
+	uint8_t memory_type = 0;
+	#else
+	uint8_t memory_type = 1;
+	#endif
+	
 
-	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
+	snprintf(api_arguments, sizeof(api_arguments), "%02X:%02X:%02X:%02X:%02X:%02X",
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
 	char url[128];
-	snprintf(url, URL_BUF_LEN, GET_COMMON_INFO_WALTER, mac_value);
+	snprintf(url, URL_BUF_LEN, GET_COMMON_INFO_WALTER, api_arguments);
 	ESP_LOGI(TAG, "Request URL: %s", url);
 
 	WalterModemRsp rsp{};		  // оставляем на стеке (маленькая)
@@ -532,7 +539,7 @@ bool lte_check_server_updates(bool *ota_state) {
 	} else {*/
 
 	char url[128];
-	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_WALTER, mac_value);
+	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_WALTER, api_arguments);
 
 	int retries = 50; // ждем до 5 секунд
 	while (retries-- > 0) {
