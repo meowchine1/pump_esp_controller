@@ -155,6 +155,7 @@ void switch_to_availiable_wifi(void *args) {
 
 	while (!ret && retries > 0) {
 		ret = http_get_all_server_data(&server_data);
+		 
 		if (!ret) {
 			retries--;
 			ESP_LOGE(TAG, "Failed get server data, %d attempts left", retries);
@@ -224,7 +225,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 		s_retry_num = 0;
 		xEventGroupClearBits(s_wifi_event_group, WIFI_FAIL_BIT);
 		xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
-		if (!server_data.valid) {
+		if (!got_server_data) {
 			BaseType_t xReturned = xTaskCreate(switch_to_availiable_wifi,
 											   "switch_to_availiable_wifi_task",
 											   6144, NULL, 5, NULL);
