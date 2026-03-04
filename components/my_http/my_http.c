@@ -57,7 +57,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
 	char url[128];
-	snprintf(url, URL_BUF_LEN, GET_COMMON_INFO_WALTER, mac_value, memory_type);
+	snprintf(url, URL_BUF_LEN, GET_COMMON_INFO_ORBIC, mac_value, memory_type);
 	ESP_LOGI(TAG, "Request URL: %s", url);
 
 	esp_http_client_config_t config = {.url = url,
