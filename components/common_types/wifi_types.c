@@ -63,7 +63,7 @@ void get_http_pump_data(char *payload, size_t payload_size) {
 			 "{\"ID\":\"%s\",\"F\":%.2f,\"P\":%d,\"To\":%d,"
 			 "\"Tm\":%d,\"Tb\":%.2f,\"Nm\":%.2f,\"U\":%d,\"t\":%.2f,\"UTC\":%"
 			 "lu,\"DS\":%08lX}",
-			 api_arguments, MaxLflow, MaxPressure, To, Tm,
+			 mac_value, MaxLflow, MaxPressure, To, Tm,
 			 ((float)Tb * 9.0f / 5.0f) + 32.0f, // °C → °F
 			 (float)TorqueNm,					// мН·м → Н·м
 			 MaxV,

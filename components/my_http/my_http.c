@@ -14,8 +14,8 @@
 #include "cJSON.h"
 #include "esp_mac.h"
 #include "esp_spiffs.h"
-#include "mbedtls/sha256.h"
 #include "logger.h"
+#include "mbedtls/sha256.h"
 
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT BIT1
@@ -29,7 +29,7 @@ extern void utc_update(uint32_t unix_time);
 EXT_RAM_BSS_ATTR static char url[URL_BUF_LEN];
 extern const char ca_pem_start[] asm("_binary_ca_pem_start");
 extern const char ca_pem_end[] asm("_binary_ca_pem_end");
- 
+
 bool http_get_all_server_data(server_data_t *server_data) {
 
 	if (!server_data) {
@@ -46,22 +46,18 @@ bool http_get_all_server_data(server_data_t *server_data) {
 		ESP_LOGE(TAG, "Failed to get MAC");
 		return false;
 	}
-
+#if CONFIG_SPIRAM_MODE_QUAD
+	uint8_t memory_type = 0;
+#else
+	uint8_t memory_type = 1;
+#endif
 	// Преобразуем MAC в строку
 	// "XX:XX:XX:XX:XX:XX" + \0
 	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
-	// char url[256];
-	//url = (char *)heap_caps_malloc(URL_BUF_LEN,
-	//							   MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-
-	/*if (!url) {
-		ESP_LOGE("HTTP", "No PSRAM for payload");
-		return false;
-	}*/
-
-	snprintf(url, URL_BUF_LEN, GET_COMMON_INFO_ORBIC, mac_value);
+	char url[128];
+	snprintf(url, URL_BUF_LEN, GET_COMMON_INFO_WALTER, mac_value, memory_type);
 	ESP_LOGI(TAG, "Request URL: %s", url);
 
 	esp_http_client_config_t config = {.url = url,
@@ -127,15 +123,13 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	COPY_STR_FIELD("sernum", sernum);
 	COPY_STR_FIELD("token", token);
 
-
 	cJSON *item = cJSON_GetObjectItem(root, "valid_battery");
-		if (item && cJSON_IsNumber(item)) {
-			server_data->valid_battery =
-				(item->valueint != 0);  
-		} else {
-			server_data->valid_battery = false;  
-		}
-	
+	if (item && cJSON_IsNumber(item)) {
+		server_data->valid_battery = (item->valueint != 0);
+	} else {
+		server_data->valid_battery = false;
+	}
+
 	strncpy(token, server_data->token, sizeof(token) - 1);
 	token[sizeof(token) - 1] = '\0';
 
@@ -187,8 +181,8 @@ bool http_get_all_server_data(server_data_t *server_data) {
 
 	cJSON_Delete(root);
 	heap_caps_free(response);
-	
-	//url = NULL;
+
+	// url = NULL;
 	esp_http_client_cleanup(client);
 	return true;
 }
@@ -217,7 +211,7 @@ esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 }
 
 extern EXT_RAM_BSS_ATTR char pump_data[256];
-//extern esp_err_t logger_get_record(char *data, size_t len); 
+// extern esp_err_t logger_get_record(char *data, size_t len);
 bool http_send_pump_telemetry(void) {
 	char response[256] = {0};
 	bool ret = false;
@@ -251,9 +245,9 @@ bool http_send_pump_telemetry(void) {
 	}
 
 	esp_http_client_set_header(client, "Content-Type", "application/json");
- 
+
 	const size_t len = 256;
-	//char pump_data[256];
+	// char pump_data[256];
 	esp_err_t err = logger_get_record(pump_data, len);
 	if (err != ESP_OK) {
 		ESP_LOGI(TAG, "no new data");
@@ -262,8 +256,7 @@ bool http_send_pump_telemetry(void) {
 	}
 	ESP_LOGI(TAG, "HTTP body: %s", pump_data);
 
-	esp_http_client_set_post_field(client, pump_data,
-								   strlen(pump_data));
+	esp_http_client_set_post_field(client, pump_data, strlen(pump_data));
 
 	err = esp_http_client_perform(client);
 	if (err == ESP_OK) {
@@ -348,7 +341,6 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 	return true;
 }
 
- 
 #include "esp_https_ota.h"
 
 bool download_firmware_to_spiffs(void) {

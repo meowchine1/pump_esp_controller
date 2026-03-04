@@ -26,10 +26,10 @@ extern "C" {
 #define DOWNLOAD_FIRMWARE "/download_firmware"
 
 #define GET_OTA_STATUS_WALTER "/api?mac=%s&type=OTA"
-#define GET_COMMON_INFO_WALTER "/api?mac=%s&type=INIT"
+#define GET_COMMON_INFO_WALTER "/api?mac=%s&type=INIT&memory_type=%d"
 
 #define GET_OTA_STATUS_ORBIC "https://pump.iotex.biz/api?mac=%s&type=OTA"
-#define GET_COMMON_INFO_ORBIC "https://pump.iotex.biz/api?mac=%s&type=INIT"
+#define GET_COMMON_INFO_ORBIC "https://pump.iotex.biz/api?mac=%s&type=INIT&memory_type=%d"
 
 // for walter configuration
 #define PYTHON_HOST "pump.iotex.biz"
