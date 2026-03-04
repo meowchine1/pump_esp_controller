@@ -14,7 +14,7 @@ extern "C" {
 void ble_wifi_coex_init(void);
 void send_ble_UIdata(void);
 // void send_telemetry(void);
-
+bool get_valid_battery_flag (void);
 #ifdef __cplusplus
 }
 #endif

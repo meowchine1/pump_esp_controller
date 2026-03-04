@@ -265,9 +265,9 @@ void create_beacon(void) {
 }
 
 void create_ping(void) {
-	// Сброс state machine — после ping начинаем с REGISTERS
-	// (FW_NAME уже был получен при старте, повторно не нужен)
-	Requested.type            = REGISTERS;
+	// Флаг — следующий запрос будет FW_NAME
+    Requested.fw_name_pending = true;  
+	//Requested.type            = REGISTERS;
 	Requested.status          = PREPARED;
 	Requested.command_pending = false;  // отложенные команды теряем —
                                         // соединение было разорвано
@@ -413,6 +413,9 @@ void mcp_transaction_task(void *arg) {
                     aspep_packet.rx_data_type = (uint32_t)(aspep_packet.rx_data[0] & 0x0F);
                     wait_response = true;
                     ESP_LOGI(LOG_TAG, "Response received: %d bytes", len);
+                    /*for (int i = 0; i < len; i++) {
+				        ESP_LOGI(LOG_TAG, "RX[%d] = %02X", i, aspep_packet.rx_data[i]);
+				    }*/
                     crc = ASPEP_ComputeCRC4(aspep_packet.rx_data + 4, len - 6);
                 } else {
                     ESP_LOGW(LOG_TAG, "UART_DATA event but no bytes read");
@@ -474,6 +477,7 @@ uint8_t mcp_stm_loop(void) {
       //              nn = aspep_packet.rx_data[0] >> 6;
       if (cc == 0x03) {
         aspep_packet.state = ASPEP_CONNECTED;
+        create_data();
         ESP_LOGD(LOG_TAG, "CONNECTED %s", hexstring);
       }
     } else {
@@ -488,6 +492,7 @@ uint8_t mcp_stm_loop(void) {
       if (cc == 0x03) {
         aspep_packet.state = ASPEP_CONNECTED;
         ESP_LOGD(LOG_TAG, "CONFIGUREDED %s", hexstring);
+        create_data();
       }
     } else {
       create_ping();
@@ -548,6 +553,8 @@ uint8_t mcp_stm_loop(void) {
       ESP_LOGD(LOG_TAG, "UNKNOWN TYPE %d  %s", (int)rx_type,
                hexstring);
     }
+    //ESP_LOGI(LOG_TAG, "before create_data: type=%d status=%d fw_pending=%d",
+    //     Requested.type, Requested.status, Requested.fw_name_pending);
     create_data(); // Новый запрос на создание пакета
     break;
   }

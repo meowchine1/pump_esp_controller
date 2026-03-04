@@ -1046,3 +1046,7 @@ void ble_wifi_coex_init() {
 	/*xTaskCreate(read_server_data_task, "read_server_data_task", 4096,
 	   NULL, 0, NULL);*/
 }
+
+bool get_valid_battery_flag (void){
+	return server_data.valid_battery;	
+}

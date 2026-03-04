@@ -14,7 +14,7 @@
 #include "freertos/queue.h"
 #include "driver/gpio.h"
 #include "esp_log.h"
-
+#include "bleprph.h"
 // ====== Настройки GPIO ====== 
 /* ORBIC PCB
 GPIO_NUM_41 // CH_D
@@ -68,28 +68,30 @@ static void gpio_task(void *arg) {
 			int level = gpio_get_level(pin);
 			ESP_LOGI(TAG, "GPIO %d changed to level %d", pin, level);
 			// Здесь можно добавить вашу логику обработки
-			if (level) {
-				switch (pin) {
-				case REM_START: // CH_A
-					//btn_event_handler(Touch_Motor);
-					send_command(MC_REG_CROSS_STATE, Touch_Motor);
+			if ((dallas_key != 0) || (get_valid_battery_flag())) {
+				if (level) {
+					switch (pin) {
+					case REM_START: // CH_A
+						//btn_event_handler(Touch_Motor);
+						send_command(MC_REG_CROSS_STATE, Touch_Motor);
+						break;
+	
+					case REM_ELONG: // CH_C
+						//btn_event_handler(Touch_Elong);
+						send_command(MC_REG_CROSS_STATE, Touch_Elong);
+						break;
+	
+					case REM_RETRA: // CH_D
+						//btn_event_handler(Touch_Retract);
+						send_command(MC_REG_CROSS_STATE, Touch_Retract);
+						break;
+	
+					case REM_RESRV: // CH_B
+						// btn_event_handler(Touch_CaliMotor);
+						break;
+					default:
 					break;
-
-				case REM_ELONG: // CH_C
-					//btn_event_handler(Touch_Elong);
-					send_command(MC_REG_CROSS_STATE, Touch_Elong);
-					break;
-
-				case REM_RETRA: // CH_D
-					//btn_event_handler(Touch_Retract);
-					send_command(MC_REG_CROSS_STATE, Touch_Retract);
-					break;
-
-				case REM_RESRV: // CH_B
-					// btn_event_handler(Touch_CaliMotor);
-					break;
-				default:
-				break;
+					}
 				}
 			}
 		}
