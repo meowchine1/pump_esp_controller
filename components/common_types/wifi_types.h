@@ -23,7 +23,7 @@ extern "C" {
 #define BASE_URL_NOT_HTTPS "http://pump.iotex.biz"
 #define BASE_URL "https://pump.iotex.biz"
 
-#define DOWNLOAD_FIRMWARE "/download_firmware"
+#define DOWNLOAD_FIRMWARE_ORBIC "https://pump.iotex.biz/api/download_firmware?mac=%s"
 
 #define GET_OTA_STATUS_WALTER "/api?mac=%s&type=OTA"
 #define GET_COMMON_INFO_WALTER "/api?mac=%s&type=INIT&memory_type=%d"

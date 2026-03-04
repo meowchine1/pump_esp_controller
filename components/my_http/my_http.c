@@ -344,9 +344,11 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 #include "esp_https_ota.h"
 
 bool download_firmware_to_spiffs(void) {
+	
+	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value);
 
 	esp_http_client_config_t http_cfg = {
-		.url = BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
+		.url = url, //BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
 		//.timeout_ms = 8000,
 		// .method = HTTP_METHOD_GET,
 		.cert_pem = ca_pem_start};
