@@ -82,8 +82,8 @@ You should define in sdkconfig this parameters:
 #define MAX_CLIENTS 3
 #define MAX_WIFI_APs 20
 bool got_server_data = false;
-//char actual_ssid[32] = "GTI - Guest";	
-//char actual_pswd[64] = "Staffordguest"; 
+// char actual_ssid[32] = "GTI - Guest";
+// char actual_pswd[64] = "Staffordguest";
 char actual_ssid[32] = "Verizon-RC400L-EA";
 char actual_pswd[64] = "44424f4f";
 extern TaskHandle_t internet_task_handle;
@@ -109,11 +109,13 @@ static const char *TAG = "wifi_prph_coex";
 static int s_retry_num = 0;
 
 // bool wifi_connected = false;
-bool telemetry_waiting = false;
-bool ota_waiting = false;
+// bool telemetry_waiting = false;
+// bool ota_waiting = false;
 EXT_RAM_BSS_ATTR static server_data_t server_data;
 
-#define wifi_connection() (((ui_data.button_state) >> 8) & 0x01)
+// before: #define wifi_connection() (((ui_data.button_state) >> 8) & 0x01)
+#define wifi_connection() (((ui_data.button_state) >> 8) & wifi_connected)
+#define lte_connection() (((ui_data.button_state) >> 8) & lte_connected)
 
 // постоянная проверка подключения к wifi why does it need
 void wifi_init_task(void *pvParameters) {
@@ -155,7 +157,7 @@ void switch_to_availiable_wifi(void *args) {
 
 	while (!ret && retries > 0) {
 		ret = http_get_all_server_data(&server_data);
-		 
+
 		if (!ret) {
 			retries--;
 			ESP_LOGE(TAG, "Failed get server data, %d attempts left", retries);
@@ -880,7 +882,7 @@ void read_server_data_task(void *args) {
 }
 
 void btnUpdFWesp_pressed(lv_event_t *e) {
-	 send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
+	send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
 }
 
 EXT_RAM_BSS_ATTR char pump_data[256];
@@ -889,7 +891,7 @@ extern bool exist_unsended_records(void);
 void internet_task(void *args) {
 	vTaskDelay(pdMS_TO_TICKS(1000));
 
-	 bool ota_state = false;
+	bool ota_state = false;
 	int8_t timeout;
 	bool ret = false;
 	Internet_state_t event;
@@ -906,8 +908,7 @@ void internet_task(void *args) {
 			case INTERNET_STATE_SEND_TELEMETRY:
 
 				if (exist_unsended_records()) {
-
-					telemetry_waiting = true;
+					// telemetry_waiting = true;
 					ESP_LOGI(TAG, "Sending telemetry...");
 					ret = false;
 					if (walter_mode) {
@@ -923,11 +924,12 @@ void internet_task(void *args) {
 						logger_increase_send_record_index();
 						ESP_LOGI(TAG, "Successfully sent telemetry");
 					}
-					telemetry_waiting = false;
+					// telemetry_waiting = false;
 				}
 				break;
 
 			case INTERNET_STATE_CHECK_SERVER_UPDATES:
+				// check_server_updates_flag = false;
 				ESP_LOGI(TAG, "btnUpdFWesp_pressed");
 				if (walter_mode && lteConnected()) {
 					lte_check_server_updates(&ota_state);
@@ -936,7 +938,7 @@ void internet_task(void *args) {
 				}
 
 				if (ota_state) {
-					ota_waiting = true;
+					// ota_waiting = true;
 					ESP_LOGI(TAG, "Start OTA");
 
 					if (walter_mode &&
@@ -963,7 +965,7 @@ void internet_task(void *args) {
 					}
 
 					ota_state = false;
-					ota_waiting = false;
+					// ota_waiting = false;
 				}
 				break;
 
@@ -973,33 +975,24 @@ void internet_task(void *args) {
 				break;
 			}
 		} else {
+			if (exist_unsended_records()) {
+				ret = false;
 
-			timeout = 5;
-			telemetry_waiting = true;
-			while (exist_unsended_records() && timeout > 0) {
-				if (walter_mode) {
+				if (lte_connection()) {
 					ret = lte_send_pump_telemetry();
-				} else if ((ui_data.button_state & wifi_connected) != 0) {
+				} else if (wifi_connection()) {
 					ret = http_send_pump_telemetry();
 				}
 
-				if (!ret) {
-					timeout--;
-				} else {
-
+				if (ret) {
 					logger_increase_send_record_index();
+				} else {
+					ESP_LOGE(TAG, "Telemetry send failed");
 				}
-				vTaskDelay(100);
 			}
-
-			if (timeout <= 0) {
-				// fix_internet();
-				send_event_to_queue(INTERNET_STATE_FIX_CONNECTION);
-				ESP_LOGE(TAG, "INTERNET_STATE_FIX_CONNECTION");
-			}
-
-			telemetry_waiting = false;
 		}
+		vTaskDelay(
+			pdMS_TO_TICKS(100)); // пауза, чтобы очередь успевала обработаться
 	}
 
 	vTaskDelete(NULL);
@@ -1050,6 +1043,4 @@ void ble_wifi_coex_init() {
 	   NULL, 0, NULL);*/
 }
 
-bool get_valid_battery_flag (void){
-	return server_data.valid_battery;	
-}
+bool get_valid_battery_flag(void) { return server_data.valid_battery; }
