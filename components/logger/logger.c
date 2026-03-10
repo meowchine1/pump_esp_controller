@@ -74,7 +74,7 @@ esp_err_t logger_spiffs_init(void) {
 
 #define NVS_KEY_WRITE_INDEX "w_idx"
 #define NVS_KEY_READ_INDEX "r_idx"
-#define MAX_RECORDS 10000
+#define MAX_RECORDS 7000
 typedef enum {
 	LOGGER_GET_NEXT_INDEX, // для записи (инкремент)
 	LOGGER_READ_INDEX,	   // для чтения (без инкремента)
