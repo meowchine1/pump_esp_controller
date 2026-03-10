@@ -925,6 +925,9 @@ void internet_task(void *args) {
 						ESP_LOGI(TAG, "Successfully sent telemetry");
 					}
 					// telemetry_waiting = false;
+				} else
+				{
+					ESP_LOGI(TAG, "No telemetry");
 				}
 				break;
 
