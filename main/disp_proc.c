@@ -68,6 +68,8 @@ void btn_event_handler(TouchButtonType btn_code) {
 		}
 		break;
 		case Touch_Motor:
+		case Touch_Elong:
+		case Touch_Retract:
 			send_command(MC_REG_CROSS_STATE, btn_code);
 		break;
 	default:

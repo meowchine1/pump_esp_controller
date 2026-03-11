@@ -114,9 +114,10 @@ static int s_retry_num = 0;
 EXT_RAM_BSS_ATTR static server_data_t server_data;
 
 // before: #define wifi_connection() (((ui_data.button_state) >> 8) & 0x01)
-#define wifi_connection() (((ui_data.button_state) >> 8) & wifi_connected)
-#define lte_connection() (((ui_data.button_state) >> 8) & lte_connected)
-
+/*#define wifi_connection() (((ui_data.button_state & wifi_connected) >> 8))
+#define lte_connection()  (((ui_data.button_state & lte_connected) >> 9))*/
+#define wifi_connection() (ui_data.button_state & wifi_connected)
+#define lte_connection()  (ui_data.button_state & lte_connected)
 // постоянная проверка подключения к wifi why does it need
 void wifi_init_task(void *pvParameters) {
 	while (1) {
@@ -861,7 +862,7 @@ void init_internet() {
 void read_server_data_task(void *args) {
 
 	if (walter_mode) {
-		vTaskDelay(pdMS_TO_TICKS(10000));
+		vTaskDelay(pdMS_TO_TICKS(5000));
 	}
 	while (1) {
 		ESP_LOGI(TAG, "internet state 0x%04X", ui_data.button_state);
@@ -885,9 +886,14 @@ void btnUpdFWesp_pressed(lv_event_t *e) {
 	send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
 }
 
+void btnUpdInfo_pressed(lv_event_t * e){
+	send_event_to_queue(INTERNET_STATE_PRINT_ALL_FILES);
+}
+
 EXT_RAM_BSS_ATTR char pump_data[256];
 extern esp_err_t logger_increase_send_record_index();
 extern bool exist_unsended_records(void);
+bool block_telemetry = false;
 void internet_task(void *args) {
 	vTaskDelay(pdMS_TO_TICKS(1000));
 
@@ -907,7 +913,7 @@ void internet_task(void *args) {
 			switch (event) {
 			case INTERNET_STATE_SEND_TELEMETRY:
 
-				if (exist_unsended_records()) {
+				if (exist_unsended_records() & !block_telemetry) {
 					// telemetry_waiting = true;
 					ESP_LOGI(TAG, "Sending telemetry...");
 					ret = false;
@@ -929,6 +935,16 @@ void internet_task(void *args) {
 				{
 					ESP_LOGI(TAG, "No telemetry");
 				}
+				break;
+			case INTERNET_STATE_PRINT_ALL_FILES:
+			
+				ESP_LOGI(TAG, "==================== START PRINT PUMP LOG ====================");
+				
+				print_all_pump_records();
+				
+				ESP_LOGI(TAG, "==================== END PRINT PUMP LOG ====================");
+			
+				
 				break;
 
 			case INTERNET_STATE_CHECK_SERVER_UPDATES:
@@ -978,7 +994,8 @@ void internet_task(void *args) {
 				break;
 			}
 		} else {
-			if (exist_unsended_records()) {
+			
+			if (exist_unsended_records() ) {
 				ret = false;
 
 				if (lte_connection()) {
@@ -990,7 +1007,7 @@ void internet_task(void *args) {
 				if (ret) {
 					logger_increase_send_record_index();
 				} else {
-					ESP_LOGE(TAG, "Telemetry send failed");
+					ESP_LOGE(TAG, "Telemetry send failed  wifi_connection= %d lte_connection=%d reg %d",   wifi_connection()  ,lte_connection(), ui_data.button_state);
 				}
 			}
 		}

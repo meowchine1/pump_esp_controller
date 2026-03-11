@@ -142,8 +142,8 @@ bool exist_unsended_records(void) {
 	uint32_t last_index;
 	uint32_t read_index;
 	logger_get_index(LOGGER_GET_LAST_INDEX, &last_index);
-	logger_get_index(LOGGER_READ_INDEX, &read_index); 
-	ESP_LOGI(TAG, "last_index = %d, read_index = %d", last_index, read_index); 
+	logger_get_index(LOGGER_READ_INDEX, &read_index);
+	ESP_LOGI(TAG, "last_index = %d, read_index = %d", last_index, read_index);
 
 	return last_index != read_index;
 }
@@ -166,7 +166,7 @@ esp_err_t logger_check_records_0_80(void) {
 	ESP_LOGI(TAG, "Records found in range 0..80: %lu", (unsigned long)found);
 	return found ? ESP_OK : ESP_ERR_NOT_FOUND;
 }
- 
+
 esp_err_t logger_write_record(const void *data, size_t len) {
 
 	// Get current write index
@@ -243,40 +243,39 @@ esp_err_t logger_increase_send_record_index() {
 
 	return err;
 }
-esp_err_t logger_nvs_reset_indices(void)
-{
-    nvs_handle_t nvs;
-    esp_err_t err = nvs_open("logger", NVS_READWRITE, &nvs);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "nvs_open failed (%s)", esp_err_to_name(err));
-        return err;
-    }
+esp_err_t logger_nvs_reset_indices(void) {
+	nvs_handle_t nvs;
+	esp_err_t err = nvs_open("logger", NVS_READWRITE, &nvs);
+	if (err != ESP_OK) {
+		ESP_LOGE(TAG, "nvs_open failed (%s)", esp_err_to_name(err));
+		return err;
+	}
 
-    err = nvs_erase_key(nvs, NVS_KEY_WRITE_INDEX);
-    if (err != ESP_OK && err != ESP_ERR_NVS_NOT_FOUND) {
-        ESP_LOGE(TAG, "Failed to erase %s (%s)",
-                 NVS_KEY_WRITE_INDEX, esp_err_to_name(err));
-        nvs_close(nvs);
-        return err;
-    }
+	err = nvs_erase_key(nvs, NVS_KEY_WRITE_INDEX);
+	if (err != ESP_OK && err != ESP_ERR_NVS_NOT_FOUND) {
+		ESP_LOGE(TAG, "Failed to erase %s (%s)", NVS_KEY_WRITE_INDEX,
+				 esp_err_to_name(err));
+		nvs_close(nvs);
+		return err;
+	}
 
-    err = nvs_erase_key(nvs, NVS_KEY_READ_INDEX);
-    if (err != ESP_OK && err != ESP_ERR_NVS_NOT_FOUND) {
-        ESP_LOGE(TAG, "Failed to erase %s (%s)",
-                 NVS_KEY_READ_INDEX, esp_err_to_name(err));
-        nvs_close(nvs);
-        return err;
-    }
+	err = nvs_erase_key(nvs, NVS_KEY_READ_INDEX);
+	if (err != ESP_OK && err != ESP_ERR_NVS_NOT_FOUND) {
+		ESP_LOGE(TAG, "Failed to erase %s (%s)", NVS_KEY_READ_INDEX,
+				 esp_err_to_name(err));
+		nvs_close(nvs);
+		return err;
+	}
 
-    err = nvs_commit(nvs);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "nvs_commit failed (%s)", esp_err_to_name(err));
-    } else {
-        ESP_LOGI(TAG, "NVS indices reset (w_idx, r_idx)");
-    }
+	err = nvs_commit(nvs);
+	if (err != ESP_OK) {
+		ESP_LOGE(TAG, "nvs_commit failed (%s)", esp_err_to_name(err));
+	} else {
+		ESP_LOGI(TAG, "NVS indices reset (w_idx, r_idx)");
+	}
 
-    nvs_close(nvs);
-    return err;
+	nvs_close(nvs);
+	return err;
 }
 esp_err_t logger_get_record(char *data, size_t len) {
 	if (!data || len < TELEMETRY_RECORD_SIZE) {
@@ -284,7 +283,7 @@ esp_err_t logger_get_record(char *data, size_t len) {
 	}
 
 	uint32_t read_idx;
-	
+
 	esp_err_t err = logger_get_index(LOGGER_READ_INDEX, &read_idx);
 	if (err != ESP_OK) {
 		return err;
@@ -302,17 +301,49 @@ esp_err_t logger_get_record(char *data, size_t len) {
 		return ESP_ERR_NOT_FOUND;
 	}
 
-	size_t read = fread(data, 1, len, f);  
+	size_t read = fread(data, 1, len, f);
 	fclose(f);
 
 	if (read == 0) {
 		ESP_LOGE(TAG, "Read error: %s", path);
 		return ESP_FAIL;
-	} 
-	
+	}
+
 	ESP_LOGI(TAG, "logger_get_record = %s", data);
 
 	return ESP_OK;
+}
+
+void print_all_pump_records(void) {
+	uint32_t read_idx = 20;
+	char path[64];
+	char data[270];
+	 
+
+	while (read_idx < 1000) {
+		snprintf(path, sizeof(path), LOG_NAME_FMT, (unsigned long)read_idx);
+		ESP_LOGI(TAG, "Read file path = %s", path);
+
+		FILE *f = fopen(path, "rb");
+		if (!f) {
+			ESP_LOGW(TAG, "No record to read: %s", path);
+			//break;
+		} else {
+
+			size_t read = fread(data, 1, 250, f);
+			fclose(f);
+
+			if (read == 0) {
+				ESP_LOGE(TAG, "Read error: %s", path);
+				//break;
+			}
+
+			ESP_LOGI(TAG, "logger_get_record = %s", data);
+			 
+		}
+		
+		read_idx++;
+	}
 }
 
 /*void test_print_nvs_saved_telemetry(void) {
