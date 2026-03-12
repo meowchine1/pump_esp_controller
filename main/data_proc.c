@@ -295,18 +295,27 @@ void ui_update_callback(void) {
 	}
 
 	// flow_cm
+	static float flow_cm;
+	static float max_elong;
 	if (ui_data.flow_cm != prev_data.flow_cm) {
+		if(READ_BIT(ui_data.button_state, ButtonElongDisp) == ButtonElongDisp){ //elong
+			flow_cm = ui_data.flow_cm; 
+			max_elong = ui_data.flow_cm;
+			}else{
+				if(READ_BIT(ui_data.button_state, ButtonRetractDisp) == ButtonRetractDisp) {// retract
+					flow_cm = (3 * max_elong - ui_data.flow_cm) / 2;
+				}
+			}
 		lv_obj_set_x(ui_Piston,
-					 (int16_t)((365 * ui_data.flow_cm / 22.5F) - 185));
-		lv_slider_set_value(ui_SliderLinear, (int32_t)(ui_data.flow_cm * 10),
+					 (int16_t)((365 * flow_cm / 22.5F) - 185));
+		lv_slider_set_value(ui_SliderLinear, (int32_t)(flow_cm * 10),
 							LV_ANIM_OFF);
-		sprintf(str, "%.1f", ui_data.flow_cm);
+		sprintf(str, "%.1f", flow_cm);
 		lv_label_set_text(ui_FlowCmLbl, str);
 		prev_data.flow_cm = ui_data.flow_cm;
-	}
 
 	// flow_in
-	if (ui_data.flow_in != prev_data.flow_in) {
+		ui_data.flow_in = flow_cm / 2.54F;
 		sprintf(str, "%.2f", ui_data.flow_in);
 		lv_label_set_text(ui_FlowInchLbl, str);
 		prev_data.flow_in = ui_data.flow_in;
@@ -441,8 +450,8 @@ void extract_registers_data(void){
 	temp.motor_temp_c = NTC_calc(aspep_packet.regs[5].value);
 	temp.motor_temp_f = temp.motor_temp_c * 9 / 5 + 32;
 	temp.flow_cm = aspep_packet.regs[6].value * 0.021F;
-	temp.flow_in = aspep_packet.regs[6].value *
-				   0.00827F; // More than 514 inches  to 65536 vslue
+	//temp.flow_in = aspep_packet.regs[6].value *
+			//	   0.00827F; // More than 514 inches  to 65536 vslue
 	temp.button_state = aspep_packet.regs[7].value; // & 0x03FE;
 	temp.max_pressure = aspep_packet.regs[8].value;
 	temp.elong_time_millis = aspep_packet.regs[10].value;
@@ -452,14 +461,12 @@ void extract_registers_data(void){
 		uint32_t u32;
 		float f32;
 	} u;
-	u.u32 = ((uint32_t)aspep_packet.regs[13]
-				 .value); // << 16) | (uint32_t)aspep_packet.regs[14].value;
+	u.u32 = ((uint32_t)aspep_packet.regs[13].value); 
 	temp.power = u.f32;
 	// Fault Flags
 	temp.fault_flags = aspep_packet.regs[14].value;
 	// Time field
 	temp.unix_time = aspep_packet.regs[15].value;
-	// << 16) | (uint32_t)aspep_packet.regs[16].value;
 
 	if ((READ_BIT(temp_state, ValveElongActiv) == 0) &&
 		(READ_BIT(temp.button_state, ValveElongActiv) == ValveElongActiv)) {
