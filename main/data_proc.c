@@ -296,16 +296,20 @@ void ui_update_callback(void) {
 
 	// flow_cm
 	static float flow_cm;
+	static float flow_in;
 	static float max_elong;
-	if (ui_data.flow_cm != prev_data.flow_cm) {
+	if ((ui_data.flow_cm != prev_data.flow_cm) || MaxPressureFlag){
 		if(READ_BIT(ui_data.button_state, ButtonElongDisp) == ButtonElongDisp){ //elong
 			flow_cm = ui_data.flow_cm; 
+			flow_in = ui_data.flow_in;
 			max_elong = ui_data.flow_cm;
 			}else{
 				if(READ_BIT(ui_data.button_state, ButtonRetractDisp) == ButtonRetractDisp) {// retract
 					flow_cm = (3 * max_elong - ui_data.flow_cm) / 2;
+					flow_in = flow_cm / 2.54F;
 				}
 			}
+		if(MaxPressureFlag) flow_in = MaxLflow;
 		lv_obj_set_x(ui_Piston,
 					 (int16_t)((365 * flow_cm / 22.5F) - 185));
 		lv_slider_set_value(ui_SliderLinear, (int32_t)(flow_cm * 10),
@@ -315,10 +319,9 @@ void ui_update_callback(void) {
 		prev_data.flow_cm = ui_data.flow_cm;
 
 	// flow_in
-		ui_data.flow_in = flow_cm / 2.54F;
-		sprintf(str, "%.2f", ui_data.flow_in);
+		sprintf(str, "%.2f", flow_in);
 		lv_label_set_text(ui_FlowInchLbl, str);
-		prev_data.flow_in = ui_data.flow_in;
+		//prev_data.flow_in = ui_data.flow_in;
 	}
 
 	// battery_mv
@@ -450,8 +453,8 @@ void extract_registers_data(void){
 	temp.motor_temp_c = NTC_calc(aspep_packet.regs[5].value);
 	temp.motor_temp_f = temp.motor_temp_c * 9 / 5 + 32;
 	temp.flow_cm = aspep_packet.regs[6].value * 0.021F;
-	//temp.flow_in = aspep_packet.regs[6].value *
-			//	   0.00827F; // More than 514 inches  to 65536 vslue
+	temp.flow_in = aspep_packet.regs[6].value *
+				   0.00827F; // More than 514 inches  to 65536 vslue
 	temp.button_state = aspep_packet.regs[7].value; // & 0x03FE;
 	temp.max_pressure = aspep_packet.regs[8].value;
 	temp.elong_time_millis = aspep_packet.regs[10].value;
