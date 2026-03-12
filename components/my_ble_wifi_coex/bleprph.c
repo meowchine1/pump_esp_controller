@@ -82,8 +82,8 @@ You should define in sdkconfig this parameters:
 #define MAX_CLIENTS 3
 #define MAX_WIFI_APs 20
 bool got_server_data = false;
-//char actual_ssid[32] = "GTI - Guest";	
-//char actual_pswd[64] = "Staffordguest"; 
+// char actual_ssid[32] = "GTI - Guest";
+// char actual_pswd[64] = "Staffordguest";
 char actual_ssid[32] = "Verizon-RC400L-EA";
 char actual_pswd[64] = "44424f4f";
 extern TaskHandle_t internet_task_handle;
@@ -109,12 +109,15 @@ static const char *TAG = "wifi_prph_coex";
 static int s_retry_num = 0;
 
 // bool wifi_connected = false;
-bool telemetry_waiting = false;
-bool ota_waiting = false;
+// bool telemetry_waiting = false;
+// bool ota_waiting = false;
 EXT_RAM_BSS_ATTR static server_data_t server_data;
 
-#define wifi_connection() (((ui_data.button_state) >> 8) & 0x01)
-
+// before: #define wifi_connection() (((ui_data.button_state) >> 8) & 0x01)
+/*#define wifi_connection() (((ui_data.button_state & wifi_connected) >> 8))
+#define lte_connection()  (((ui_data.button_state & lte_connected) >> 9))*/
+#define wifi_connection() (ui_data.button_state & wifi_connected)
+#define lte_connection()  (ui_data.button_state & lte_connected)
 // постоянная проверка подключения к wifi why does it need
 void wifi_init_task(void *pvParameters) {
 	while (1) {
@@ -155,6 +158,7 @@ void switch_to_availiable_wifi(void *args) {
 
 	while (!ret && retries > 0) {
 		ret = http_get_all_server_data(&server_data);
+
 		if (!ret) {
 			retries--;
 			ESP_LOGE(TAG, "Failed get server data, %d attempts left", retries);
@@ -224,7 +228,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 		s_retry_num = 0;
 		xEventGroupClearBits(s_wifi_event_group, WIFI_FAIL_BIT);
 		xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
-		if (!server_data.valid) {
+		if (!got_server_data) {
 			BaseType_t xReturned = xTaskCreate(switch_to_availiable_wifi,
 											   "switch_to_availiable_wifi_task",
 											   6144, NULL, 5, NULL);
@@ -858,7 +862,7 @@ void init_internet() {
 void read_server_data_task(void *args) {
 
 	if (walter_mode) {
-		vTaskDelay(pdMS_TO_TICKS(10000));
+		vTaskDelay(pdMS_TO_TICKS(5000));
 	}
 	while (1) {
 		ESP_LOGI(TAG, "internet state 0x%04X", ui_data.button_state);
@@ -879,16 +883,21 @@ void read_server_data_task(void *args) {
 }
 
 void btnUpdFWesp_pressed(lv_event_t *e) {
-	 send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
+	send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
+}
+
+void btnUpdInfo_pressed(lv_event_t * e){
+	send_event_to_queue(INTERNET_STATE_PRINT_ALL_FILES);
 }
 
 EXT_RAM_BSS_ATTR char pump_data[256];
 extern esp_err_t logger_increase_send_record_index();
 extern bool exist_unsended_records(void);
+bool block_telemetry = false;
 void internet_task(void *args) {
 	vTaskDelay(pdMS_TO_TICKS(1000));
 
-	 bool ota_state = false;
+	bool ota_state = false;
 	int8_t timeout;
 	bool ret = false;
 	Internet_state_t event;
@@ -904,9 +913,8 @@ void internet_task(void *args) {
 			switch (event) {
 			case INTERNET_STATE_SEND_TELEMETRY:
 
-				if (exist_unsended_records()) {
-
-					telemetry_waiting = true;
+				if (exist_unsended_records() & !block_telemetry) {
+					// telemetry_waiting = true;
 					ESP_LOGI(TAG, "Sending telemetry...");
 					ret = false;
 					if (walter_mode) {
@@ -922,11 +930,25 @@ void internet_task(void *args) {
 						logger_increase_send_record_index();
 						ESP_LOGI(TAG, "Successfully sent telemetry");
 					}
-					telemetry_waiting = false;
+					// telemetry_waiting = false;
+				} else
+				{
+					ESP_LOGI(TAG, "No telemetry");
 				}
+				break;
+			case INTERNET_STATE_PRINT_ALL_FILES:
+			
+				ESP_LOGI(TAG, "==================== START PRINT PUMP LOG ====================");
+				
+				print_all_pump_records();
+				
+				ESP_LOGI(TAG, "==================== END PRINT PUMP LOG ====================");
+			
+				
 				break;
 
 			case INTERNET_STATE_CHECK_SERVER_UPDATES:
+				// check_server_updates_flag = false;
 				ESP_LOGI(TAG, "btnUpdFWesp_pressed");
 				if (walter_mode && lteConnected()) {
 					lte_check_server_updates(&ota_state);
@@ -935,7 +957,7 @@ void internet_task(void *args) {
 				}
 
 				if (ota_state) {
-					ota_waiting = true;
+					// ota_waiting = true;
 					ESP_LOGI(TAG, "Start OTA");
 
 					if (walter_mode &&
@@ -962,7 +984,7 @@ void internet_task(void *args) {
 					}
 
 					ota_state = false;
-					ota_waiting = false;
+					// ota_waiting = false;
 				}
 				break;
 
@@ -972,33 +994,25 @@ void internet_task(void *args) {
 				break;
 			}
 		} else {
+			
+			if (exist_unsended_records() ) {
+				ret = false;
 
-			timeout = 5;
-			telemetry_waiting = true;
-			while (exist_unsended_records() && timeout > 0) {
-				if (walter_mode) {
+				if (lte_connection()) {
 					ret = lte_send_pump_telemetry();
-				} else if ((ui_data.button_state & wifi_connected) != 0) {
+				} else if (wifi_connection()) {
 					ret = http_send_pump_telemetry();
 				}
 
-				if (!ret) {
-					timeout--;
-				} else {
-
+				if (ret) {
 					logger_increase_send_record_index();
+				} else {
+					ESP_LOGE(TAG, "Telemetry send failed  wifi_connection= %d lte_connection=%d reg %d",   wifi_connection()  ,lte_connection(), ui_data.button_state);
 				}
-				vTaskDelay(100);
 			}
-
-			if (timeout <= 0) {
-				// fix_internet();
-				send_event_to_queue(INTERNET_STATE_FIX_CONNECTION);
-				ESP_LOGE(TAG, "INTERNET_STATE_FIX_CONNECTION");
-			}
-
-			telemetry_waiting = false;
 		}
+		vTaskDelay(
+			pdMS_TO_TICKS(100)); // пауза, чтобы очередь успевала обработаться
 	}
 
 	vTaskDelete(NULL);
@@ -1049,6 +1063,4 @@ void ble_wifi_coex_init() {
 	   NULL, 0, NULL);*/
 }
 
-bool get_valid_battery_flag (void){
-	return server_data.valid_battery;	
-}
+bool get_valid_battery_flag(void) { return server_data.valid_battery; }

@@ -135,7 +135,7 @@ void app_main() {
 
 	 //esp_log_level_set("aspep", ESP_LOG_INFO);
 	 //esp_log_level_set("DATA", ESP_LOG_DEBUG);
-	//esp_log_level_set("LOGGER", ESP_LOG_DEBUG);
+	 esp_log_level_set("LOGGER", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
 		esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MEM", ESP_LOG_INFO);

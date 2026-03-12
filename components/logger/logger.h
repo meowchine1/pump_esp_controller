@@ -23,6 +23,7 @@ void logger_write (void);
 void logger_read (uint16_t  rec_num);
 
  esp_err_t logger_get_record(char *data, size_t len);
+ void print_all_pump_records();
  bool exist_unsended_records(void);
  esp_err_t logger_increase_send_record_index();
  esp_err_t logger_nvs_reset_indices(void);
