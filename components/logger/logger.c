@@ -143,7 +143,7 @@ bool exist_unsended_records(void) {
 	uint32_t read_index;
 	logger_get_index(LOGGER_GET_LAST_INDEX, &last_index);
 	logger_get_index(LOGGER_READ_INDEX, &read_index);
-	ESP_LOGI(TAG, "last_index = %d, read_index = %d", last_index, read_index);
+	ESP_LOGI(TAG, "last index = %d, read index = %d", last_index, read_index);
 
 	return last_index != read_index;
 }
@@ -315,12 +315,12 @@ esp_err_t logger_get_record(char *data, size_t len) {
 }
 
 void print_all_pump_records(void) {
-	uint32_t read_idx = 20;
+	uint32_t read_idx = 1;
 	char path[64];
 	char data[270];
 	 
 
-	while (read_idx < 1000) {
+	while (read_idx < 10) {
 		snprintf(path, sizeof(path), LOG_NAME_FMT, (unsigned long)read_idx);
 		ESP_LOGI(TAG, "Read file path = %s", path);
 
