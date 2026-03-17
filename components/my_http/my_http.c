@@ -63,8 +63,9 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	esp_http_client_config_t config = {.url = url,
 									   .buffer_size = 1024,
 									   .buffer_size_tx = 1024,
-									   .cert_pem = ca_pem_start,
-									   .cert_len = ca_pem_end - ca_pem_start,
+									  // .cert_pem = ca_pem_start,
+									  // .cert_len = ca_pem_end - ca_pem_start,
+									   .skip_cert_common_name_check = true,
 									   .method = HTTP_METHOD_GET};
 	esp_http_client_handle_t client = esp_http_client_init(&config);
 	if (!client) {

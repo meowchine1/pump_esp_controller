@@ -82,10 +82,10 @@ You should define in sdkconfig this parameters:
 #define MAX_CLIENTS 3
 #define MAX_WIFI_APs 20
 bool got_server_data = false;
-// char actual_ssid[32] = "GTI - Guest";
-// char actual_pswd[64] = "Staffordguest";
-char actual_ssid[32] = "Verizon-RC400L-EA";
-char actual_pswd[64] = "44424f4f";
+ char actual_ssid[32] = "GTI - Guest";
+ char actual_pswd[64] = "Staffordguest";
+//char actual_ssid[32] = "Verizon-RC400L-EA";
+//char actual_pswd[64] = "44424f4f";
 extern TaskHandle_t internet_task_handle;
 
 extern bool walter_mode;
@@ -231,7 +231,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 		if (!got_server_data) {
 			BaseType_t xReturned = xTaskCreate(switch_to_availiable_wifi,
 											   "switch_to_availiable_wifi_task",
-											   6144, NULL, 5, NULL);
+											   7000, NULL, 5, NULL);
 			if (xReturned != pdPASS) {
 				ESP_LOGE(TAG, "Failed to create switch_to_availiable_wifi");
 			}
@@ -1057,7 +1057,7 @@ void ble_wifi_coex_init() {
 
 	internet_event_queue_init(5);
 
-	xTaskCreate(internet_task, "internet_task", 6144, NULL, 0, NULL);
+	xTaskCreate(internet_task, "internet_task", 7000, NULL, 0, NULL);
 
 	/*xTaskCreate(read_server_data_task, "read_server_data_task", 4096,
 	   NULL, 0, NULL);*/
