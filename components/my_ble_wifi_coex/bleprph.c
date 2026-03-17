@@ -938,11 +938,11 @@ void internet_task(void *args) {
 				break;
 			case INTERNET_STATE_PRINT_ALL_FILES:
 			
-				ESP_LOGI(TAG, "==================== START PRINT PUMP LOG ====================");
+				//ESP_LOGI(TAG, "==================== START PRINT PUMP LOG ====================");
 				
-				print_all_pump_records();
+				//print_all_pump_records();
 				
-				ESP_LOGI(TAG, "==================== END PRINT PUMP LOG ====================");
+				//ESP_LOGI(TAG, "==================== END PRINT PUMP LOG ====================");
 			
 				
 				break;
@@ -1007,7 +1007,7 @@ void internet_task(void *args) {
 				if (ret) {
 					logger_increase_send_record_index();
 				} else {
-					ESP_LOGE(TAG, "Telemetry send failed  wifi_connection= %d lte_connection=%d reg %d",   wifi_connection()  ,lte_connection(), ui_data.button_state);
+					//ESP_LOGE(TAG, "Telemetry send failed  wifi_connection= %d lte_connection=%d reg %d",   wifi_connection()  ,lte_connection(), ui_data.button_state);
 				}
 			}
 		}

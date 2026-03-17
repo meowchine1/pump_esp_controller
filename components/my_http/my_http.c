@@ -19,7 +19,7 @@
 
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT BIT1
-#define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
+//#define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 #define HOST_POST "thingsboard.cloud"
 #define PORT_POST 80
 #define URL_BUF_LEN 256
@@ -29,7 +29,8 @@ extern void utc_update(uint32_t unix_time);
 EXT_RAM_BSS_ATTR static char url[URL_BUF_LEN];
 extern const char ca_pem_start[] asm("_binary_ca_pem_start");
 extern const char ca_pem_end[] asm("_binary_ca_pem_end");
-
+EXT_RAM_BSS_ATTR static char response[512];
+	 
 bool http_get_all_server_data(server_data_t *server_data) {
 
 	if (!server_data) {
@@ -82,12 +83,12 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	if (content_length <= 0)
 		content_length = 1024;
 
-	char *response = heap_caps_malloc(content_length + 1,
-									  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-	if (!response) {
+	//char *response = heap_caps_malloc(content_length + 1,
+									//  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	/*if (!response) {
 		ESP_LOGE(TAG, "PSRAM alloc failed, len=%d", content_length);
 		return ESP_ERR_NO_MEM;
-	}
+	}*/
 
 	int read_len =
 		esp_http_client_read_response(client, response, content_length);
@@ -104,7 +105,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	cJSON *root = cJSON_Parse(response);
 	if (!root) {
 		ESP_LOGE(TAG, "JSON parse failed");
-		heap_caps_free(response);
+		//heap_caps_free(response);
 		esp_http_client_cleanup(client);
 		return false;
 	}
@@ -180,7 +181,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	server_data->valid = true;
 
 	cJSON_Delete(root);
-	heap_caps_free(response);
+	//heap_caps_free(response);
 
 	// url = NULL;
 	esp_http_client_cleanup(client);
@@ -213,7 +214,7 @@ esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 extern EXT_RAM_BSS_ATTR char pump_data[256];
 // extern esp_err_t logger_get_record(char *data, size_t len);
 bool http_send_pump_telemetry(void) {
-	char response[256] = {0};
+	//char response[256] = {0};
 	bool ret = false;
 	/*
 	esp_http_client_config_t config = {.url = url,
@@ -258,8 +259,11 @@ bool http_send_pump_telemetry(void) {
 
 	esp_http_client_set_post_field(client, pump_data, strlen(pump_data));
 
+	
 	err = esp_http_client_perform(client);
-	if (err == ESP_OK) {
+	
+	int code = esp_http_client_get_status_code(client);
+	if ((err == ESP_OK) && (code == 200)) {
 		ESP_LOGI(TAG, "HTTP Status = %d",
 				 esp_http_client_get_status_code(client));
 		ret = true;
@@ -303,7 +307,7 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 		return false;
 	}
 
-	static char response[33]; // запас
+	//static char response[33]; // запас
 	int read = 0;
 
 	while (read < content_length) {
