@@ -19,7 +19,7 @@
 
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT BIT1
-#define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
+//#define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 #define HOST_POST "thingsboard.cloud"
 #define PORT_POST 80
 #define URL_BUF_LEN 256
@@ -225,8 +225,8 @@ bool http_send_pump_telemetry(void) {
 	*/
 
 	esp_http_client_config_t config = {
-		.host = HOST_POST,
-		.port = PORT_POST,
+		.host = THINGSBOARD_HOST,
+		.port = THINGSBOARD_PORT,
 		.buffer_size = 1024,
 		.buffer_size_tx = 1024,
 		.path = token,
@@ -259,7 +259,8 @@ bool http_send_pump_telemetry(void) {
 	esp_http_client_set_post_field(client, pump_data, strlen(pump_data));
 
 	err = esp_http_client_perform(client);
-	if (err == ESP_OK) {
+	int code = esp_http_client_get_status_code(client);
+	if ((err == ESP_OK) && (code == 200)) {
 		ESP_LOGI(TAG, "HTTP Status = %d",
 				 esp_http_client_get_status_code(client));
 		ret = true;
