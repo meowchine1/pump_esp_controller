@@ -74,7 +74,7 @@ extern EXT_RAM_BSS_ATTR char url[URL_BUF_LEN];
 extern EXT_RAM_BSS_ATTR char response[RESPBUF_SIZE];
 extern EXT_RAM_BSS_ATTR char ctbuf[CTBUF_SIZE]; 
 
-extern void clear_global_buffers(void);
+//extern void clear_global_buffers(void);
 
  
 // enum OTA_Server_return_t lte_check_server_for_update(void);
@@ -278,7 +278,8 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 		return false;
 	}
 	
-	clear_global_buffers();
+	
+//clear_global_buffers();
 	
 	#if CONFIG_SPIRAM_MODE_QUAD
 	uint8_t memory_type = 0;

@@ -452,9 +452,9 @@ void extract_registers_data(void){
 	temp.speed_rpm = aspep_packet.regs[4].value / 8;
 	temp.motor_temp_c = NTC_calc(aspep_packet.regs[5].value);
 	temp.motor_temp_f = temp.motor_temp_c * 9 / 5 + 32;
-	temp.flow_cm = aspep_packet.regs[6].value * 0.021F;
+	temp.flow_cm = aspep_packet.regs[6].value * 0.021F*0.842F;
 	temp.flow_in = aspep_packet.regs[6].value *
-				   0.00827F; // More than 514 inches  to 65536 vslue
+				   0.00827F*0.842F; // More than 514 inches  to 65536 vslue
 	temp.button_state = aspep_packet.regs[7].value; // & 0x03FE;
 	temp.max_pressure = aspep_packet.regs[8].value;
 	temp.elong_time_millis = aspep_packet.regs[10].value;
