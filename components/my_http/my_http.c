@@ -22,14 +22,17 @@
 //#define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 #define HOST_POST "thingsboard.cloud"
 #define PORT_POST 80
-#define URL_BUF_LEN 256
+ 
 
 static const char *TAG = "HTTP";
 extern void utc_update(uint32_t unix_time);
-EXT_RAM_BSS_ATTR static char url[URL_BUF_LEN];
+
+extern EXT_RAM_BSS_ATTR char url[URL_BUF_LEN];
+extern EXT_RAM_BSS_ATTR char response[512];
+
 extern const char ca_pem_start[] asm("_binary_ca_pem_start");
 extern const char ca_pem_end[] asm("_binary_ca_pem_end");
-EXT_RAM_BSS_ATTR static char response[512];
+ 
 	 
 bool http_get_all_server_data(server_data_t *server_data) {
 

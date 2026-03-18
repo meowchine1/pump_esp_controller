@@ -70,7 +70,13 @@
 #include "logger.h"
 #include "wifi_types.h"
 
-#define URL_BUF_LEN 256
+extern EXT_RAM_BSS_ATTR char url[URL_BUF_LEN];
+extern EXT_RAM_BSS_ATTR char response[RESPBUF_SIZE];
+extern EXT_RAM_BSS_ATTR char ctbuf[CTBUF_SIZE]; 
+
+extern void clear_global_buffers(void);
+
+ 
 // enum OTA_Server_return_t lte_check_server_for_update(void);
 bool lte_send_pump_telemetry(void);
 // bool lte_get_all_server_data(void);
@@ -252,10 +258,9 @@ bool lteConnect(void) {
 
 	return waitForNetwork();
 }
-
-#define CTBUF_SIZE 32
-#define RESPBUF_SIZE 1024
+ 
 bool lte_get_all_server_data(server_data_t *server_data) {
+	 
 
 	if (!server_data) {
 		ESP_LOGE(TAG, "server_data is NULL");
@@ -273,6 +278,8 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 		return false;
 	}
 	
+	clear_global_buffers();
+	
 	#if CONFIG_SPIRAM_MODE_QUAD
 	uint8_t memory_type = 0;
 	#else
@@ -282,17 +289,17 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
  
-	char url[128];
+	//char url[128];
 	snprintf(url, URL_BUF_LEN, GET_COMMON_INFO_WALTER, mac_value, memory_type);
 	ESP_LOGI(TAG, "Request URL: %s", url);
 
 	WalterModemRsp rsp{};		  // оставляем на стеке (маленькая)
-	char ctbuf[CTBUF_SIZE] = {0}; // небольшой буфер — на стеке
+	//char ctbuf[CTBUF_SIZE] = {0}; 
 
 	// Большой ответный буфер в SPIRAM (fallback -> internal)
-	uint8_t *respBuf = (uint8_t *)heap_caps_malloc(
-		RESPBUF_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-	if (!respBuf) {
+	//uint8_t *respBuf = (uint8_t *)heap_caps_malloc(
+	//	RESPBUF_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	/*if (!respBuf) {
 		respBuf = (uint8_t *)heap_caps_malloc(
 			RESPBUF_SIZE, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
 		if (!respBuf) {
@@ -300,12 +307,12 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 			return false;
 		}
 	}
-	memset(respBuf, 0, RESPBUF_SIZE);
+	memset(respBuf, 0, RESPBUF_SIZE);*/
 
 	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
 						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, CTBUF_SIZE)) {
 		ESP_LOGE(TAG, "GET %s failed (query)", url);
-		heap_caps_free(respBuf);
+		//heap_caps_free(respBuf);
 		return false;
 	}
 
@@ -315,7 +322,7 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 	bool ok = false;
 
 	while (attempts--) {
-		if (!modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
+		if (!modem.httpDidRing(PYTHON_SERVER_PROFILE, (uint8_t*)response, RESPBUF_SIZE,
 							   &rsp)) {
 			vTaskDelay(pdMS_TO_TICKS(50));
 			continue;
@@ -325,17 +332,15 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 		ESP_LOGI(TAG, "content type: %s", ctbuf);
 
 		// гарантируем null-termination
-		respBuf[RESPBUF_SIZE - 1] = '\0';
-		ESP_LOGI(TAG, "response: %s", (char *)respBuf);
+		response[RESPBUF_SIZE - 1] = '\0';
+		ESP_LOGI(TAG, "response: %s",  response);
 
-		vTaskDelay(pdMS_TO_TICKS(50));
+		vTaskDelay(pdMS_TO_TICKS(100)); // reason?  
 
-		vTaskDelay(pdMS_TO_TICKS(50));
-
-		cJSON *root = cJSON_Parse((char *)respBuf);
+		cJSON *root = cJSON_Parse( response);
 		if (!root) {
 			ESP_LOGE(TAG, "JSON parse failed");
-			heap_caps_free(respBuf);
+			//heap_caps_free(respBuf);
 			return false;
 		}
 
@@ -448,7 +453,7 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 		ESP_LOGE(TAG, "No response timeout");
 	}
 
-	heap_caps_free(respBuf); // обязательно освободить
+	//heap_caps_free(respBuf); // обязательно освободить
 	return ok;
 }
 
@@ -456,8 +461,8 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 extern EXT_RAM_BSS_ATTR char pump_data[256];
 bool lte_send_pump_telemetry(void) {
 	WalterModemRsp *rsp = new WalterModemRsp(); // нули автоматически
-	char *ctbuf = new char[32]();				// нули
-	uint8_t *respBuf = new uint8_t[256]();		// нули
+	//char *ctbuf = new char[32]();				// нули
+	//uint8_t *respBuf = new uint8_t[256]();		// нули
 
 	// dont use telemetry record
 	const size_t len = 256;
@@ -468,8 +473,8 @@ bool lte_send_pump_telemetry(void) {
 	if (err != ESP_OK) {
 		ESP_LOGI(TAG, "no new data");
 		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
+		//delete[] ctbuf;
+		//delete[] respBuf;
 		return false;
 	}
 	ESP_LOGI(TAG, "HTTP body: %s", pump_data);
@@ -489,8 +494,8 @@ bool lte_send_pump_telemetry(void) {
 		ESP_LOGE(TAG, "POST %s failed (httpSend)", token);
 		// heap_caps_free(body);
 		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
+		//delete[] ctbuf;
+		//delete[] respBuf;
 		return false;
 	}
 
@@ -500,15 +505,15 @@ bool lte_send_pump_telemetry(void) {
 
 	short attempts = 50;
 	while (attempts--) {
-		if (modem.httpDidRing(THINGSBOARD_PROFILE, respBuf, 256, rsp)) {
+		if (modem.httpDidRing(THINGSBOARD_PROFILE, (uint8_t*)response, 256, rsp)) {
 			ESP_LOGI(TAG, "status code: %d", rsp->data.httpResponse.httpStatus);
 			ESP_LOGI(TAG, "content type: %s", ctbuf);
-			ESP_LOGI(TAG, "response2: %s", respBuf);
+			ESP_LOGI(TAG, "response2: %s", response);
 
 			// heap_caps_free(body);
 			delete rsp;
-			delete[] ctbuf;
-			delete[] respBuf;
+			//delete[] ctbuf;
+			//delete[] respBuf;
 			return true; // временное решение
 		}
 		vTaskDelay(pdMS_TO_TICKS(100));
@@ -517,14 +522,18 @@ bool lte_send_pump_telemetry(void) {
 	// ESP_LOGW(TAG, "POST %s no response", token);
 	// heap_caps_free(body);
 	delete rsp;
-	delete[] ctbuf;
-	delete[] respBuf;
+	//delete[] ctbuf;
+	//delete[] respBuf;
 	return true;
 }
 
 #define UPDATES_FLAG_RESPONSE_BUF_SIZE 20
 
 bool lte_check_server_updates(bool *ota_state) {
+	
+	memset(response, 0, RESPBUF_SIZE);
+	memset(url, 0, URL_BUF_LEN);
+	 
 	bool ret = false;
 	WalterModemRsp rsp;
 	char ct_dummy = 0; // content type буфер на 1 байт
@@ -556,26 +565,26 @@ bool lte_check_server_updates(bool *ota_state) {
 		}
 	}
 
-	uint8_t respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE];
+	//uint8_t respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE];
 	int attempts = 50;
 
 	while (attempts--) {
-		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf,
+		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, (uint8_t*)response,
 							  UPDATES_FLAG_RESPONSE_BUF_SIZE, &rsp)) {
 
 			ESP_LOGI(TAG, "HTTP status: %d", rsp.data.httpResponse.httpStatus);
 
 			size_t len =
-				strnlen((char *)respBuf, UPDATES_FLAG_RESPONSE_BUF_SIZE);
+				strnlen((char *)response, UPDATES_FLAG_RESPONSE_BUF_SIZE);
 			if (len < UPDATES_FLAG_RESPONSE_BUF_SIZE) {
-				respBuf[len] = '\0';
+				response[len] = '\0';
 			} else {
-				respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE - 1] = '\0';
+				response[UPDATES_FLAG_RESPONSE_BUF_SIZE - 1] = '\0';
 			}
 
-			ESP_LOGI(TAG, "Response: %s", (char *)respBuf);
+			ESP_LOGI(TAG, "Response: %s", (char *)response);
 
-			cJSON *root = cJSON_Parse((char *)respBuf);
+			cJSON *root = cJSON_Parse((char *)response);
 			if (!root) {
 				ESP_LOGE(TAG, "JSON parse failed");
 				break;

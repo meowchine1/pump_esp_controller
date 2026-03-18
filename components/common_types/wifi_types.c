@@ -16,6 +16,10 @@
 #include "esp_log.h"
 #define AES_KEY_LEN 16
 
+EXT_RAM_BSS_ATTR char url[URL_BUF_LEN];
+EXT_RAM_BSS_ATTR char response[RESPBUF_SIZE];
+EXT_RAM_BSS_ATTR char ctbuf[CTBUF_SIZE]; 
+
 const uint8_t AES_KEY[AES_KEY_LEN] = {'h', 'Z', '4', 'i', 't', '2',
 									  '0', 'a', 'b', 'c', '4', '8',
 									  '9', 'd', '1', 'e'}; // 16 байт

@@ -15,6 +15,12 @@ extern "C" {
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+
+
+#define URL_BUF_LEN 256
+#define RESPBUF_SIZE 512
+#define CTBUF_SIZE 32
+
 #define MAX_SSID_LEN 32
 // #define MAX_PASSWORD_LEN 256
 #define MAX_WIFI 3
@@ -42,6 +48,8 @@ extern "C" {
 #define MAX_WIFI 3
 
 #define TELEMETRY_RECORD_SIZE 256
+
+
 
 extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb;
 extern uint32_t TorqueNm;
