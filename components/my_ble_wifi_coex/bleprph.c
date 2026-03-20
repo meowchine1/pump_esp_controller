@@ -112,12 +112,10 @@ static int s_retry_num = 0;
 // bool telemetry_waiting = false;
 // bool ota_waiting = false;
 EXT_RAM_BSS_ATTR static server_data_t server_data;
-
-// before: #define wifi_connection() (((ui_data.button_state) >> 8) & 0x01)
-/*#define wifi_connection() (((ui_data.button_state & wifi_connected) >> 8))
-#define lte_connection()  (((ui_data.button_state & lte_connected) >> 9))*/
-#define wifi_connection() (ui_data.button_state & wifi_connected)
-#define lte_connection()  (ui_data.button_state & lte_connected)
+volatile bool wifi_connected_flag = false;
+volatile bool lte_connected_flag  = false;
+#define wifi_connection() (wifi_connected_flag)
+#define lte_connection()  (lte_connected_flag)
 // постоянная проверка подключения к wifi why does it need
 void wifi_init_task(void *pvParameters) {
 	while (1) {
@@ -206,7 +204,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			} else {
 				ESP_LOGE(TAG, "Max retries reached. Setting FAIL bit.");
 				xEventGroupSetBits(s_wifi_event_group, WIFI_FAIL_BIT);
-				ui_data.button_state &= ~wifi_connected; // = false
+				wifi_connected_flag = false;
 			}
 			break;
 		case WIFI_EVENT_HOME_CHANNEL_CHANGE:
@@ -222,7 +220,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 			break;
 		}
 	} else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
-		ui_data.button_state |= wifi_connected; // = true
+		wifi_connected_flag = true;
 		ip_event_got_ip_t *event = (ip_event_got_ip_t *)event_data;
 		ESP_LOGI(TAG, "Got IP Address: " IPSTR, IP2STR(&event->ip_info.ip));
 		s_retry_num = 0;
@@ -837,7 +835,7 @@ void init_internet() {
 			ESP_LOGE(TAG, "lte_init failed, switch to wifi sta");
 		} else {
 			ESP_LOGI(TAG, "lte_init successed");
-			ui_data.button_state |= lte_connected; // Бит для LTE выставляем в 1
+			lte_connected_flag = true;
 			ret = false;
 			timeout = 10;
 			while (!ret && timeout-- > 0) {
@@ -865,7 +863,7 @@ void read_server_data_task(void *args) {
 		vTaskDelay(pdMS_TO_TICKS(5000));
 	}
 	while (1) {
-		ESP_LOGI(TAG, "internet state 0x%04X", ui_data.button_state);
+		ESP_LOGI(TAG, "internet state Wifi %d LTE %d", wifi_connected_flag, lte_connected_flag);
 		/*if (!ota_waiting && !telemetry_waiting) {
 			send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
 		}*/
@@ -873,9 +871,9 @@ void read_server_data_task(void *args) {
 
 		// Принимает значение от lteConnected() в бите lte_connected
 		if (walter_mode && lteConnected()) {
-			ui_data.button_state |= lte_connected; // установить бит
+			lte_connected_flag = true;
 		} else {
-			ui_data.button_state &= ~lte_connected; // очистить бит
+			lte_connected_flag = false;
 		}
 	}
 
@@ -919,7 +917,7 @@ void internet_task(void *args) {
 					ret = false;
 					if (walter_mode) {
 						ret = lte_send_pump_telemetry();
-					} else if ((ui_data.button_state & wifi_connected) != 0) {
+					} else if (wifi_connected_flag) {
 						ret = http_send_pump_telemetry();
 					}
 
@@ -961,16 +959,16 @@ void internet_task(void *args) {
 					ESP_LOGI(TAG, "Start OTA");
 
 					if (walter_mode &&
-						!(ui_data.button_state & wifi_connected)) {
+						!wifi_connected_flag) {
 						wifi_init_sta();
 						timeout = 100;
-						while (!(ui_data.button_state & wifi_connected) &&
+						while (!wifi_connected_flag &&
 							   timeout-- > 0) {
 							vTaskDelay(pdMS_TO_TICKS(500));
 						}
 					}
 
-					if ((ui_data.button_state & wifi_connected) == 0) {
+					if (!wifi_connected_flag) {
 						ESP_LOGE(TAG, "Wifi init failed");
 						// ota_state = false;
 
@@ -1007,7 +1005,7 @@ void internet_task(void *args) {
 				if (ret) {
 					logger_increase_send_record_index();
 				} else {
-					//ESP_LOGE(TAG, "Telemetry send failed  wifi_connection= %d lte_connection=%d reg %d",   wifi_connection()  ,lte_connection(), ui_data.button_state);
+					ESP_LOGE(TAG, "Telemetry send failed  wifi_connection= %d lte_connection=%d", wifi_connection(), lte_connection());
 				}
 			}
 		}

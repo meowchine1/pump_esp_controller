@@ -50,7 +50,7 @@ uint32_t AvBoardTemperature = 0;
 // uint16_t CrossState = 0;
 // uint16_t DispState = 0;
 uint16_t ButtonState = 0;
-extern void ChangeButtonsStates(void);
+//extern void ChangeButtonsStates(void);
 extern void digit_enter(uint16_t to_MC);
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
@@ -373,17 +373,31 @@ void ui_update_callback(void) {
 									LV_PART_MAIN | LV_STATE_DEFAULT);
 	}
 
+// button_state — все кнопки и WiFi/LTE в одном блоке
+if (ui_data.button_state != prev_data.button_state) {
+
+    // MOTOR
+    bool motor_on = READ_BIT(ui_data.button_state, ButtonMotorDisp);
+    lv_obj_set_style_border_color(ui_StartMotorBtn,
+        lv_color_hex(motor_on ? 0x00FF00 : 0xFF0000),
+        LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_label_set_text(ui_StartMotorLbl, motor_on ? "STOP\nMOTOR" : "START\nMOTOR");
+
+    // ELONG
+    lv_obj_set_style_border_color(ui_Valve1Btn,
+        lv_color_hex(READ_BIT(ui_data.button_state, ButtonElongDisp) ? 0xFF0000 : 0x00FF00),
+        LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    // RETRACT
+    lv_obj_set_style_border_color(ui_Valve2Btn,
+        lv_color_hex(READ_BIT(ui_data.button_state, ButtonRetractDisp) ? 0xFF0000 : 0x00FF00),
+        LV_PART_MAIN | LV_STATE_DEFAULT);
 	// WiFi Status
+    // WiFi / LTE
+    wifi_disp((ui_data.button_state >> 8) & 0x03);
 
-	//new_state = // Принимает биты WiFi и LTE состояний подключения
-    //((ui_data.button_state >> 8) & 0x03);
-     	
-    
-	//if (wifi_state != new_state) {
-	//    wifi_state = new_state;
-	    wifi_disp(((ui_data.button_state >> 8) & 0x03));
-	//}
-
+    prev_data.button_state = ui_data.button_state;
+}
 	// Обновление времени
 	static int32_t last_time_in_tens = -1;
 	int32_t time_in_tens_of_s = esp_timer_get_time() / 100000;
@@ -411,7 +425,7 @@ void ui_update_callback(void) {
 									LV_PART_MAIN | LV_STATE_DEFAULT);
 		lv_label_set_text(ui_Label3, str);
 	}
-	ChangeButtonsStates(); // Можно обернуть тоже в проверку, если нужно
+//	ChangeButtonsStates(); // Можно обернуть тоже в проверку, если нужно
 
 	ui_data_ready = false; // сброс флага
 }
@@ -426,8 +440,19 @@ void extract_fw_name_data(void) {
     ESP_LOGI(LOG_TAG, "Dallas %08X", (unsigned int)dallas_key);
 }
 
-void extract_command_answer(void){
-	
+void extract_command_answer(void) {
+    // Контроллер вернул текущее значение регистра после SET.
+    // Проверяем: если ответ не совпадает с тем что отправляли — логируем,
+    // при необходимости повторяем.
+    uint32_t answered_val = aspep_packet.regs[0].value;
+    ESP_LOGI(LOG_TAG, "CMD answer reg=0x%04X val=%lu (sent=%lu)",
+             mc_reg_name, (unsigned long)answered_val,
+             (unsigned long)Requested.command);
+
+    if (answered_val != Requested.command) {
+        ESP_LOGW(LOG_TAG, "CMD mismatch! Retrying...");
+        send_command(mc_reg_name, Requested.command); // повтор
+    }
 }
 
 void extract_registers_data(void) {
@@ -553,12 +578,9 @@ void extract_registers_data(void) {
         any_changed = true;
     }
 
-
     // Обновляем ui_data только если что-то реально изменилось
     if (any_changed) {
-        uint16_t button_temp = ui_data.button_state & (wifi_connected | lte_connected);
         ui_data = temp;
-        ui_data.button_state |= button_temp;
         ui_data_ready = true;
         send_ble_UIdata();
     }

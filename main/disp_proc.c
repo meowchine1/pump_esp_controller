@@ -81,8 +81,14 @@ void btn_event_handler(TouchButtonType btn_code) {
 	}
 	ESP_LOGD(TAG, "Reg 0x%04X Btn 0x%04X", mc_reg_name, btn_code);
 }
-
-void ChangeButtonsStates(void) {
+// disp_proc.c
+void force_button_state_refresh(void) {
+    // вызвать при восстановлении связи
+    extern volatile UiData_t ui_data;
+    // сбрасываем кеш — следующий ui_update_callback обновит всё
+    ui_data.button_state ^= 0xFFFF; // гарантируем несовпадение с prev_data
+}
+void ChangeButtonsStates_(void) {
     static uint16_t prev_button_state = 0xFFFF; // любое невозможное значение для гарантированного первого обновления
     static uint16_t temp_elong = 0;
 

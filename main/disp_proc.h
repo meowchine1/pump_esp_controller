@@ -18,8 +18,8 @@ extern "C" {
 #define	ButtonElong1_			0x0020
 #define	ButtonElong2_			0x0040
 #define	ButtonRetractDisp		0x0080
-#define wifi_connected          0x0100
-#define lte_connected           0x0200
+#define wifi_connected_          0x0100
+#define lte_connected_           0x0200
 #define	UnixTimeUpdateNeed 		0x0400
 #define	ZeroLinear_cmd			0x0800
 #define	ValveElongActiv			0x1000
