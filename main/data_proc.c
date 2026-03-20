@@ -59,6 +59,8 @@ extern void logger_write();
 char fw_name[64] = {0};
 uint32_t dallas_key = 0xffff;
 bool dallas_received = false;
+extern volatile bool wifi_connected_flag;
+extern volatile bool lte_connected_flag;
 
 
 // Инициализация: первым делом запрашиваем FW_NAME
@@ -127,47 +129,28 @@ EXT_RAM_BSS_ATTR volatile UiData_t ui_data; // shared data
 EXT_RAM_BSS_ATTR UiData_t temp;	  // as buffer
 //extern bool wifi_connected;
 volatile bool ui_data_ready = false;
-// static volatile bool ui_btn_ready = false;
-void wifi_disp_(uint8_t wifi_lte_state)
+
+void wifi_disp(void)
 {
-    uint32_t color =
-        ((wifi_lte_state & 0x01) ? 0x0000FF : 0) |
-        ((wifi_lte_state & 0x02) ? 0x00FF00 : 0);
+    static bool prev_wifi = false;
+    static bool prev_lte  = false;
 
-    lv_obj_set_style_bg_img_recolor(
-        ui_btnSettingsWiFi,
-        lv_color_hex(color),
-        LV_PART_MAIN | LV_STATE_ANY);
+    if (wifi_connected_flag == prev_wifi && lte_connected_flag == prev_lte)
+        return;
 
-    lv_obj_set_style_bg_img_recolor_opa(
-        ui_btnSettingsWiFi,
-        wifi_lte_state ? 255 : 0,
-        LV_PART_MAIN | LV_STATE_ANY);
-}
+    prev_wifi = wifi_connected_flag;
+    prev_lte  = lte_connected_flag;
 
-void wifi_disp(uint8_t wifi_lte_state)
-{
-    color =
-        ((wifi_lte_state & 0x01) ? 0x0000FF : 0) |   // WiFi → синий
-        ((wifi_lte_state & 0x02) ? 0x00FF00 : 0);    // LTE  → зелёный
-        
-	sprintf(str, "%06X", (int)color);
-	lv_label_set_text(ui_Label6, str);
-	
-    lv_obj_set_style_bg_color(
-        ui_btnSettingsWiFi,
-        lv_color_hex(color),
-        0);
+    color = ((wifi_connected_flag) ? 0x0000FF : 0) |
+            ((lte_connected_flag)  ? 0x00FF00 : 0);
 
-    lv_obj_set_style_bg_opa(
-        ui_btnSettingsWiFi,
-        wifi_lte_state ? LV_OPA_COVER : LV_OPA_TRANSP,
-        0);
+    sprintf(str, "%06X", (int)color);
+    lv_label_set_text(ui_Label6, str);
 
-    lv_obj_set_style_radius(
-        ui_btnSettingsWiFi,
-        20,
-        0);
+    lv_obj_set_style_bg_color(ui_btnSettingsWiFi, lv_color_hex(color), 0);
+    lv_obj_set_style_bg_opa(ui_btnSettingsWiFi,
+        (wifi_connected_flag || lte_connected_flag) ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    lv_obj_set_style_radius(ui_btnSettingsWiFi, 20, 0);
 }
 
 void ui_update_callback(void) {
@@ -338,13 +321,14 @@ void ui_update_callback(void) {
 		prev_data.battery_mv = ui_data.battery_mv;
 	}
 
-	// elong_time_millis
-	if (ui_data.elong_time_millis != prev_data.elong_time_millis) {
-		sprintf(str, "Elong %.2f", ((float)ui_data.elong_time_millis) / 1000);
-		lv_label_set_text(ui_LinearLbl, str);
-		prev_data.elong_time_millis = ui_data.elong_time_millis;
-	}
-
+if (ui_data.elong_time_millis != prev_data.elong_time_millis ||
+    ui_data.button_state      != prev_data.button_state) {
+    const char *prefix = READ_BIT(ui_data.button_state, ButtonElongDisp)   ? "Elong" :
+                         READ_BIT(ui_data.button_state, ButtonRetractDisp) ? "Retr"  : "Elong";
+    sprintf(str, "%s %.2f", prefix, ((float)ui_data.elong_time_millis) / 1000);
+    lv_label_set_text(ui_LinearLbl, str);
+    prev_data.elong_time_millis = ui_data.elong_time_millis;
+}
 	// MaxPressureFlag
 	static int prev_max_flag = -1;
 	static int prev_max_pressure = -1;
@@ -392,12 +376,13 @@ if (ui_data.button_state != prev_data.button_state) {
     lv_obj_set_style_border_color(ui_Valve2Btn,
         lv_color_hex(READ_BIT(ui_data.button_state, ButtonRetractDisp) ? 0xFF0000 : 0x00FF00),
         LV_PART_MAIN | LV_STATE_DEFAULT);
-	// WiFi Status
-    // WiFi / LTE
-    wifi_disp((ui_data.button_state >> 8) & 0x03);
-
     prev_data.button_state = ui_data.button_state;
 }
+
+	// WiFi Status
+    // WiFi / LTE
+    wifi_disp();
+
 	// Обновление времени
 	static int32_t last_time_in_tens = -1;
 	int32_t time_in_tens_of_s = esp_timer_get_time() / 100000;
@@ -449,10 +434,10 @@ void extract_command_answer(void) {
              mc_reg_name, (unsigned long)answered_val,
              (unsigned long)Requested.command);
 
-    if (answered_val != Requested.command) {
+   /* if (answered_val != Requested.command) {
         ESP_LOGW(LOG_TAG, "CMD mismatch! Retrying...");
         send_command(mc_reg_name, Requested.command); // повтор
-    }
+    }*/
 }
 
 void extract_registers_data(void) {
