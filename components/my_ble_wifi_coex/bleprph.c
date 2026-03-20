@@ -852,6 +852,17 @@ void init_internet() {
 
 	if (!walter_mode) {
 		ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
+		
+		size_t free_total = heap_caps_get_free_size(MALLOC_CAP_DEFAULT);
+		size_t free_internal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+		size_t free_external = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+		size_t largest_internal =
+		heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+
+		ESP_LOGI(TAG, "Free total: %zu bytes", free_total);
+		ESP_LOGI(TAG, "Free INTERNAL: %zu bytes", free_internal);
+		ESP_LOGI(TAG, "Largest INTERNAL block: %zu bytes", largest_internal);
+		ESP_LOGI(TAG, "Free PSRAM: %zu bytes", free_external);
 		wifi_init_sta();
 	}
 }

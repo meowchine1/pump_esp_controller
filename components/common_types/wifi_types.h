@@ -18,6 +18,9 @@ extern "C" {
 #define MAX_SSID_LEN 32
 // #define MAX_PASSWORD_LEN 256
 #define MAX_WIFI 3
+#define URL_BUF_LEN 256
+#define RESP_BUF_LEN 512
+#define CTBUF_LEN 32
 
 #define MAX_HTTP_OUTPUT_BUFFER 2048
 #define BASE_URL_NOT_HTTPS "http://pump.iotex.biz"

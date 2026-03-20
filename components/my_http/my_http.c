@@ -22,14 +22,15 @@
 //#define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
 #define HOST_POST "thingsboard.cloud"
 #define PORT_POST 80
-#define URL_BUF_LEN 256
+ 
 
 static const char *TAG = "HTTP";
 extern void utc_update(uint32_t unix_time);
-EXT_RAM_BSS_ATTR static char url[URL_BUF_LEN];
+ 
 extern const char ca_pem_start[] asm("_binary_ca_pem_start");
 extern const char ca_pem_end[] asm("_binary_ca_pem_end");
-EXT_RAM_BSS_ATTR static char response[512];
+EXT_RAM_BSS_ATTR static char response[RESP_BUF_LEN];
+EXT_RAM_BSS_ATTR static char url[URL_BUF_LEN];
 	 
 bool http_get_all_server_data(server_data_t *server_data) {
 
@@ -93,8 +94,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	int read_len =
 		esp_http_client_read_response(client, response, content_length);
 	if (read_len <= 0) {
-		ESP_LOGE(TAG, "Failed to read response");
-		heap_caps_free(response);
+		ESP_LOGE(TAG, "Failed to read response"); 
 		esp_http_client_cleanup(client);
 		return false;
 	}
@@ -104,8 +104,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 
 	cJSON *root = cJSON_Parse(response);
 	if (!root) {
-		ESP_LOGE(TAG, "JSON parse failed");
-		//heap_caps_free(response);
+		ESP_LOGE(TAG, "JSON parse failed"); 
 		esp_http_client_cleanup(client);
 		return false;
 	}
