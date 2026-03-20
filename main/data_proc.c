@@ -320,12 +320,26 @@ void ui_update_callback(void) {
 		lv_label_set_text(ui_BatteryVolumeLbl, str);
 		prev_data.battery_mv = ui_data.battery_mv;
 	}
-
+// Elong&Retract Time
 if (ui_data.elong_time_millis != prev_data.elong_time_millis ||
     ui_data.button_state      != prev_data.button_state) {
-    const char *prefix = READ_BIT(ui_data.button_state, ButtonElongDisp)   ? "Elong" :
-                         READ_BIT(ui_data.button_state, ButtonRetractDisp) ? "Retr"  : "Elong";
-    sprintf(str, "%s %.2f", prefix, ((float)ui_data.elong_time_millis) / 1000);
+
+    static float elong_sec = 0.0f;
+    static float retr_sec  = 0.0f;
+
+    if (READ_BIT(ui_data.button_state, ButtonElongDisp)) {
+        elong_sec = (float)ui_data.elong_time_millis / 1000.0f;
+        sprintf(str, "Elong %.2f", elong_sec);
+
+    } else if (READ_BIT(ui_data.button_state, ButtonRetractDisp)) {
+        retr_sec = (float)ui_data.elong_time_millis / 1000.0f;
+        sprintf(str, "Retr %.2f", retr_sec);
+
+    } else {
+        // оба бита сброшены — цикл завершён, показываем итог
+        sprintf(str, "E %.2f R %.2f", elong_sec, retr_sec);
+    }
+
     lv_label_set_text(ui_LinearLbl, str);
     prev_data.elong_time_millis = ui_data.elong_time_millis;
 }
