@@ -47,35 +47,32 @@
  * and querry the example page.
  */
 
+#include "my_lte.h"
+#include "WalterModem.h"
+#include "cJSON.h"
+#include "esp_heap_caps.h"
+#include "esp_mac.h"
+#include "freertos/idf_additions.h"
+#include "freertos/projdefs.h"
+#include "hal/uart_types.h"
+#include "logger.h"
+#include "wifi_types.h"
 #include <cstring>
 #include <driver/uart.h>
 #include <esp_log.h>
 #include <esp_mac.h>
 #include <inttypes.h>
+#include <memory>
 #include <stdio.h>
 
-#include "esp_heap_caps.h"
-#include <memory>
+EXT_RAM_BSS_ATTR static char respBuf[RESP_BUF_LEN];
+EXT_RAM_BSS_ATTR static char url[URL_BUF_LEN];
+ 
+extern EXT_RAM_BSS_ATTR char pump_data[256];
 
-#include "WalterModem.h"
-#include "cJSON.h"
-#include "esp_mac.h"
-// #include "esp_wifi.h"
-#include "freertos/idf_additions.h"
-#include "freertos/projdefs.h"
-#include "hal/uart_types.h"
-
-#include "my_lte.h"
-// #include "my_nvs.h"
-#include "logger.h"
-#include "wifi_types.h"
-
-#define URL_BUF_LEN 256
-// enum OTA_Server_return_t lte_check_server_for_update(void);
 bool lte_send_pump_telemetry(void);
-// bool lte_get_all_server_data(void);
-
 extern "C" void utc_update(uint32_t UnixTime);
+
 /**
  * @brief Cellular APN for SIM card. Leave empty to autodetect APN.
  */
@@ -253,9 +250,8 @@ bool lteConnect(void) {
 	return waitForNetwork();
 }
 
-#define CTBUF_SIZE 32
-#define RESPBUF_SIZE 1024
 bool lte_get_all_server_data(server_data_t *server_data) {
+	 
 
 	if (!server_data) {
 		ESP_LOGE(TAG, "server_data is NULL");
@@ -272,70 +268,60 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 		ESP_LOGE(TAG, "Failed to get MAC");
 		return false;
 	}
-	
-	#if CONFIG_SPIRAM_MODE_QUAD
+
+#if CONFIG_SPIRAM_MODE_QUAD
 	uint8_t memory_type = 0;
-	#else
+#else
 	uint8_t memory_type = 1;
-	#endif 
-	
+#endif
+
 	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
- 
-	char url[128];
 	snprintf(url, URL_BUF_LEN, GET_COMMON_INFO_WALTER, mac_value, memory_type);
 	ESP_LOGI(TAG, "Request URL: %s", url);
-
-	WalterModemRsp rsp{};		  // оставляем на стеке (маленькая)
-	char ctbuf[CTBUF_SIZE] = {0}; // небольшой буфер — на стеке
-
-	// Большой ответный буфер в SPIRAM (fallback -> internal)
-	uint8_t *respBuf = (uint8_t *)heap_caps_malloc(
-		RESPBUF_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-	if (!respBuf) {
-		respBuf = (uint8_t *)heap_caps_malloc(
-			RESPBUF_SIZE, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-		if (!respBuf) {
-			ESP_LOGE(TAG, "No memory for respBuf");
-			return false;
-		}
-	}
-	memset(respBuf, 0, RESPBUF_SIZE);
-
+	
+	char ct_dummy = 0;
+	WalterModemRsp rsp{};
 	if (!modem.httpQuery(PYTHON_SERVER_PROFILE, url,
-						 WALTER_MODEM_HTTP_QUERY_CMD_GET, ctbuf, CTBUF_SIZE)) {
+						 WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1)) {
 		ESP_LOGE(TAG, "GET %s failed (query)", url);
-		heap_caps_free(respBuf);
 		return false;
 	}
-
 	ESP_LOGI(TAG, "GET %s sent, waiting response...", url);
 
 	short attempts = 150;
 	bool ok = false;
+	//memset(respBuf, 0, sizeof(respBuf));
 
 	while (attempts--) {
-		if (!modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf, RESPBUF_SIZE,
-							   &rsp)) {
+		if (!modem.httpDidRing(PYTHON_SERVER_PROFILE, (uint8_t *)respBuf,
+							   RESP_BUF_LEN, &rsp)) {
 			vTaskDelay(pdMS_TO_TICKS(50));
 			continue;
 		}
 
 		ESP_LOGI(TAG, "status code: %d", rsp.data.httpResponse.httpStatus);
-		ESP_LOGI(TAG, "content type: %s", ctbuf);
+		//ESP_LOGI(TAG, "content type: %s", ctbuf);
+		
+		size_t len =
+				strnlen((char *)respBuf, RESP_BUF_LEN);
+			if (len < RESP_BUF_LEN) {
+				respBuf[len] = '\0';
+			} else {
+				respBuf[RESP_BUF_LEN - 1] = '\0';
+			}
 
 		// гарантируем null-termination
-		respBuf[RESPBUF_SIZE - 1] = '\0';
-		ESP_LOGI(TAG, "response: %s", (char *)respBuf);
+		//respBuf[RESP_BUF_LEN - 1] = '\0';
+		ESP_LOGI(TAG, "response: %s", respBuf);
 
 		vTaskDelay(pdMS_TO_TICKS(50));
 
 		vTaskDelay(pdMS_TO_TICKS(50));
 
-		cJSON *root = cJSON_Parse((char *)respBuf);
+		cJSON *root = cJSON_Parse(respBuf);
 		if (!root) {
 			ESP_LOGE(TAG, "JSON parse failed");
-			heap_caps_free(respBuf);
 			return false;
 		}
 
@@ -361,13 +347,12 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 		COPY_STR_FIELD("sernum", server_data->sernum,
 					   sizeof(server_data->sernum));
 		COPY_STR_FIELD("token", server_data->token, sizeof(server_data->token));
-		
+
 		cJSON *item = cJSON_GetObjectItem(root, "valid_battery");
 		if (item && cJSON_IsNumber(item)) {
-			server_data->valid_battery =
-				(item->valueint != 0);  
+			server_data->valid_battery = (item->valueint != 0);
 		} else {
-			server_data->valid_battery = false;  
+			server_data->valid_battery = false;
 		}
 
 		// Обновляем глобальный token (если нужно)
@@ -448,102 +433,76 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 		ESP_LOGE(TAG, "No response timeout");
 	}
 
-	heap_caps_free(respBuf); // обязательно освободить
 	return ok;
 }
 
-// extern esp_err_t logger_get_record(char *data, size_t len);
 extern EXT_RAM_BSS_ATTR char pump_data[256];
 bool lte_send_pump_telemetry(void) {
-	WalterModemRsp *rsp = new WalterModemRsp(); // нули автоматически
-	char *ctbuf = new char[32]();				// нули
-	uint8_t *respBuf = new uint8_t[256]();		// нули
+
+	WalterModemRsp *rsp = new WalterModemRsp();
 
 	// dont use telemetry record
 	const size_t len = 256;
-	// char pump_data[256];
 
 	esp_err_t err = logger_get_record(pump_data, len);
 
 	if (err != ESP_OK) {
 		ESP_LOGI(TAG, "no new data");
 		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
 		return false;
 	}
 	ESP_LOGI(TAG, "HTTP body: %s", pump_data);
-
+	//memset(respBuf, 0, sizeof(respBuf));
+	char ct_dummy = 0;
 	// Отправляем POST
 	bool ok = modem.httpSend(THINGSBOARD_PROFILE, // ID профиля
 							 token,				  // путь
 							 (uint8_t *)pump_data,
 							 strlen(pump_data),				  // тело запроса
 							 WALTER_MODEM_HTTP_SEND_CMD_POST, // тип POST
-							 WALTER_MODEM_HTTP_POST_PARAM_JSON, ctbuf,
-							 32,				// буфер для content-type
+							 WALTER_MODEM_HTTP_POST_PARAM_JSON, &ct_dummy,
+							 1,					// буфер для content-type
 							 rsp,				// структура ответа
 							 nullptr, nullptr); // без callback
 
 	if (!ok) {
 		ESP_LOGE(TAG, "POST %s failed (httpSend)", token);
-		// heap_caps_free(body);
 		delete rsp;
-		delete[] ctbuf;
-		delete[] respBuf;
 		return false;
 	}
 
-	ESP_LOGI(TAG, "CT = '%s'", ctbuf);
-
+	//ESP_LOGI(TAG, "CT = '%s'", ctbuf);
 	ESP_LOGI(TAG, "POST %s sent, waiting response...", token);
 
 	short attempts = 50;
 	while (attempts--) {
-		if (modem.httpDidRing(THINGSBOARD_PROFILE, respBuf, 256, rsp)) {
+		if (modem.httpDidRing(THINGSBOARD_PROFILE, (uint8_t *)respBuf, 256,
+							  rsp)) {
 			ESP_LOGI(TAG, "status code: %d", rsp->data.httpResponse.httpStatus);
-			ESP_LOGI(TAG, "content type: %s", ctbuf);
+			//ESP_LOGI(TAG, "content type: %s", ctbuf);
 			ESP_LOGI(TAG, "response2: %s", respBuf);
-
-			// heap_caps_free(body);
 			delete rsp;
-			delete[] ctbuf;
-			delete[] respBuf;
-			return true; // временное решение
+			return true;
 		}
 		vTaskDelay(pdMS_TO_TICKS(100));
 	}
 
-	// ESP_LOGW(TAG, "POST %s no response", token);
-	// heap_caps_free(body);
 	delete rsp;
-	delete[] ctbuf;
-	delete[] respBuf;
 	return true;
 }
 
-#define UPDATES_FLAG_RESPONSE_BUF_SIZE 20
-
 bool lte_check_server_updates(bool *ota_state) {
+
 	bool ret = false;
 	WalterModemRsp rsp;
 	char ct_dummy = 0; // content type буфер на 1 байт
 
-	/*if (!modem.httpQuery(PYTHON_SERVER_PROFILE, CHECK_OTA_UPDATES,
-						 WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1, nullptr,
-						 &rsp)) {
-		ESP_LOGE(TAG, "CHECK_OTA_UPDATES HTTP-query failed %d", rsp.result);
-		// QUERY_ERROR; WALTER_MODEM_STATE_BUSY,
-
-	} else {*/
-
-	char url[128];
 	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_WALTER, mac_value);
 
 	int retries = 50; // ждем до 5 секунд
 	while (retries-- > 0) {
 		if (modem.httpQuery(PYTHON_SERVER_PROFILE, url,
-							WALTER_MODEM_HTTP_QUERY_CMD_GET, &ct_dummy, 1,
+							WALTER_MODEM_HTTP_QUERY_CMD_GET,  &ct_dummy, 1,
 							nullptr, &rsp)) {
 			// команда принята
 			break;
@@ -556,26 +515,24 @@ bool lte_check_server_updates(bool *ota_state) {
 		}
 	}
 
-	uint8_t respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE];
 	int attempts = 50;
-
+	//memset(respBuf, 0, sizeof(respBuf));
 	while (attempts--) {
-		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, respBuf,
-							  UPDATES_FLAG_RESPONSE_BUF_SIZE, &rsp)) {
+		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, (uint8_t *)respBuf, RESP_BUF_LEN, &rsp)) {
 
 			ESP_LOGI(TAG, "HTTP status: %d", rsp.data.httpResponse.httpStatus);
 
 			size_t len =
-				strnlen((char *)respBuf, UPDATES_FLAG_RESPONSE_BUF_SIZE);
-			if (len < UPDATES_FLAG_RESPONSE_BUF_SIZE) {
+				strnlen((char *)respBuf, RESP_BUF_LEN);
+			if (len < RESP_BUF_LEN) {
 				respBuf[len] = '\0';
 			} else {
-				respBuf[UPDATES_FLAG_RESPONSE_BUF_SIZE - 1] = '\0';
+				respBuf[RESP_BUF_LEN - 1] = '\0';
 			}
 
-			ESP_LOGI(TAG, "Response: %s", (char *)respBuf);
+			ESP_LOGI(TAG, "Response: %s", respBuf);
 
-			cJSON *root = cJSON_Parse((char *)respBuf);
+			cJSON *root = cJSON_Parse(respBuf);
 			if (!root) {
 				ESP_LOGE(TAG, "JSON parse failed");
 				break;
