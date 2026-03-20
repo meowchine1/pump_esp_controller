@@ -29,6 +29,9 @@ extern volatile bool ui_data_ready;
 
 #define POSITION_VAL(VAL)     (__CLZ(__RBIT(VAL)))
 
+#define BIT_ROSE(prev, curr, mask)   (!(READ_BIT(prev, mask)) &&  READ_BIT(curr, mask))
+#define BIT_FELL(prev, curr, mask)   ( (READ_BIT(prev, mask)) && !READ_BIT(curr, mask))
+
 typedef enum {
     FW_NAME,
     REGISTERS,
