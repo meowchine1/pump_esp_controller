@@ -281,17 +281,20 @@ void ui_update_callback(void) {
 	static float flow_cm;
 	static float flow_in;
 	static float max_elong;
-	if ((ui_data.flow_cm != prev_data.flow_cm) || MaxPressureFlag){
-		if(READ_BIT(ui_data.button_state, ButtonElongDisp) == ButtonElongDisp){ //elong
-			flow_cm = ui_data.flow_cm; 
-			flow_in = ui_data.flow_in;
-			max_elong = ui_data.flow_cm;
-			}else{
-				if(READ_BIT(ui_data.button_state, ButtonRetractDisp) == ButtonRetractDisp) {// retract
-					flow_cm = (3 * max_elong - ui_data.flow_cm) / 2;
-					flow_in = flow_cm / 2.54F;
-				}
-			}
+	if ((ui_data.flow_cm != prev_data.flow_cm) || MaxPressureFlag ||
+	(ui_data.button_state != prev_data.button_state)){
+		if (READ_BIT(ui_data.button_state, ButtonElongDisp)) { //elong
+		    flow_cm   = ui_data.flow_cm;
+		    flow_in   = ui_data.flow_in;
+		    max_elong = ui_data.flow_cm;
+		} else if (READ_BIT(ui_data.button_state, ButtonRetractDisp)) {//retract
+		    flow_cm = (3 * max_elong - ui_data.flow_cm) / 2;
+		    flow_in = flow_cm / 2.54F;
+		} else {
+		    // оба бита сброшены — цикл завершён, сбрасываем позицию
+		    flow_cm = 0.0f;
+		    flow_in = 0.0f;
+		}
 		if(MaxPressureFlag) flow_in = MaxLflow;
 		lv_obj_set_x(ui_Piston,
 					 (int16_t)((365 * flow_cm / 22.5F) - 185));
@@ -515,6 +518,20 @@ void extract_registers_data(void) {
         any_changed = true;
     }
 
+    /*if (REG_CHANGED(8)) {
+        temp.max_pressure = aspep_packet.regs[8].value;
+        any_changed = true;
+    }*/
+    // !!! Обрабатывааем ДО EDGE DETECTION в regs[7].values 
+	    // Всегда обновляем temp — нужен актуальный snapshot для ElongStopted()
+	temp.max_pressure = aspep_packet.regs[8].value;
+	
+	// Но ui_data обновляем только при изменении
+	if (aspep_packet.regs[8].value != prev_raw[8]) {
+	    prev_raw[8] = aspep_packet.regs[8].value;
+	    any_changed = true;
+	}
+
     // reg[7] — button_state: event-detection нужна КАЖДЫЙ пакет
     {
         uint16_t new_btn = aspep_packet.regs[7].value;
@@ -536,10 +553,7 @@ void extract_registers_data(void) {
         }
     }
 
-    if (REG_CHANGED(8)) {
-        temp.max_pressure = aspep_packet.regs[8].value;
-        any_changed = true;
-    }
+
 
     if (REG_CHANGED(10)) {
         temp.elong_time_millis = aspep_packet.regs[10].value;
@@ -884,7 +898,9 @@ void RetractStarted(void) {
 	TorqueNm = 0;
 	ElongTime = 0;
 }
-void RetractStopted(void) {}
+void RetractStopted(void) {
+	MaxPressureFlag = 0;
+}
 
 void init_timezone_texas_central(void) {
 	// CST=UTC-6, CDT=UTC-5
