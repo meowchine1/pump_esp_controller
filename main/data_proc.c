@@ -510,8 +510,8 @@ void extract_registers_data(void) {
     }
 
     if (REG_CHANGED(6)) {
-        temp.flow_cm = aspep_packet.regs[6].value * 0.021F * 0.842F;
-        temp.flow_in = aspep_packet.regs[6].value * 0.00827F * 0.842F;
+        temp.flow_cm = aspep_packet.regs[6].value * 0.021F; // * 0.842F;
+        temp.flow_in = aspep_packet.regs[6].value * 0.00827F; // * 0.842F;
         any_changed = true;
     }
 
