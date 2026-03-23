@@ -82,10 +82,10 @@ You should define in sdkconfig this parameters:
 #define MAX_CLIENTS 3
 #define MAX_WIFI_APs 20
 bool got_server_data = false;
-// char actual_ssid[32] = "GTI - Guest";
-// char actual_pswd[64] = "Staffordguest";
-char actual_ssid[32] = "Verizon-RC400L-EA";
-char actual_pswd[64] = "44424f4f";
+ char actual_ssid[32] = "GTI - Guest";
+ char actual_pswd[64] = "Staffordguest";
+//char actual_ssid[32] = "Verizon-RC400L-EA";
+//char actual_pswd[64] = "44424f4f";
 extern TaskHandle_t internet_task_handle;
 
 extern bool walter_mode;
@@ -118,6 +118,9 @@ volatile bool lte_connected_flag  = false;
 #define lte_connection()  (lte_connected_flag)
 // постоянная проверка подключения к wifi why does it need
 void wifi_init_task(void *pvParameters) {
+	
+	wifi_init_structures();
+	
 	while (1) {
 		if (!wifi_connection()) {
 			esp_wifi_connect();
@@ -1066,7 +1069,7 @@ void ble_wifi_coex_init() {
 
 	internet_event_queue_init(5);
 
-	xTaskCreate(internet_task, "internet_task", 6144, NULL, 0, NULL);
+	xTaskCreate(internet_task, "internet_task", 6044, NULL, 0, NULL);
 
 	/*xTaskCreate(read_server_data_task, "read_server_data_task", 4096,
 	   NULL, 0, NULL);*/
