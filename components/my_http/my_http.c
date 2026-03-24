@@ -20,7 +20,8 @@
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT BIT1
 // #define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
-#define HOST_POST "http://thingsboard.cloud"
+#define HOST_POST "thingsboard.cloud"
+#define HOST_POST_URL "http://thingsboard.cloud"
 #define PORT_POST 80
 
 static const char *TAG = "HTTP";
@@ -60,11 +61,12 @@ esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 void wifi_init_structures(void) {
 	if (own_server_client == NULL) {
 		esp_http_client_config_t own_server_config = {
-			.url = "https://pump.iotex.biz",
+			.url =  "https://pump.iotex.biz/api",
+			//.host = PYTHON_HOST,	  .port = PYTHON_PORT,
+			//.path = "/api",			  
 			.buffer_size = 1024,
-			.buffer_size_tx = 1024,
-			.cert_pem = ca_pem_start,
-			.cert_len = ca_pem_end - ca_pem_start,
+			.buffer_size_tx = 1024,	  .method = HTTP_METHOD_GET,
+			.cert_pem = ca_pem_start, .cert_len = ca_pem_end - ca_pem_start,
 		};
 		own_server_client = esp_http_client_init(&own_server_config);
 
@@ -76,11 +78,11 @@ void wifi_init_structures(void) {
 
 	if (thingsboard_client == NULL) {
 		esp_http_client_config_t thingsboard_config = {
-			.host = HOST_POST,
-			.port = PORT_POST,
+			.host = THINGSBOARD_HOST,
+			.port = THINGSBOARD_PORT,
 			.buffer_size = 1024,
 			.buffer_size_tx = 1024,
-		//	.path = token,
+			.path = token,
 			.method = HTTP_METHOD_POST,
 			.skip_cert_common_name_check = true,
 			.event_handler = _http_event_handler,
@@ -89,6 +91,11 @@ void wifi_init_structures(void) {
 			.user_data = response,
 		};
 		thingsboard_client = esp_http_client_init(&thingsboard_config);
+
+		if (!thingsboard_client) {
+			ESP_LOGE(TAG, "Failed to init thingsboard_client");
+			return;
+		}
 	}
 }
 
@@ -119,10 +126,12 @@ bool http_get_all_server_data(server_data_t *server_data) {
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
 	// char url[128];
-	snprintf(url, URL_BUF_LEN, GET_COMMON_INFO_ORBIC, mac_value, memory_type);
+	snprintf(
+		url, URL_BUF_LEN, GET_COMMON_INFO_ORBIC, mac_value,
+		memory_type); // "pump.iotex.biz/api?mac=%s&type=INIT&memory_type=%d"
 	ESP_LOGI(TAG, "Request URL: %s", url);
 	esp_http_client_set_url(own_server_client, url);
-	esp_http_client_set_method(own_server_client, HTTP_METHOD_GET);
+	// esp_http_client_set_method(own_server_client, HTTP_METHOD_GET);
 
 	/*esp_http_client_config_t config = {.url = url,
 									   .buffer_size = 1024,
@@ -199,7 +208,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	token[sizeof(token) - 1] = '\0';
 	char tmp_url[128];
 
-	snprintf(tmp_url, sizeof(tmp_url), "%s/api/v1/%s", HOST_POST, token);
+	snprintf(tmp_url, sizeof(tmp_url), "%s/api/v1/%s", HOST_POST_URL, token);
 
 	esp_http_client_set_url(thingsboard_client, tmp_url);
 
@@ -341,7 +350,7 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 	}*/
 
 	esp_http_client_set_url(own_server_client, url);
-	esp_http_client_set_method(own_server_client, HTTP_METHOD_GET);
+	// esp_http_client_set_method(own_server_client, HTTP_METHOD_GET);
 
 	if (esp_http_client_open(own_server_client, 0) != ESP_OK) {
 		// esp_http_client_cleanup(own_server_client);
