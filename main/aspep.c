@@ -390,7 +390,7 @@ void mcp_transaction_task(void *arg) {
     //uint8_t rx_buffer[128];
     bool wait_response = true;
     static TickType_t last_tx_time = 0;
-
+	static uint8_t timeout_count = 0;
     ESP_LOGI(LOG_TAG, "Transaction task started");
 
     while (1) {
@@ -412,6 +412,7 @@ void mcp_transaction_task(void *arg) {
                     //rx_type = (uint32_t)(rx_buffer[0] & 0x0F);
                     aspep_packet.rx_data_type = (uint32_t)(aspep_packet.rx_data[0] & 0x0F);
                     wait_response = true;
+                    timeout_count = 0; 
                     ESP_LOGI(LOG_TAG, "Response received: %d bytes", len);
                     /*for (int i = 0; i < len; i++) {
 				        ESP_LOGI(LOG_TAG, "RX[%d] = %02X", i, aspep_packet.rx_data[i]);
@@ -424,13 +425,45 @@ void mcp_transaction_task(void *arg) {
         }
 
 		// Таймаут — не трогаем rx_data, просто сигнализируем что надо переотправить
-		if (!wait_response && (xTaskGetTickCount() - last_tx_time > pdMS_TO_TICKS(750))) {
+		/*if (!wait_response && (xTaskGetTickCount() - last_tx_time > pdMS_TO_TICKS(750))) {
 		    ESP_LOGW(LOG_TAG, "Timeout: retrying...");
 		    aspep_packet.rx_data_length = 0;   // гарантируем пустой rx
 		    aspep_packet.rx_data_type   = 0xFF;
 		    wait_response = true;
 		    aspep_errors++;
-		}
+		}*/
+		// mcp_transaction_task() — добавляем счётчик:
+
+
+if (!wait_response && (xTaskGetTickCount() - last_tx_time > pdMS_TO_TICKS(750))) {
+    ESP_LOGW(LOG_TAG, "Timeout: retrying... (%d)", timeout_count);
+    aspep_packet.rx_data_length = 0;
+    aspep_packet.rx_data_type   = 0xFF;
+    aspep_errors++;
+    timeout_count++;
+
+    if (timeout_count >= 3) {
+        // Принудительный сброс — заставляем начать handshake заново
+        ESP_LOGW(LOG_TAG, "Too many timeouts, resetting to IDLE");
+        aspep_packet.state = ASPEP_IDLE;
+        timeout_count = 0;
+        create_beacon();  // сразу готовим beacon
+    }
+
+    wait_response = true;
+}
+
+// Сбрасываем счётчик при успешном ответе:
+/*if (xQueueReceive(uart_evt_queue, &event, pdMS_TO_TICKS(20))) {
+    if (event.type == UART_DATA) {
+        uint8_t len = uart_read_bytes(...);
+        if (len > 0) {
+            ...
+            wait_response = true;
+            timeout_count = 0;  // ← сброс при успехе
+        }
+    }
+}*/
         vTaskDelay(pdMS_TO_TICKS(50));
     }
 }
@@ -549,9 +582,15 @@ uint8_t mcp_stm_loop(void) {
 		decode_reg_values();
 	    Requested.status = RECEIVED;  // ← сигнализируем что ответ пришёл
         dataProc();
-	} else {
-      ESP_LOGD(LOG_TAG, "UNKNOWN TYPE %d  %s", (int)rx_type,
-               hexstring);
+//	} else {
+//      ESP_LOGD(LOG_TAG, "UNKNOWN TYPE %d  %s", (int)rx_type,
+//               hexstring);
+    } else if (rx_type != 0xFF) {
+        // Реально неизвестный тип — контроллер прислал мусор
+        ESP_LOGW(LOG_TAG, "UNKNOWN TYPE %d, resetting", rx_type);
+        aspep_packet.state = ASPEP_IDLE;
+        create_beacon();
+        return 1;  // не вызываем create_data внизу
     }
     //ESP_LOGI(LOG_TAG, "before create_data: type=%d status=%d fw_pending=%d",
     //     Requested.type, Requested.status, Requested.fw_name_pending);
