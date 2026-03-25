@@ -265,7 +265,7 @@ bool http_send_pump_telemetry(void) {
 									   .method = HTTP_METHOD_GET};
 	*/
 
-	/*esp_http_client_config_t config = {
+	 esp_http_client_config_t config = {
 		.host = HOST_POST,
 		.port = PORT_POST,
 		.buffer_size = 1024,
@@ -279,14 +279,14 @@ bool http_send_pump_telemetry(void) {
 		.user_data = response,
 	};
 
-	esp_http_client_handle_t client = esp_http_client_init(&config);*/
+	esp_http_client_handle_t thingsboard_client = esp_http_client_init(&config); 
 	if (thingsboard_client == NULL) {
 		ESP_LOGE(TAG, "Failed to init http thingsboard_client");
 		return false;
 	}
 
-	esp_http_client_set_header(thingsboard_client, "Content-Type",
-							   "application/json");
+	//esp_http_client_set_header(thingsboard_client, "Content-Type",
+							//   "application/json");
 
 	const size_t len = 256;
 	// char pump_data[256];
