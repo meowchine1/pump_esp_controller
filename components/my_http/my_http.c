@@ -32,38 +32,48 @@ extern const char ca_pem_end[] asm("_binary_ca_pem_end");
 EXT_RAM_BSS_ATTR static char response[RESP_BUF_LEN];
 EXT_RAM_BSS_ATTR static char url[URL_BUF_LEN];
 
-EXT_RAM_BSS_ATTR static esp_http_client_handle_t own_server_client = NULL;
-EXT_RAM_BSS_ATTR static esp_http_client_handle_t thingsboard_client = NULL;
+// EXT_RAM_BSS_ATTR static esp_http_client_handle_t own_server_client = NULL;
+// EXT_RAM_BSS_ATTR static esp_http_client_handle_t thingsboard_client = NULL;
+static esp_err_t _http_event_handler(esp_http_client_event_t *evt)
+{
+    static int offset = 0;
 
-esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
-	switch (evt->event_id) {
-	case HTTP_EVENT_ON_DATA:
-		if (!esp_http_client_is_chunked_response(evt->client)) {
-			char *buffer = (char *)evt->user_data;
+    switch (evt->event_id) {
 
-			// Проверка на выход за пределы буфера
-			int copy_len = evt->data_len;
-			int buffer_len = MAX_HTTP_OUTPUT_BUFFER;
+    case HTTP_EVENT_ON_CONNECTED:
+        offset = 0;
+        break;
 
-			if (copy_len > buffer_len - 1)
-				copy_len = buffer_len - 1;
+    case HTTP_EVENT_ON_DATA:
+        if (!esp_http_client_is_chunked_response(evt->client)) {
+            int copy_len = evt->data_len;
 
-			memcpy(buffer, evt->data, copy_len);
-			buffer[copy_len] = 0; // null-terminate
-		}
-		break;
-	default:
-		break;
-	}
-	return ESP_OK;
+            if (offset + copy_len >= RESP_BUF_LEN)
+                copy_len = RESP_BUF_LEN - offset - 1;
+
+            memcpy(response + offset, evt->data, copy_len);
+            offset += copy_len;
+        }
+        break;
+
+    case HTTP_EVENT_ON_FINISH:
+        response[offset] = '\0';
+        break;
+
+    default:
+        break;
+    }
+
+    return ESP_OK;
 }
+ 
 
-void wifi_init_structures(void) {
+/*//void wifi_init_structures(void) {
 	if (own_server_client == NULL) {
 		esp_http_client_config_t own_server_config = {
 			.url =  "https://pump.iotex.biz/api",
 			//.host = PYTHON_HOST,	  .port = PYTHON_PORT,
-			//.path = "/api",			  
+			//.path = "/api",
 			.buffer_size = 1024,
 			.buffer_size_tx = 1024,	  .method = HTTP_METHOD_GET,
 			.cert_pem = ca_pem_start, .cert_len = ca_pem_end - ca_pem_start,
@@ -74,29 +84,29 @@ void wifi_init_structures(void) {
 			ESP_LOGE(TAG, "Failed to init own_server_client");
 			return;
 		}
-	}
+	}*/
 
-	if (thingsboard_client == NULL) {
-		esp_http_client_config_t thingsboard_config = {
-			.host = THINGSBOARD_HOST,
-			.port = THINGSBOARD_PORT,
-			.buffer_size = 1024,
-			.buffer_size_tx = 1024,
-			.path = token,
-			.method = HTTP_METHOD_POST,
-			.skip_cert_common_name_check = true,
-			.event_handler = _http_event_handler,
-			.cert_pem = ca_pem_start,
-			.cert_len = ca_pem_end - ca_pem_start,
-			.user_data = response,
-		};
-		thingsboard_client = esp_http_client_init(&thingsboard_config);
+if (thingsboard_client == NULL) {
+	esp_http_client_config_t thingsboard_config = {
+		.host = THINGSBOARD_HOST,
+		.port = THINGSBOARD_PORT,
+		.buffer_size = 1024,
+		.buffer_size_tx = 1024,
+		.path = token,
+		.method = HTTP_METHOD_POST,
+		.skip_cert_common_name_check = true,
+		.event_handler = _http_event_handler,
+		.cert_pem = ca_pem_start,
+		.cert_len = ca_pem_end - ca_pem_start,
+		.user_data = response,
+	};
+	thingsboard_client = esp_http_client_init(&thingsboard_config);
 
-		if (!thingsboard_client) {
-			ESP_LOGE(TAG, "Failed to init thingsboard_client");
-			return;
-		}
+	if (!thingsboard_client) {
+		ESP_LOGE(TAG, "Failed to init thingsboard_client");
+		return;
 	}
+}
 }
 
 bool http_get_all_server_data(server_data_t *server_data) {
@@ -130,56 +140,39 @@ bool http_get_all_server_data(server_data_t *server_data) {
 		url, URL_BUF_LEN, GET_COMMON_INFO_ORBIC, mac_value,
 		memory_type); // "pump.iotex.biz/api?mac=%s&type=INIT&memory_type=%d"
 	ESP_LOGI(TAG, "Request URL: %s", url);
-	esp_http_client_set_url(own_server_client, url);
-	// esp_http_client_set_method(own_server_client, HTTP_METHOD_GET);
 
-	/*esp_http_client_config_t config = {.url = url,
-									   .buffer_size = 1024,
-									   .buffer_size_tx = 1024,
-									   .cert_pem = ca_pem_start,
-									   .cert_len = ca_pem_end - ca_pem_start,
-									   .method = HTTP_METHOD_GET};
-	esp_http_client_handle_t client = esp_http_client_init(&config);*/
+	esp_http_client_config_t own_server_config = {
+		.url = url,
+		//.host = PYTHON_HOST,
+		//.port = PYTHON_PORT,
+		//.path = "/api",
+		.buffer_size = 1024,
+		.buffer_size_tx = 1024,
+		.method = HTTP_METHOD_GET,
+		.cert_pem = ca_pem_start,
+		.cert_len = ca_pem_end - ca_pem_start,
+		.event_handler = _http_event_handler,
+		};
+		
+	esp_http_client_handle_t own_server_client = esp_http_client_init(&own_server_config);
+	
 	if (!own_server_client) {
-		ESP_LOGE(TAG, "Failed to init http client");
-		return false;
+			ESP_LOGE(TAG, "Failed to init own_server_client");
+			return false;
+		}
+		
+	esp_err_t err = esp_http_client_perform(own_server_client);
+	
+	if (err == ESP_OK) {
+		ESP_LOGI(TAG, "Response: %s", response);
+	} else {
+		ESP_LOGE(TAG, "HTTP request failed: %s", esp_err_to_name(err));
 	}
-
-	if (esp_http_client_open(own_server_client, 0) != ESP_OK) {
-		ESP_LOGE(TAG, "Failed to open HTTP connection");
-		esp_http_client_close(own_server_client);
-		// esp_http_client_cleanup(own_server_client);
-		return false;
-	}
-
-	int content_length = esp_http_client_fetch_headers(own_server_client);
-	if (content_length <= 0)
-		content_length = 1024;
-
-	// char *response = heap_caps_malloc(content_length + 1,
-	//   MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-	/*if (!response) {
-		ESP_LOGE(TAG, "PSRAM alloc failed, len=%d", content_length);
-		return ESP_ERR_NO_MEM;
-	}*/
-
-	int read_len = esp_http_client_read_response(own_server_client, response,
-												 content_length);
-	if (read_len <= 0) {
-		ESP_LOGE(TAG, "Failed to read response");
-		// esp_http_client_cleanup(own_server_client);
-		esp_http_client_close(own_server_client);
-		return false;
-	}
-	response[read_len] = '\0';
-
-	ESP_LOGI(TAG, "response: %s", (char *)response);
+	esp_http_client_cleanup(own_server_client);
 
 	cJSON *root = cJSON_Parse(response);
 	if (!root) {
 		ESP_LOGE(TAG, "JSON parse failed");
-		// esp_http_client_cleanup(own_server_client);
-		esp_http_client_close(own_server_client);
 		return false;
 	}
 
@@ -208,9 +201,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	token[sizeof(token) - 1] = '\0';
 	char tmp_url[128];
 
-	snprintf(tmp_url, sizeof(tmp_url), "%s/api/v1/%s", HOST_POST_URL, token);
-
-	esp_http_client_set_url(thingsboard_client, tmp_url);
+	snprintf(tmp_url, sizeof(tmp_url), "%s/api/v1/%s", HOST_POST_URL, token); 
 
 	cJSON *utc_item = cJSON_GetObjectItem(root, "utc");
 	if (utc_item && cJSON_IsNumber(utc_item)) {
@@ -255,14 +246,8 @@ bool http_get_all_server_data(server_data_t *server_data) {
 			server_data->cred_count++;
 		}
 	}
-
 	server_data->valid = true;
-
 	cJSON_Delete(root);
-	// heap_caps_free(response);
-	esp_http_client_close(own_server_client);
-	// url = NULL;
-	// esp_http_client_cleanup(own_server_client);
 	return true;
 }
 

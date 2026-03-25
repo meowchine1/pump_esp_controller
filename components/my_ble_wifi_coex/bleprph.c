@@ -117,9 +117,7 @@ volatile bool lte_connected_flag  = false;
 #define wifi_connection() (wifi_connected_flag)
 #define lte_connection()  (lte_connected_flag)
 // постоянная проверка подключения к wifi why does it need
-void wifi_init_task(void *pvParameters) {
-	
-	wifi_init_structures();
+void wifi_init_task(void *pvParameters) { 
 	
 	while (1) {
 		if (!wifi_connection()) {
@@ -154,6 +152,7 @@ bool reconnect_lte(void) {
 }
 
 void switch_to_availiable_wifi(void *args) {
+	wifi_init_structures();
 	int retries = 10;
 	bool ret = false;
 
