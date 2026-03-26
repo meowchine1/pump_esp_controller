@@ -21,5 +21,4 @@ bool http_get_all_server_data(server_data_t *server_data);
 bool http_send_pump_telemetry(void);
 bool download_firmware_to_spiffs(void);
 bool esp_wifi_check_server_updates(bool *ota_state);
-void wifi_init_structures();
 #endif /* COMPONENTS_MY_HTTP_MY_HTTP_H_ */

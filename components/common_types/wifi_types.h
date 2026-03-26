@@ -19,6 +19,7 @@ extern "C" {
 // #define MAX_PASSWORD_LEN 256
 #define MAX_WIFI 3
 #define URL_BUF_LEN 256
+#define PATH_BUF_LEN 256
 #define RESP_BUF_LEN 512
 #define CTBUF_LEN 32
 
@@ -26,19 +27,21 @@ extern "C" {
 #define BASE_URL_NOT_HTTPS "http://pump.iotex.biz"
 #define BASE_URL "https://pump.iotex.biz"
 
-#define DOWNLOAD_FIRMWARE_ORBIC "https://pump.iotex.biz/api/download_firmware?mac=%s"
+#define DOWNLOAD_FIRMWARE_ORBIC "/api/download_firmware?mac=%s"
 
 #define GET_OTA_STATUS_WALTER "/api?mac=%s&type=OTA"
 #define GET_COMMON_INFO_WALTER "/api?mac=%s&type=INIT&memory_type=%d"
 
-#define GET_OTA_STATUS_ORBIC "https://pump.iotex.biz/api?mac=%s&type=OTA"
-#define GET_COMMON_INFO_ORBIC "https://pump.iotex.biz/api?mac=%s&type=INIT&memory_type=%d"
+#define GET_OTA_STATUS_ORBIC "/api?mac=%s&type=OTA"
+#define GET_COMMON_INFO_ORBIC "/api?mac=%s&type=INIT&memory_type=%d"
 
 // for walter configuration
 #define PYTHON_HOST "pump.iotex.biz"
 #define PYTHON_PORT 8000
 #define THINGSBOARD_HOST "thingsboard.cloud"
 #define THINGSBOARD_PORT 80
+
+#define PUMP_DATA_LEN 256
 
 #define MAX_SSID_LEN 32
 #define MAX_PASSWORD_LEN 16
