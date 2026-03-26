@@ -190,3 +190,8 @@ __weak void btnUpdInfo_pressed(lv_event_t * e)
 {
 	// Your code here
 }
+
+__weak void ui_Charts_screen_init(lv_event_t * e)
+{
+	// Your code here
+}

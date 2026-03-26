@@ -1,7 +1,6 @@
 screens/ui_screenPump.c
 screens/ui_screenCalib.c
 screens/ui_ScreenWiFi.c
-screens/ui_Charts.c
 screens/ui_AccessSetting.c
 ui.c
 components/ui_comp_hook.c
@@ -14,6 +13,7 @@ images/ui_img_piston_tim_b_png.c
 images/ui_img_icn_settings_png.c
 images/ui_img_icn_wifi_png.c
 images/ui_img_thingsboard_32_png.c
+images/ui_img_charts_32_png.c
 images/ui_img_dig0_png.c
 images/ui_img_dig1_png.c
 images/ui_img_dig2_png.c
