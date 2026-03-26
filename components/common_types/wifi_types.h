@@ -26,14 +26,14 @@ extern "C" {
 #define MAX_HTTP_OUTPUT_BUFFER 2048
 #define BASE_URL_NOT_HTTPS "http://pump.iotex.biz"
 #define BASE_URL "https://pump.iotex.biz"
-
-#define DOWNLOAD_FIRMWARE_ORBIC "/api/download_firmware?mac=%s"
-
+ 
 #define GET_OTA_STATUS_WALTER "/api?mac=%s&type=OTA"
 #define GET_COMMON_INFO_WALTER "/api?mac=%s&type=INIT&memory_type=%d"
 
-#define GET_OTA_STATUS_ORBIC "/api?mac=%s&type=OTA"
-#define GET_COMMON_INFO_ORBIC "/api?mac=%s&type=INIT&memory_type=%d"
+#define GET_OTA_STATUS_ORBIC "https://pump.iotex.biz/api?mac=%s&type=OTA"
+#define GET_COMMON_INFO_ORBIC "https://pump.iotex.biz/api?mac=%s&type=INIT&memory_type=%d"
+#define DOWNLOAD_FIRMWARE_ORBIC "https://pump.iotex.biz/api/download_firmware?mac=%s"
+#define POST_PUMP_THINGSBOARD "https://thingsboard.cloud/api/v1/%s/telemetry"
 
 // for walter configuration
 #define PYTHON_HOST "pump.iotex.biz"

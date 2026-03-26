@@ -12,11 +12,11 @@
 #include <string.h>
 
 #include "cJSON.h"
+#include "esp_https_ota.h"
 #include "esp_mac.h"
 #include "esp_spiffs.h"
 #include "logger.h"
 #include "mbedtls/sha256.h"
-#include "esp_https_ota.h"
 
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT BIT1
@@ -95,15 +95,15 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
-	// char path[128];
-	snprintf(path, 128, GET_COMMON_INFO_ORBIC, mac_value, memory_type);
+	snprintf(url, sizeof(url), GET_COMMON_INFO_ORBIC, mac_value, memory_type);
+	// snprintf(path, 128, GET_COMMON_INFO_ORBIC, mac_value, memory_type);
 	ESP_LOGI(TAG, "Request URL: %s", url);
 
 	esp_http_client_config_t own_server_config = {
-		//.url = url,
-		.host = PYTHON_HOST,
-		.port = PYTHON_PORT,
-		.path = path,
+		.url = url,
+		//.host = PYTHON_HOST,
+		//.port = PYTHON_PORT,
+		//.path = path,
 		.buffer_size = 1024,
 		.buffer_size_tx = 1024,
 		.method = HTTP_METHOD_GET,
@@ -220,14 +220,16 @@ bool http_send_pump_telemetry(void) {
 		ESP_LOGI(TAG, "no records");
 		return false;
 	}
-	ESP_LOGI(TAG, " get record %s", pump_data);
+	ESP_LOGI(TAG, "get record %s", pump_data);
 
 	bool ret = false;
-	// char path[128];
-	snprintf(path, sizeof(path), "/api/v1/%s", token);
+
+	snprintf(url, sizeof(url), POST_PUMP_THINGSBOARD, token);
+	// snprintf(path, sizeof(path), "/api/v1/%s", token);
 	esp_http_client_config_t config = {
-		.host = THINGSBOARD_HOST,
-		.port = THINGSBOARD_PORT,
+		.url = url,
+		//.host = THINGSBOARD_HOST,
+		//.port = THINGSBOARD_PORT,
 		.buffer_size = 1024,
 		.buffer_size_tx = 1024,
 		.path = path, // token,
@@ -267,13 +269,13 @@ bool http_send_pump_telemetry(void) {
 
 bool esp_wifi_check_server_updates(bool *ota_state) {
 
-	snprintf(path, URL_BUF_LEN, GET_OTA_STATUS_ORBIC, mac_value);
+	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_ORBIC, mac_value);
 
 	esp_http_client_config_t config = {
-		//.url = url,
-		.host = PYTHON_HOST,
-		.port = PYTHON_PORT,
-		.path = path,
+		.url = url,
+		//.host = PYTHON_HOST,
+		//.port = PYTHON_PORT,
+		//.path = path,
 		.method = HTTP_METHOD_GET,
 		.cert_pem = ca_pem_start,
 		.cert_len = ca_pem_end - ca_pem_start,
@@ -286,7 +288,7 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 		ESP_LOGE(TAG, "Failed to init http own_server_client");
 		return false;
 	}
-	
+
 	esp_err_t err = esp_http_client_perform(own_server_client);
 	if (err == ESP_OK) {
 		ESP_LOGI(TAG, "Response: %s", response);
@@ -322,7 +324,7 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 	}
 
 	response[read] = '\0';*/
- 
+
 	cJSON *root = cJSON_Parse(response);
 	if (!root) {
 		return false;
@@ -330,24 +332,24 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 
 	cJSON *upd = cJSON_GetObjectItem(root, "updates");
 	if (!upd || !cJSON_IsBool(upd)) {
-		cJSON_Delete(root); 
+		cJSON_Delete(root);
 		return false;
 	}
 	*ota_state = cJSON_IsTrue(upd);
-	cJSON_Delete(root); 
+	cJSON_Delete(root);
 	return true;
 }
-
 
 bool download_firmware_to_spiffs(void) {
 
 	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value);
 
 	esp_http_client_config_t http_cfg = {
-		//.url = url, // BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
-		.host = PYTHON_HOST,
-		.port = PYTHON_PORT,
-		.path = path,
+		.url = url, 
+		// BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
+		//.host = PYTHON_HOST,
+		//.port = PYTHON_PORT,
+		//.path = path,
 		//.timeout_ms = 8000,
 		// .method = HTTP_METHOD_GET,
 		.cert_pem = ca_pem_start};
