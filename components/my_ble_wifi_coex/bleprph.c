@@ -53,7 +53,7 @@
 #include "my_nvs_rename.h"
 
 #include "..\..\main\disp_proc.h"
-
+#include "..\..\main\ui\ui.h"
 #include "lvgl.h"
 // #include "ui_events.h"
 
@@ -100,6 +100,7 @@ wifi_cred_t *find_matching_wifi(wifi_ap_record_t *wifi_list, uint16_t ap_count);
 // esp_err_t connect_to_wifi(const char *ssid, const char *password);
 void wifi_scan(wifi_ap_record_t *wifi_list, uint16_t *ap_count);
 void wifi_connect(void);
+void show_server_info(void);
 // esp_err_t get_password_by_ssid(const char *ssid, char *password_out);
 // void tets_nvs(void);
 void wifi_init_sta(void);
@@ -952,8 +953,8 @@ void internet_task(void *args) {
 				//print_all_pump_records();
 				
 				//ESP_LOGI(TAG, "==================== END PRINT PUMP LOG ====================");
-			
-				
+				show_server_info();
+					
 				break;
 
 			case INTERNET_STATE_CHECK_SERVER_UPDATES:
@@ -1073,3 +1074,15 @@ void ble_wifi_coex_init() {
 }
 
 bool get_valid_battery_flag(void) { return server_data.valid_battery; }
+
+extern uint32_t DALLASKEY;
+void show_server_info(void) {
+    lv_label_set_text_fmt(ui_GeneralInfo,
+        "Name: %s\nSN: %s\nLoc: %s\nMAC: %s\nValid: %s\nBatt: %08X %s",
+        server_data.pumpname,
+        server_data.sernum,
+        server_data.location,
+        server_data.mac_val,
+        server_data.valid ? "OK" : "FAIL",
+        (int)DALLASKEY, server_data.valid_battery ? "OK" : "FAIL");
+}
