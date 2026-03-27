@@ -20,14 +20,21 @@
 LVGL, чтобы избежать конфликтов при отрисовке.
  */
 
+#include "esp_log.h"
 #include "lvgl.h"
 #include <stdlib.h>
+#include "ui.h"
+#include "ui_events.h"
+#include "pump_data.h"
+extern volatile UiData_t ui_data;
 
 /* --- Конфигурация --- */
-#define CHART_POINTS 800 // 20 секунд при 40 Гц (или 200 сек при 4 Гц)
+#define CHART_POINTS 80 // 20 секунд при 40 Гц (или 200 сек при 4 Гц)
 #define UPDATE_PERIOD_MS 250 // 4 раза в секунду (измените на 25 для 40 Гц)
-#define CHART_WIDTH 700
-#define CHART_HEIGHT 400
+#define CHART_WIDTH 800
+#define CHART_HEIGHT 356
+
+static const char *TAG = "Charts";
 
 /* --- Приватные переменные --- */
 static lv_obj_t *ui_Charts_screen = NULL;
@@ -44,10 +51,10 @@ extern lv_obj_t *ui_Home_screen;
  * Замените содержимое на чтение из ваших глобальных переменных или сенсоров.
  */
 static void get_sensor_data(int32_t *out_values) {
-	out_values[0] = rand() % 100;
-	out_values[1] = rand() % 80 + 10;
-	out_values[2] = rand() % 60 + 20;
-	out_values[3] = rand() % 40 + 30;
+	out_values[0] = ui_data.power / 100; //rand() % 100;
+	out_values[1] = ui_data.pressure_psi / 100 ; //rand() % 80 + 10;
+	out_values[2] = ui_data.flow_in * 10; //rand() % 60 + 20;
+	out_values[3] = ui_data.speed_rpm / 100; //rand() % 40 + 30;
 }
 
 /**
@@ -80,7 +87,7 @@ static void ui_go_home_handler(lv_event_t *e) {
 		// 2. Переходим на домашний экран.
 		// Параметр 'true' в конце удалит ui_Charts_screen и все его дочерние
 		// объекты (график)
-		lv_scr_load_anim(ui_Home_screen, LV_SCR_LOAD_ANIM_FADE_ON, 300, 0,
+		lv_scr_load_anim(uic_screenPump, LV_SCR_LOAD_ANIM_FADE_ON, 300, 0,
 						 true);
 
 		// 3. Обнуляем указатели
@@ -92,12 +99,22 @@ static void ui_go_home_handler(lv_event_t *e) {
 /**
  * ГЛАВНАЯ ФУНКЦИЯ: Создание экрана графиков
  */
-void ui_Charts_init(void) {
+void create_charts_screen_async(void *arg) {
+	ESP_LOGD(TAG, "Charts Screen");
 	// 1. Создаем объект экрана
 	ui_Charts_screen = lv_obj_create(NULL);
-
+    ESP_LOGD(TAG, "Screen created: %p", ui_Charts_screen);
+    if (ui_Charts_screen == NULL) {
+        ESP_LOGE(TAG, "Failed to create screen!");
+        return;
+    }
 	// 2. Создаем график
 	main_chart = lv_chart_create(ui_Charts_screen);
+	ESP_LOGD(TAG, "Chart created: %p", main_chart);
+    if (main_chart == NULL) {
+        ESP_LOGE(TAG, "Failed to create chart!");
+        return;
+    }
 	lv_obj_set_size(main_chart, CHART_WIDTH, CHART_HEIGHT);
 	lv_obj_center(main_chart);
 
@@ -140,5 +157,25 @@ void ui_Charts_init(void) {
 	chart_timer = lv_timer_create(chart_update_cb, UPDATE_PERIOD_MS, NULL);
 
 	// 7. Анимация перехода на новый экран
-	lv_scr_load_anim(ui_Charts_screen, LV_SCR_LOAD_ANIM_FADE_ON, 300, 0, false);
+	ESP_LOGI(TAG, "Before lv_scr_load_anim, current screen: %p", lv_scr_act());
+    //lv_scr_load_anim(ui_Charts_screen, LV_SCR_LOAD_ANIM_FADE_ON, 300, 0, false);
+
+    // Попробуй сначала без анимации:
+    lv_scr_load(ui_Charts_screen);  // вместо lv_scr_load_anim
+    
+    ESP_LOGI(TAG, "After lv_scr_load, active screen: %p", lv_scr_act());
 }
+
+void ui_Charts_screen_init(lv_event_t *e) {
+	    if (ui_Charts_screen != NULL) {
+        ESP_LOGW(TAG, "Already open");
+        lv_scr_load_anim(ui_Charts_screen, LV_SCR_LOAD_ANIM_FADE_ON, 300, 0, false);
+        return;
+    }
+    ESP_LOGI(TAG, "init called, scheduling async");
+    if (ui_Charts_screen != NULL) {
+        ESP_LOGW(TAG, "already exists, skipping");
+        return;
+    }
+    lv_async_call(create_charts_screen_async, NULL);
+    ESP_LOGI(TAG, "async scheduled");}
