@@ -130,7 +130,7 @@ void ui_event_ImgButtonCharts(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
 
-    if(event_code == LV_EVENT_CLICKED) {
+    if(event_code == LV_EVENT_PRESSED) {
         ui_Charts_screen_init(e);
     }
 }

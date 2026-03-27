@@ -16,8 +16,6 @@ extern void ui_ScreenWiFi_screen_destroy(void);
 extern lv_obj_t * ui_ScreenWiFi;
 extern void ui_event_btnScreenMain2(lv_event_t * e);
 extern lv_obj_t * ui_btnScreenMain2;
-extern lv_obj_t * ui_Keyboard1;
-extern lv_obj_t * ui_TextAreaWiFiList;
 extern lv_obj_t * ui_LabelWiFiList;
 extern lv_obj_t * ui_btnScrollWiFi;
 // CUSTOM VARIABLES
