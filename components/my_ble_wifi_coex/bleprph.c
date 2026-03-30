@@ -114,8 +114,26 @@ static int s_retry_num = 0;
 EXT_RAM_BSS_ATTR static server_data_t server_data;
 volatile bool wifi_connected_flag = false;
 volatile bool lte_connected_flag = false;
-#define wifi_connection() (wifi_connected_flag)
-#define lte_connection() (lte_connected_flag)
+
+#include "esp_heap_caps.h"//------------- Для JSON и PSRAM -----------------
+#include "cJSON.h"
+
+// Обертки для cJSON, чтобы он использовал внешнюю память
+void *cJSON_Internal_malloc(size_t size) {
+    return heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+}
+
+void cJSON_Internal_free(void *ptr) {
+    heap_caps_free(ptr);
+}
+
+void setup_cjson_psram() {
+    cJSON_Hooks hooks;
+    hooks.malloc_fn = cJSON_Internal_malloc;
+    hooks.free_fn = cJSON_Internal_free;
+    cJSON_InitHooks(&hooks);
+}                     // END ------------- Для JSON и PSRAM -----------------
+
 // постоянная проверка подключения к wifi why does it need
 void wifi_init_task(void *pvParameters) {
 
@@ -265,7 +283,7 @@ void wifi_init_sta(void) {
 	ESP_ERROR_CHECK(esp_wifi_start());
 	// Оптимизация параметров радио для устойчивой работы с BLE
 	esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
-	esp_wifi_set_max_tx_power(40);
+	esp_wifi_set_max_tx_power(60);
 	esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW_HT20);
 
 	ESP_LOGI(TAG, "wifi_init_sta finished.");

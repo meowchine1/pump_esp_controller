@@ -63,6 +63,7 @@
 // #define fwef CONFIG_LV_HOR_RES_MAX
 #define TAG_LVGL "LVGL"
 #define show_usage_memory 0
+extern void setup_cjson_psram(void);
 // extern request_status_t Requested;
 
 #if CONFIG_SPIRAM_MODE_QUAD // плата WALTER с QSPI PSRAM
@@ -169,6 +170,7 @@ void app_main() {
 	init_timezone_texas_central();
 	my_gpio_init();
 	calib_init();
+	setup_cjson_psram();
 	// response_sem = xSemaphoreCreateBinary();
 #if show_usage_memory
 	ESP_LOGI(TAG, "before ble Free HEAP: %u", esp_get_free_heap_size());
