@@ -32,7 +32,7 @@ extern const char ca_pem_start[] asm("_binary_ca_pem_start");
 extern const char ca_pem_end[] asm("_binary_ca_pem_end");
 EXT_RAM_BSS_ATTR static char response[RESP_BUF_LEN];
 EXT_RAM_BSS_ATTR static char url[URL_BUF_LEN];
-EXT_RAM_BSS_ATTR static char path[PATH_BUF_LEN];
+//EXT_RAM_BSS_ATTR static char path[PATH_BUF_LEN];
 
 // EXT_RAM_BSS_ATTR static esp_http_client_handle_t own_server_client = NULL;
 // EXT_RAM_BSS_ATTR static esp_http_client_handle_t thingsboard_client = NULL;
@@ -90,7 +90,7 @@ bool http_get_all_server_data(server_data_t *server_data) {
 #else
 	uint8_t memory_type = 1;
 #endif
-
+//char url[URL_BUF_LEN] = {0};
 	// Преобразуем MAC в строку "XX:XX:XX:XX:XX:XX" + \0
 	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
@@ -101,6 +101,8 @@ bool http_get_all_server_data(server_data_t *server_data) {
 
 	esp_http_client_config_t own_server_config = {
 		.url = url,
+		//.host = "pump.iotex.biz",
+		//.path = "/api?mac=30:ED:A0:31:25:64&type=INIT&memory_type=1",
 		//.host = PYTHON_HOST,
 		//.port = PYTHON_PORT,
 		//.path = path,
@@ -223,7 +225,7 @@ bool http_send_pump_telemetry(void) {
 	ESP_LOGI(TAG, "get record %s", pump_data);
 
 	bool ret = false;
-
+//char url[URL_BUF_LEN] = {0};
 	snprintf(url, sizeof(url), POST_PUMP_THINGSBOARD, token);
 	// snprintf(path, sizeof(path), "/api/v1/%s", token);
 	esp_http_client_config_t config = {
@@ -232,7 +234,7 @@ bool http_send_pump_telemetry(void) {
 		//.port = THINGSBOARD_PORT,
 		.buffer_size = 1024,
 		.buffer_size_tx = 1024,
-		.path = path, // token,
+		//.path = path, // token,
 		.method = HTTP_METHOD_POST,
 		.skip_cert_common_name_check = true,
 		.event_handler = _http_event_handler,
@@ -268,7 +270,7 @@ bool http_send_pump_telemetry(void) {
 }
 
 bool esp_wifi_check_server_updates(bool *ota_state) {
-
+//char url[URL_BUF_LEN] = {0};
 	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_ORBIC, mac_value);
 
 	esp_http_client_config_t config = {
@@ -341,11 +343,11 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 }
 
 bool download_firmware_to_spiffs(void) {
-
+//char url[URL_BUF_LEN] = {0};
 	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value);
 
 	esp_http_client_config_t http_cfg = {
-		.url = url, 
+		.url = url,
 		// BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
 		//.host = PYTHON_HOST,
 		//.port = PYTHON_PORT,
