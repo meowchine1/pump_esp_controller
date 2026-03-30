@@ -67,8 +67,19 @@ static esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 
 	return ESP_OK;
 }
+	#include "lwip/netdb.h" // ------- test
 
 bool http_get_all_server_data(server_data_t *server_data) {
+
+struct addrinfo hints = { .ai_family = AF_INET, .ai_socktype = SOCK_STREAM };
+struct addrinfo *res;// ------- test
+int er = getaddrinfo("pump.iotex.biz", "443", &hints, &res);
+if (er != 0) {
+    ESP_LOGE("DNS_TEST", "DNS lookup failed err=%d", er);
+} else {
+    ESP_LOGI("DNS_TEST", "DNS lookup success!");
+    freeaddrinfo(res);
+}// END ------- test
 
 	if (!server_data) {
 		ESP_LOGE(TAG, "server_data is NULL");
