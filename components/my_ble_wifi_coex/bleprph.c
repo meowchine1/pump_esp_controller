@@ -248,7 +248,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 		if (!got_server_data) {
 			BaseType_t xReturned = xTaskCreate(switch_to_availiable_wifi,
 											   "switch_to_availiable_wifi_task",
-											   6144, NULL, 5, NULL);
+											   4096, NULL, 5, NULL);
 			if (xReturned != pdPASS) {
 				ESP_LOGE(TAG, "Failed to create switch_to_availiable_wifi");
 			}
