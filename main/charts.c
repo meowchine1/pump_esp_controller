@@ -51,10 +51,10 @@ extern lv_obj_t *ui_Home_screen;
  * Замените содержимое на чтение из ваших глобальных переменных или сенсоров.
  */
 static void get_sensor_data(int32_t *out_values) {
-	out_values[0] = ui_data.power / 100; //rand() % 100;
-	out_values[1] = ui_data.pressure_psi / 100 ; //rand() % 80 + 10;
-	out_values[2] = ui_data.flow_in * 10; //rand() % 60 + 20;
-	out_values[3] = ui_data.speed_rpm / 100; //rand() % 40 + 30;
+	out_values[0] = ui_data.power / 100;
+	out_values[1] = ui_data.pressure_psi / 100;
+	out_values[2] = ui_data.flow_in * 10;
+	out_values[3] = ui_data.speed_rpm / 100;
 }
 
 /**
@@ -97,10 +97,33 @@ static void ui_go_home_handler(lv_event_t *e) {
 }
 
 /**
+ * Вспомогательная функция: создаёт один элемент легенды (цветной маркер + текст).
+ * parent      — родительский контейнер
+ * color       — цвет маркера (совпадает с цветом серии)
+ * label_text  — название канала
+ */
+static void create_legend_item(lv_obj_t *parent, lv_color_t color,
+                               const char *label_text) {
+    /* Маленький цветной прямоугольник-маркер */
+    lv_obj_t *marker = lv_obj_create(parent);
+    lv_obj_set_size(marker, 16, 16);
+    lv_obj_set_style_bg_color(marker, color, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(marker, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_border_width(marker, 0, LV_PART_MAIN);
+    lv_obj_set_style_radius(marker, 3, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(marker, 0, LV_PART_MAIN);
+
+    /* Текстовая подпись */
+    lv_obj_t *lbl = lv_label_create(parent);
+    lv_label_set_text(lbl, label_text);
+}
+
+/**
  * ГЛАВНАЯ ФУНКЦИЯ: Создание экрана графиков
  */
 void create_charts_screen_async(void *arg) {
 	ESP_LOGD(TAG, "Charts Screen");
+
 	// 1. Создаем объект экрана
 	ui_Charts_screen = lv_obj_create(NULL);
     ESP_LOGD(TAG, "Screen created: %p", ui_Charts_screen);
@@ -108,6 +131,7 @@ void create_charts_screen_async(void *arg) {
         ESP_LOGE(TAG, "Failed to create screen!");
         return;
     }
+
 	// 2. Создаем график
 	main_chart = lv_chart_create(ui_Charts_screen);
 	ESP_LOGD(TAG, "Chart created: %p", main_chart);
@@ -153,16 +177,44 @@ void create_charts_screen_async(void *arg) {
 
 	lv_obj_add_event_cb(btn_back, ui_go_home_handler, LV_EVENT_CLICKED, NULL);
 
-	// 6. Запуск таймера обновления
+	// 6. Легенда — горизонтальный flexbox-контейнер правее кнопки «Home»
+    //    Элементы: [■ Power] [■ Pressure] [■ Flow] [■ Speed]
+    lv_obj_t *legend = lv_obj_create(ui_Charts_screen);
+
+    /* Прозрачный фон, без рамки, без внутренних отступов */
+    lv_obj_set_style_bg_opa(legend, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_border_width(legend, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(legend, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(legend, 8, LV_PART_MAIN);  /* зазор между колонками */
+
+    /* Горизонтальный flex-layout: маркер и текст чередуются */
+    lv_obj_set_layout(legend, LV_LAYOUT_FLEX);
+    lv_obj_set_flex_flow(legend, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(legend, LV_FLEX_ALIGN_START,
+                          LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    /* Высота совпадает с кнопкой, ширина — по содержимому */
+    lv_obj_set_height(legend, 50);
+    lv_obj_set_width(legend, LV_SIZE_CONTENT);
+
+    /* Позиционируем сразу правее кнопки "Home" (10 + 100 + 10 = 120) */
+    lv_obj_align(legend, LV_ALIGN_TOP_LEFT, 120, 10);
+
+    /* Добавляем 4 пары маркер+текст */
+    create_legend_item(legend, lv_palette_main(LV_PALETTE_RED),    "Power");
+    create_legend_item(legend, lv_palette_main(LV_PALETTE_BLUE),   "Pressure");
+    create_legend_item(legend, lv_palette_main(LV_PALETTE_GREEN),  "Flow");
+    create_legend_item(legend, lv_palette_main(LV_PALETTE_ORANGE), "Speed");
+
+	// 7. Запуск таймера обновления
 	chart_timer = lv_timer_create(chart_update_cb, UPDATE_PERIOD_MS, NULL);
 
-	// 7. Анимация перехода на новый экран
+	// 8. Анимация перехода на новый экран
 	ESP_LOGI(TAG, "Before lv_scr_load_anim, current screen: %p", lv_scr_act());
-    //lv_scr_load_anim(ui_Charts_screen, LV_SCR_LOAD_ANIM_FADE_ON, 300, 0, false);
 
     // Попробуй сначала без анимации:
     lv_scr_load(ui_Charts_screen);  // вместо lv_scr_load_anim
-    
+
     ESP_LOGI(TAG, "After lv_scr_load, active screen: %p", lv_scr_act());
 }
 
@@ -178,4 +230,5 @@ void ui_Charts_screen_init(lv_event_t *e) {
         return;
     }
     lv_async_call(create_charts_screen_async, NULL);
-    ESP_LOGI(TAG, "async scheduled");}
+    ESP_LOGI(TAG, "async scheduled");
+}
