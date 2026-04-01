@@ -32,7 +32,7 @@ extern const char ca_pem_start[] asm("_binary_ca_pem_start");
 extern const char ca_pem_end[] asm("_binary_ca_pem_end");
 EXT_RAM_BSS_ATTR static char response[RESP_BUF_LEN];
 EXT_RAM_BSS_ATTR static char url[URL_BUF_LEN];
-//EXT_RAM_BSS_ATTR static char path[PATH_BUF_LEN];
+// EXT_RAM_BSS_ATTR static char path[PATH_BUF_LEN];
 
 // EXT_RAM_BSS_ATTR static esp_http_client_handle_t own_server_client = NULL;
 // EXT_RAM_BSS_ATTR static esp_http_client_handle_t thingsboard_client = NULL;
@@ -67,20 +67,47 @@ static esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 
 	return ESP_OK;
 }
-	#include "lwip/netdb.h" // ------- test
+#include "lwip/netdb.h" // ------- test
 
 bool http_get_all_server_data(server_data_t *server_data) {
+	 
 
-struct addrinfo hints = { .ai_family = AF_INET, .ai_socktype = SOCK_STREAM };
-struct addrinfo *res;// ------- test
-int er = getaddrinfo("pump.iotex.biz", "443", &hints, &res);
-if (er != 0) {
-    ESP_LOGE("DNS_TEST", "DNS lookup failed err=%d", er);
-} else {
-    ESP_LOGI("DNS_TEST", "DNS lookup success!");
-    freeaddrinfo(res);
-}// END ------- test
+	/*struct addrinfo hints = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM};
+	struct addrinfo *res; // ------- test
+	int er = getaddrinfo("pump.iotex.biz", "443", &hints, &res);
+	if (er != 0) {
+		ESP_LOGE("DNS_TEST", "DNS lookup failed err=%d", er);
 
+		esp_netif_dns_info_t dns;
+		dns.ip.u_addr.ip4.addr = ipaddr_addr("8.8.8.8");
+		dns.ip.type = IPADDR_TYPE_V4;
+
+		esp_netif_set_dns_info(netif, ESP_NETIF_DNS_MAIN, &dns);
+
+	} else {
+		ESP_LOGI("DNS_TEST", "DNS lookup success!");
+		freeaddrinfo(res);
+	} // END ------- test
+*/
+
+
+	// Получаем Wi-Fi STA netif
+    esp_netif_t *netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+    if (!netif) {
+        ESP_LOGE("DNS_TEST", "Failed to get Wi-Fi STA netif");
+        return false;
+    }
+
+    // Жёстко задаём DNS 8.8.8.8
+    esp_netif_dns_info_t dns;
+    dns.ip.u_addr.ip4.addr = ipaddr_addr("8.8.8.8");
+    dns.ip.type = IPADDR_TYPE_V4;
+    esp_err_t ret = esp_netif_set_dns_info(netif, ESP_NETIF_DNS_MAIN, &dns);
+    if (ret != ESP_OK) {
+        ESP_LOGE("DNS_TEST", "Failed to set DNS: %d", ret);
+        return false;
+    }
+    ESP_LOGI("DNS_TEST", "DNS set to 8.8.8.8");
 	if (!server_data) {
 		ESP_LOGE(TAG, "server_data is NULL");
 		return false;
@@ -101,8 +128,8 @@ if (er != 0) {
 #else
 	uint8_t memory_type = 1;
 #endif
-//char url[URL_BUF_LEN] = {0};
-	// Преобразуем MAC в строку "XX:XX:XX:XX:XX:XX" + \0
+	// char url[URL_BUF_LEN] = {0};
+	//  Преобразуем MAC в строку "XX:XX:XX:XX:XX:XX" + \0
 	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
@@ -236,7 +263,7 @@ bool http_send_pump_telemetry(void) {
 	ESP_LOGI(TAG, "get record %s", pump_data);
 
 	bool ret = false;
-//char url[URL_BUF_LEN] = {0};
+	// char url[URL_BUF_LEN] = {0};
 	snprintf(url, sizeof(url), POST_PUMP_THINGSBOARD, token);
 	// snprintf(path, sizeof(path), "/api/v1/%s", token);
 	esp_http_client_config_t config = {
@@ -281,7 +308,7 @@ bool http_send_pump_telemetry(void) {
 }
 
 bool esp_wifi_check_server_updates(bool *ota_state) {
-//char url[URL_BUF_LEN] = {0};
+	// char url[URL_BUF_LEN] = {0};
 	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_ORBIC, mac_value);
 
 	esp_http_client_config_t config = {
@@ -354,7 +381,7 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 }
 
 bool download_firmware_to_spiffs(void) {
-//char url[URL_BUF_LEN] = {0};
+	// char url[URL_BUF_LEN] = {0};
 	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value);
 
 	esp_http_client_config_t http_cfg = {

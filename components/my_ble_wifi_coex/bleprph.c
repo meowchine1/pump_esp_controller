@@ -924,7 +924,7 @@ extern esp_err_t logger_increase_send_record_index();
 extern bool exist_unsended_records(void);
 bool block_telemetry = false;
 void internet_task(void *args) {
-	vTaskDelay(pdMS_TO_TICKS(1000));
+	//vTaskDelay(pdMS_TO_TICKS(1000));
 
 	bool ota_state = false;
 	int8_t timeout;
