@@ -138,16 +138,16 @@ void setup_cjson_psram() {
 void wifi_init_task(void *pvParameters) {
 
 	while (1) {
-		if (!wifi_connection()) {
+		/*if (!wifi_connection()) {
 			esp_wifi_connect();
-		}
+		}*/
 
-		/*EventBits_t bits =
+		 EventBits_t bits =
 			xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
 								pdTRUE, pdMS_TO_TICKS(10000));
 		if (!(bits & WIFI_CONNECTED_BIT)) {
 			esp_wifi_connect();
-		}*/
+		} 
 		vTaskDelay(5000);
 	}
 }
@@ -935,6 +935,13 @@ void internet_task(void *args) {
 
 	xTaskCreate(read_server_data_task, "read_server_data_task", 4096, NULL, 0,
 				NULL);
+	
+	while(token[0] == '\0'){
+		ESP_LOGI(TAG, "Empty token"); 
+		
+		vTaskDelay(1000);
+		
+	}
 
 	while (1) {
 		if (xQueueReceive(internet_event_queue, &event, pdMS_TO_TICKS(100))) {
@@ -1021,7 +1028,8 @@ void internet_task(void *args) {
 				break;
 			}
 		} else {
-
+			
+	
 			if (exist_unsended_records()) {
 				ret = false;
 

@@ -265,6 +265,7 @@ bool http_send_pump_telemetry(void) {
 	bool ret = false;
 	// char url[URL_BUF_LEN] = {0};
 	snprintf(url, sizeof(url), POST_PUMP_THINGSBOARD, token);
+	ESP_LOGI(TAG, "%s",url);
 	// snprintf(path, sizeof(path), "/api/v1/%s", token);
 	esp_http_client_config_t config = {
 		.url = url,
@@ -274,12 +275,30 @@ bool http_send_pump_telemetry(void) {
 		.buffer_size_tx = 1024,
 		//.path = path, // token,
 		.method = HTTP_METHOD_POST,
-		.skip_cert_common_name_check = true,
+		//.skip_cert_common_name_check = true,
 		.event_handler = _http_event_handler,
 		.cert_pem = ca_pem_start,
 		.cert_len = ca_pem_end - ca_pem_start,
 		.user_data = response,
 	};
+	
+	/*
+	
+	esp_http_client_config_t own_server_config = {
+		.url = url,
+		//.host = "pump.iotex.biz",
+		//.path = "/api?mac=30:ED:A0:31:25:64&type=INIT&memory_type=1",
+		//.host = PYTHON_HOST,
+		//.port = PYTHON_PORT,
+		//.path = path,
+		.buffer_size = 1024,
+		.buffer_size_tx = 1024,
+		.method = HTTP_METHOD_GET,
+		.cert_pem = ca_pem_start,
+		.cert_len = ca_pem_end - ca_pem_start,
+		.event_handler = _http_event_handler,
+	};
+	*/
 
 	esp_http_client_handle_t thingsboard_client = esp_http_client_init(&config);
 	if (thingsboard_client == NULL) {
