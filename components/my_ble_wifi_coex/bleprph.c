@@ -942,6 +942,9 @@ void internet_task(void *args) {
 		vTaskDelay(1000);
 		
 	}
+	
+	 send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES); // test ota
+	 vTaskDelay(4000);
 
 	while (1) {
 		if (xQueueReceive(internet_event_queue, &event, pdMS_TO_TICKS(100))) {
