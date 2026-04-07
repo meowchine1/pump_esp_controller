@@ -277,25 +277,7 @@ bool http_send_pump_telemetry(void) {
 		.cert_pem = ca_pem_start,
 		.cert_len = ca_pem_end - ca_pem_start,
 		.user_data = response,
-	};
-
-	/*
-
-	esp_http_client_config_t own_server_config = {
-		.url = url,
-		//.host = "pump.iotex.biz",
-		//.path = "/api?mac=30:ED:A0:31:25:64&type=INIT&memory_type=1",
-		//.host = PYTHON_HOST,
-		//.port = PYTHON_PORT,
-		//.path = path,
-		.buffer_size = 1024,
-		.buffer_size_tx = 1024,
-		.method = HTTP_METHOD_GET,
-		.cert_pem = ca_pem_start,
-		.cert_len = ca_pem_end - ca_pem_start,
-		.event_handler = _http_event_handler,
-	};
-	*/
+	}; 
 
 	esp_http_client_handle_t thingsboard_client = esp_http_client_init(&config);
 	if (thingsboard_client == NULL) {
@@ -328,10 +310,7 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_ORBIC, mac_value);
 
 	esp_http_client_config_t config = {
-		.url = url,
-		//.host = PYTHON_HOST,
-		//.port = PYTHON_PORT,
-		//.path = path,
+		.url = url, 
 		.method = HTTP_METHOD_GET,
 		.cert_pem = ca_pem_start,
 		.cert_len = ca_pem_end - ca_pem_start,
@@ -351,36 +330,7 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 	} else {
 		ESP_LOGE(TAG, "HTTP request failed: %s", esp_err_to_name(err));
 	}
-
-	/*if (esp_http_client_open(own_server_client, 0) != ESP_OK) {
-		// esp_http_client_cleanup(own_server_client);
-		esp_http_client_close(own_server_client);
-		return false;
-	}
-
-	int content_length = esp_http_client_fetch_headers(own_server_client);
-	int status = esp_http_client_get_status_code(own_server_client);
-
-	if (status != 200 || content_length <= 0 || content_length > 32) {
-		ESP_LOGE(TAG, "HTTP status=%d len=%d", status, content_length);
-		// esp_http_client_close(own_server_client);
-		esp_http_client_cleanup(own_server_client);
-		return false;
-	}*/
-
-	// static char response[33]; // запас
-	/*int read = 0;
-
-	while (read < content_length) {
-		int r = esp_http_client_read(own_server_client, response + read,
-									 content_length - read);
-		if (r <= 0)
-			break;
-		read += r;
-	}
-
-	response[read] = '\0';*/
-
+  
 	cJSON *root = cJSON_Parse(response);
 	if (!root) {
 		return false;
@@ -396,20 +346,16 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 	return true;
 }
 
-bool download_firmware_to_spiffs(void) {
-	// char url[URL_BUF_LEN] = {0};
+bool download_firmware_to_spiffs(void) { 
 	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value);
 	ESP_LOGI("OTA", " url = %s", url);
 
 	esp_http_client_config_t http_cfg = {
-		.url = url,
-
+		.url = url, 
 		// BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
-		//.host = PYTHON_HOST,
-		//.port = PYTHON_PORT,
-		//.path = path,
+ 
 		//.timeout_ms = 8000,
-		// .method = HTTP_METHOD_GET,
+		//.method = HTTP_METHOD_GET,
 		.cert_pem = ca_pem_start,
 		.cert_len = ca_pem_end - ca_pem_start,
 		.timeout_ms = 8000};
