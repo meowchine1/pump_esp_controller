@@ -357,12 +357,14 @@ bool download_firmware_to_spiffs(void) {
 		//.timeout_ms = 8000,
 		//.method = HTTP_METHOD_GET,
 		.cert_pem = ca_pem_start,
-		.cert_len = ca_pem_end - ca_pem_start,
+		//.cert_len = ca_pem_end - ca_pem_start,
 		.timeout_ms = 8000};
 
 	esp_https_ota_config_t ota_cfg = {
-		.http_config = &http_cfg
-		// ota_cfg.partial_http_download = true;
+		.http_config = &http_cfg,
+		.partial_http_download = true,
+		.max_http_request_size = 4096
+		//.max_http_request_size = ,
 	};
 
 	esp_err_t ret = esp_https_ota(&ota_cfg);
