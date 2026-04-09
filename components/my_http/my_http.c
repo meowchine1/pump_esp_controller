@@ -277,7 +277,7 @@ bool http_send_pump_telemetry(void) {
 		.cert_pem = ca_pem_start,
 		.cert_len = ca_pem_end - ca_pem_start,
 		.user_data = response,
-	}; 
+	};
 
 	esp_http_client_handle_t thingsboard_client = esp_http_client_init(&config);
 	if (thingsboard_client == NULL) {
@@ -310,7 +310,7 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_ORBIC, mac_value);
 
 	esp_http_client_config_t config = {
-		.url = url, 
+		.url = url,
 		.method = HTTP_METHOD_GET,
 		.cert_pem = ca_pem_start,
 		.cert_len = ca_pem_end - ca_pem_start,
@@ -330,7 +330,7 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 	} else {
 		ESP_LOGE(TAG, "HTTP request failed: %s", esp_err_to_name(err));
 	}
-  
+
 	cJSON *root = cJSON_Parse(response);
 	if (!root) {
 		return false;
@@ -345,26 +345,31 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 	cJSON_Delete(root);
 	return true;
 }
-
-bool download_firmware_to_spiffs(void) { 
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+bool download_firmware_to_spiffs(void) {
 	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value);
 	ESP_LOGI("OTA", " url = %s", url);
+	ESP_LOGI("OTA", "Free heap before OTA: %d bytes",
+			 heap_caps_get_free_size(MALLOC_CAP_8BIT));
+	ESP_LOGI("OTA", "Minimum free heap ever: %d bytes",
+			 heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT));
 
 	esp_http_client_config_t http_cfg = {
-		.url = url, 
+		.url = url,
 		// BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
- 
+
 		//.timeout_ms = 8000,
 		//.method = HTTP_METHOD_GET,
+		.keep_alive_enable = true,
 		.cert_pem = ca_pem_start,
 		//.cert_len = ca_pem_end - ca_pem_start,
 		.timeout_ms = 8000};
 
 	esp_https_ota_config_t ota_cfg = {
-		.http_config = &http_cfg,
-		.partial_http_download = true,
-		.max_http_request_size = 4096
-		//.max_http_request_size = ,
+		.http_config = &http_cfg, .partial_http_download = true,
+		//.max_http_request_size = 4096
+
 	};
 
 	esp_err_t ret = esp_https_ota(&ota_cfg);
