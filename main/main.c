@@ -226,11 +226,11 @@ void app_main() {
 			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
 			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 #endif
-	while (1){
+	/*while (1){
 		//ESP_LOGD(TAG,"Screen num %d", scrnum);
         vTaskDelay(pdMS_TO_TICKS(1000));
-        ESP_LOGD(TAG,"OTA_SUCESS" );
-	}
+        //ESP_LOGD(TAG,"OTA_SUCESS" );
+	}*/
 }
 /* Creates a semaphore to handle concurrent call to lvgl stuff
  * If you wish to call *any* lvgl function from other threads/tasks

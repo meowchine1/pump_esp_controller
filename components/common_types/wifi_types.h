@@ -31,10 +31,10 @@ extern uint32_t dallas_key;
 #define BASE_URL "https://pump.iotex.biz"
  
 #define GET_OTA_STATUS_WALTER "/api?mac=%s&type=OTA"
-#define GET_COMMON_INFO_WALTER "/api?mac=%s&type=INIT&memory_type=%d&dallas_key=%ld"
+#define GET_COMMON_INFO_WALTER "/api?mac=%s&type=INIT&memory_type=%d&dallas_key=%08lX"
 
 #define GET_OTA_STATUS_ORBIC "https://pump.iotex.biz/api?mac=%s&type=OTA"
-#define GET_COMMON_INFO_ORBIC "https://pump.iotex.biz/api?mac=%s&type=INIT&memory_type=%d&dallas_key=%ld"
+#define GET_COMMON_INFO_ORBIC "https://pump.iotex.biz/api?mac=%s&type=INIT&memory_type=%d&dallas_key=%08lX"
 #define DOWNLOAD_FIRMWARE_ORBIC "https://pump.iotex.biz/api/download_firmware?mac=%s"
 #define POST_PUMP_THINGSBOARD "https://thingsboard.cloud%s"
 
