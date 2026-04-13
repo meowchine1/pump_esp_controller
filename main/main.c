@@ -229,6 +229,7 @@ void app_main() {
 	while (1){
 		//ESP_LOGD(TAG,"Screen num %d", scrnum);
         vTaskDelay(pdMS_TO_TICKS(1000));
+        ESP_LOGD(TAG,"OTA_SUCESS" );
 	}
 }
 /* Creates a semaphore to handle concurrent call to lvgl stuff

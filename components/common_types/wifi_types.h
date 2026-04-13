@@ -15,6 +15,9 @@ extern "C" {
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+
+extern uint32_t dallas_key;
+
 #define MAX_SSID_LEN 32
 // #define MAX_PASSWORD_LEN 256
 #define MAX_WIFI 3
@@ -28,10 +31,10 @@ extern "C" {
 #define BASE_URL "https://pump.iotex.biz"
  
 #define GET_OTA_STATUS_WALTER "/api?mac=%s&type=OTA"
-#define GET_COMMON_INFO_WALTER "/api?mac=%s&type=INIT&memory_type=%d"
+#define GET_COMMON_INFO_WALTER "/api?mac=%s&type=INIT&memory_type=%d&dallas_key=%d"
 
 #define GET_OTA_STATUS_ORBIC "https://pump.iotex.biz/api?mac=%s&type=OTA"
-#define GET_COMMON_INFO_ORBIC "https://pump.iotex.biz/api?mac=%s&type=INIT&memory_type=%d"
+#define GET_COMMON_INFO_ORBIC "https://pump.iotex.biz/api?mac=%s&type=INIT&memory_type=%d&dallas_key=%d"
 #define DOWNLOAD_FIRMWARE_ORBIC "https://pump.iotex.biz/api/download_firmware?mac=%s"
 #define POST_PUMP_THINGSBOARD "https://thingsboard.cloud%s"
 
