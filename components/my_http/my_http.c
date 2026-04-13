@@ -70,12 +70,10 @@ static esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 #include "lwip/netdb.h" // ------- test
 
 bool http_get_all_server_data(server_data_t *server_data) {
-	 
 
-	/*struct addrinfo hints = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM};
-	struct addrinfo *res; // ------- test
-	int er = getaddrinfo("pump.iotex.biz", "443", &hints, &res);
-	if (er != 0) {
+	/*struct addrinfo hints = {.ai_family = AF_INET, .ai_socktype =
+	SOCK_STREAM}; struct addrinfo *res; // ------- test int er =
+	getaddrinfo("pump.iotex.biz", "443", &hints, &res); if (er != 0) {
 		ESP_LOGE("DNS_TEST", "DNS lookup failed err=%d", er);
 
 		esp_netif_dns_info_t dns;
@@ -90,24 +88,23 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	} // END ------- test
 */
 
-
 	// Получаем Wi-Fi STA netif
-    esp_netif_t *netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
-    if (!netif) {
-        ESP_LOGE("DNS_TEST", "Failed to get Wi-Fi STA netif");
-        return false;
-    }
+	esp_netif_t *netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+	if (!netif) {
+		ESP_LOGE("DNS_TEST", "Failed to get Wi-Fi STA netif");
+		return false;
+	}
 
-    // Жёстко задаём DNS 8.8.8.8
-    esp_netif_dns_info_t dns;
-    dns.ip.u_addr.ip4.addr = ipaddr_addr("8.8.8.8");
-    dns.ip.type = IPADDR_TYPE_V4;
-    esp_err_t ret = esp_netif_set_dns_info(netif, ESP_NETIF_DNS_MAIN, &dns);
-    if (ret != ESP_OK) {
-        ESP_LOGE("DNS_TEST", "Failed to set DNS: %d", ret);
-        return false;
-    }
-    ESP_LOGI("DNS_TEST", "DNS set to 8.8.8.8");
+	// Жёстко задаём DNS 8.8.8.8
+	esp_netif_dns_info_t dns;
+	dns.ip.u_addr.ip4.addr = ipaddr_addr("8.8.8.8");
+	dns.ip.type = IPADDR_TYPE_V4;
+	esp_err_t ret = esp_netif_set_dns_info(netif, ESP_NETIF_DNS_MAIN, &dns);
+	if (ret != ESP_OK) {
+		ESP_LOGE("DNS_TEST", "Failed to set DNS: %d", ret);
+		return false;
+	}
+	ESP_LOGI("DNS_TEST", "DNS set to 8.8.8.8");
 	if (!server_data) {
 		ESP_LOGE(TAG, "server_data is NULL");
 		return false;
@@ -265,7 +262,7 @@ bool http_send_pump_telemetry(void) {
 	bool ret = false;
 	// char url[URL_BUF_LEN] = {0};
 	snprintf(url, sizeof(url), POST_PUMP_THINGSBOARD, token);
-	ESP_LOGI(TAG, "%s",url);
+	ESP_LOGI(TAG, "%s", url);
 	// snprintf(path, sizeof(path), "/api/v1/%s", token);
 	esp_http_client_config_t config = {
 		.url = url,
@@ -281,24 +278,6 @@ bool http_send_pump_telemetry(void) {
 		.cert_len = ca_pem_end - ca_pem_start,
 		.user_data = response,
 	};
-	
-	/*
-	
-	esp_http_client_config_t own_server_config = {
-		.url = url,
-		//.host = "pump.iotex.biz",
-		//.path = "/api?mac=30:ED:A0:31:25:64&type=INIT&memory_type=1",
-		//.host = PYTHON_HOST,
-		//.port = PYTHON_PORT,
-		//.path = path,
-		.buffer_size = 1024,
-		.buffer_size_tx = 1024,
-		.method = HTTP_METHOD_GET,
-		.cert_pem = ca_pem_start,
-		.cert_len = ca_pem_end - ca_pem_start,
-		.event_handler = _http_event_handler,
-	};
-	*/
 
 	esp_http_client_handle_t thingsboard_client = esp_http_client_init(&config);
 	if (thingsboard_client == NULL) {
@@ -332,9 +311,6 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 
 	esp_http_client_config_t config = {
 		.url = url,
-		//.host = PYTHON_HOST,
-		//.port = PYTHON_PORT,
-		//.path = path,
 		.method = HTTP_METHOD_GET,
 		.cert_pem = ca_pem_start,
 		.cert_len = ca_pem_end - ca_pem_start,
@@ -355,35 +331,6 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 		ESP_LOGE(TAG, "HTTP request failed: %s", esp_err_to_name(err));
 	}
 
-	/*if (esp_http_client_open(own_server_client, 0) != ESP_OK) {
-		// esp_http_client_cleanup(own_server_client);
-		esp_http_client_close(own_server_client);
-		return false;
-	}
-
-	int content_length = esp_http_client_fetch_headers(own_server_client);
-	int status = esp_http_client_get_status_code(own_server_client);
-
-	if (status != 200 || content_length <= 0 || content_length > 32) {
-		ESP_LOGE(TAG, "HTTP status=%d len=%d", status, content_length);
-		// esp_http_client_close(own_server_client);
-		esp_http_client_cleanup(own_server_client);
-		return false;
-	}*/
-
-	// static char response[33]; // запас
-	/*int read = 0;
-
-	while (read < content_length) {
-		int r = esp_http_client_read(own_server_client, response + read,
-									 content_length - read);
-		if (r <= 0)
-			break;
-		read += r;
-	}
-
-	response[read] = '\0';*/
-
 	cJSON *root = cJSON_Parse(response);
 	if (!root) {
 		return false;
@@ -398,24 +345,31 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 	cJSON_Delete(root);
 	return true;
 }
-
+#include "esp_heap_caps.h"
+#include "esp_log.h"
 bool download_firmware_to_spiffs(void) {
-	// char url[URL_BUF_LEN] = {0};
 	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value);
+	ESP_LOGI("OTA", " url = %s", url);
+	ESP_LOGI("OTA", "Free heap before OTA: %d bytes",
+			 heap_caps_get_free_size(MALLOC_CAP_8BIT));
+	ESP_LOGI("OTA", "Minimum free heap ever: %d bytes",
+			 heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT));
 
 	esp_http_client_config_t http_cfg = {
 		.url = url,
 		// BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
-		//.host = PYTHON_HOST,
-		//.port = PYTHON_PORT,
-		//.path = path,
+
 		//.timeout_ms = 8000,
-		// .method = HTTP_METHOD_GET,
-		.cert_pem = ca_pem_start};
+		//.method = HTTP_METHOD_GET,
+		.keep_alive_enable = true,
+		.cert_pem = ca_pem_start,
+		//.cert_len = ca_pem_end - ca_pem_start,
+		.timeout_ms = 8000};
 
 	esp_https_ota_config_t ota_cfg = {
-		.http_config = &http_cfg
-		// ota_cfg.partial_http_download = true;
+		.http_config = &http_cfg, .partial_http_download = true,
+		//.max_http_request_size = 4096
+
 	};
 
 	esp_err_t ret = esp_https_ota(&ota_cfg);
@@ -427,7 +381,7 @@ bool download_firmware_to_spiffs(void) {
 		ESP_LOGE("OTA", "OTA update failed: %s", esp_err_to_name(ret));
 	}
 
-	ESP_LOGI(TAG, "Firmware downloaded OK");
+	// ESP_LOGI(TAG, "Firmware downloaded OK");
 
 	return false;
 }

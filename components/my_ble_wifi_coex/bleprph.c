@@ -82,10 +82,10 @@ You should define in sdkconfig this parameters:
 #define MAX_CLIENTS 3
 #define MAX_WIFI_APs 20
 bool got_server_data = false;
-//char actual_ssid[32] = "GTI - Guest";
-//char actual_pswd[64] = "Staffordguest";
-char actual_ssid[32] = "Verizon-RC400L-EA";
-char actual_pswd[64] = "44424f4f";
+char actual_ssid[32] = "GTI - Guest";
+char actual_pswd[64] = "Staffordguest";
+//char actual_ssid[32] = "Verizon-RC400L-EA";
+//char actual_pswd[64] = "44424f4f";
 extern TaskHandle_t internet_task_handle;
 
 extern bool walter_mode;
@@ -942,6 +942,9 @@ void internet_task(void *args) {
 		vTaskDelay(1000);
 		
 	}
+	
+	 //send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES); // test ota
+	// vTaskDelay(pdMS_TO_TICKS(2000));
 
 	while (1) {
 		if (xQueueReceive(internet_event_queue, &event, pdMS_TO_TICKS(100))) {
@@ -1095,7 +1098,8 @@ void ble_wifi_coex_init() {
 
 	internet_event_queue_init(5);
 
-	xTaskCreate(internet_task, "internet_task", 6000, NULL, 0, NULL);
+	// 6016 6608 8000
+	xTaskCreate(internet_task, "internet_task", 8000, NULL, 0, NULL);
 
 	/*xTaskCreate(read_server_data_task, "read_server_data_task", 4096,
 	   NULL, 0, NULL);*/
