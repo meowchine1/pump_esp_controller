@@ -5,6 +5,9 @@
 
 #include "ui.h"
 #define __weak   __attribute__((weak)) //Return this row ad change all __weak void to __weak __weak void
+#include "esp_log.h"
+
+static const char *TAG = "Charts";
 
 __weak void btnStart_event_handler(lv_event_t * e)
 {
@@ -190,3 +193,10 @@ __weak void btnUpdInfo_pressed(lv_event_t * e)
 {
 	// Your code here
 }
+
+/*__weak void ui_Charts_screen_init(lv_event_t * e)
+{
+	// Your code here
+		ESP_LOGD(TAG, "Charts Screen in weak");
+
+}*/

@@ -50,7 +50,7 @@ void _ui_bar_increment(lv_obj_t * target, int val, int anm);
 
 void _ui_slider_increment(lv_obj_t * target, int val, int anm);
 
-//void _ui_keyboard_set_target(lv_obj_t * keyboard, lv_obj_t * textarea);
+void _ui_keyboard_set_target(lv_obj_t * keyboard, lv_obj_t * textarea);
 
 #define _UI_MODIFY_FLAG_ADD 0
 #define _UI_MODIFY_FLAG_REMOVE 1
@@ -66,7 +66,8 @@ void _ui_state_modify(lv_obj_t * target, int32_t state, int value);
 #define UI_MOVE_CURSOR_RIGHT 1
 #define UI_MOVE_CURSOR_DOWN 2
 #define UI_MOVE_CURSOR_LEFT 3
-//void _ui_textarea_move_cursor(lv_obj_t * target, int val);
+void _ui_textarea_move_cursor(lv_obj_t * target, int val)
+;
 
 
 void scr_unloaded_delete_cb(lv_event_t * e);

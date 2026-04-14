@@ -63,6 +63,7 @@
 // #define fwef CONFIG_LV_HOR_RES_MAX
 #define TAG_LVGL "LVGL"
 #define show_usage_memory 0
+extern void setup_cjson_psram(void);
 // extern request_status_t Requested;
 
 #if CONFIG_SPIRAM_MODE_QUAD // плата WALTER с QSPI PSRAM
@@ -132,8 +133,9 @@ void app_main() {
 	//	esp_log_level_set("GATT", ESP_LOG_DEBUG);
 	/*dimerm logs*/
 	//	esp_log_level_set("ble_cent", ESP_LOG_DEBUG);
-
+	esp_log_level_set("OTA", ESP_LOG_INFO);
 	 //esp_log_level_set("aspep", ESP_LOG_INFO);
+	 esp_log_level_set("Charts", ESP_LOG_DEBUG);
 	 esp_log_level_set("DATA", ESP_LOG_DEBUG);
 	 //esp_log_level_set("LOGGER", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
@@ -169,6 +171,7 @@ void app_main() {
 	init_timezone_texas_central();
 	my_gpio_init();
 	calib_init();
+	setup_cjson_psram();
 	// response_sem = xSemaphoreCreateBinary();
 #if show_usage_memory
 	ESP_LOGI(TAG, "before ble Free HEAP: %u", esp_get_free_heap_size());
@@ -223,10 +226,11 @@ void app_main() {
 			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
 			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 #endif
-	while (1){
+	/*while (1){
 		//ESP_LOGD(TAG,"Screen num %d", scrnum);
         vTaskDelay(pdMS_TO_TICKS(1000));
-	}
+        //ESP_LOGD(TAG,"OTA_SUCESS" );
+	}*/
 }
 /* Creates a semaphore to handle concurrent call to lvgl stuff
  * If you wish to call *any* lvgl function from other threads/tasks

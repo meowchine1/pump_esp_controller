@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "cJSON.h"
+#include "esp_https_ota.h"
 #include "esp_mac.h"
 #include "esp_spiffs.h"
 #include "logger.h"
@@ -19,21 +20,91 @@
 
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT BIT1
-//#define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
-#define HOST_POST "thingsboard.cloud"
-#define PORT_POST 80
- 
+// #define PATH_POST "/api/v1/vyHliCXI34N7OzhWaDl7/telemetry"
+// #define HOST_POST "thingsboard.cloud"
 
+/*#define PORT_POST 80*/
+#define HOST_POST_URL "http://thingsboard.cloud"
 static const char *TAG = "HTTP";
 extern void utc_update(uint32_t unix_time);
- 
+
 extern const char ca_pem_start[] asm("_binary_ca_pem_start");
 extern const char ca_pem_end[] asm("_binary_ca_pem_end");
 EXT_RAM_BSS_ATTR static char response[RESP_BUF_LEN];
 EXT_RAM_BSS_ATTR static char url[URL_BUF_LEN];
-	 
+// EXT_RAM_BSS_ATTR static char path[PATH_BUF_LEN];
+
+// EXT_RAM_BSS_ATTR static esp_http_client_handle_t own_server_client = NULL;
+// EXT_RAM_BSS_ATTR static esp_http_client_handle_t thingsboard_client = NULL;
+static esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
+	static int offset = 0;
+
+	switch (evt->event_id) {
+
+	case HTTP_EVENT_ON_CONNECTED:
+		offset = 0;
+		break;
+
+	case HTTP_EVENT_ON_DATA:
+		if (!esp_http_client_is_chunked_response(evt->client)) {
+			int copy_len = evt->data_len;
+
+			if (offset + copy_len >= RESP_BUF_LEN)
+				copy_len = RESP_BUF_LEN - offset - 1;
+
+			memcpy(response + offset, evt->data, copy_len);
+			offset += copy_len;
+		}
+		break;
+
+	case HTTP_EVENT_ON_FINISH:
+		response[offset] = '\0';
+		break;
+
+	default:
+		break;
+	}
+
+	return ESP_OK;
+}
+#include "lwip/netdb.h" // ------- test
+
 bool http_get_all_server_data(server_data_t *server_data) {
 
+	/*struct addrinfo hints = {.ai_family = AF_INET, .ai_socktype =
+	SOCK_STREAM}; struct addrinfo *res; // ------- test int er =
+	getaddrinfo("pump.iotex.biz", "443", &hints, &res); if (er != 0) {
+		ESP_LOGE("DNS_TEST", "DNS lookup failed err=%d", er);
+
+		esp_netif_dns_info_t dns;
+		dns.ip.u_addr.ip4.addr = ipaddr_addr("8.8.8.8");
+		dns.ip.type = IPADDR_TYPE_V4;
+
+		esp_netif_set_dns_info(netif, ESP_NETIF_DNS_MAIN, &dns);
+
+	} else {
+		ESP_LOGI("DNS_TEST", "DNS lookup success!");
+		freeaddrinfo(res);
+	} // END ------- test
+*/
+
+	// Получаем Wi-Fi STA netif
+	esp_netif_t *netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+	if (!netif) {
+		ESP_LOGE("DNS_TEST", "Failed to get Wi-Fi STA netif");
+		return false;
+	}
+
+	// Жёстко задаём DNS 8.8.8.8
+	esp_netif_dns_info_t dns;
+	dns.ip.u_addr.ip4.addr = ipaddr_addr("8.8.8.8");
+	dns.ip.type = IPADDR_TYPE_V4;
+	esp_err_t ret = esp_netif_set_dns_info(netif, ESP_NETIF_DNS_MAIN, &dns);
+	if (ret != ESP_OK) {
+		ESP_LOGE("DNS_TEST", "Failed to set DNS: %d", ret);
+		return false;
+	}
+	ESP_LOGI("DNS_TEST", "DNS set to 8.8.8.8");
 	if (!server_data) {
 		ESP_LOGE(TAG, "server_data is NULL");
 		return false;
@@ -48,64 +119,57 @@ bool http_get_all_server_data(server_data_t *server_data) {
 		ESP_LOGE(TAG, "Failed to get MAC");
 		return false;
 	}
+
 #if CONFIG_SPIRAM_MODE_QUAD
 	uint8_t memory_type = 0;
 #else
 	uint8_t memory_type = 1;
 #endif
-	// Преобразуем MAC в строку
-	// "XX:XX:XX:XX:XX:XX" + \0
+	// char url[URL_BUF_LEN] = {0};
+	//  Преобразуем MAC в строку "XX:XX:XX:XX:XX:XX" + \0
 	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 
-	//char url[128];
-	snprintf(url, URL_BUF_LEN, GET_COMMON_INFO_ORBIC, mac_value, memory_type);
+	snprintf(url, sizeof(url), GET_COMMON_INFO_ORBIC, mac_value, memory_type, (unsigned long)dallas_key);
+	// snprintf(path, 128, GET_COMMON_INFO_ORBIC, mac_value, memory_type);
 	ESP_LOGI(TAG, "Request URL: %s", url);
 
-	esp_http_client_config_t config = {.url = url,
-									   .buffer_size = 1024,
-									   .buffer_size_tx = 1024,
-									   .cert_pem = ca_pem_start,
-									   .cert_len = ca_pem_end - ca_pem_start,
-									   .method = HTTP_METHOD_GET};
-	esp_http_client_handle_t client = esp_http_client_init(&config);
-	if (!client) {
-		ESP_LOGE(TAG, "Failed to init http client");
+	esp_http_client_config_t own_server_config = {
+		.url = url,
+		//.host = "pump.iotex.biz",
+		//.path = "/api?mac=30:ED:A0:31:25:64&type=INIT&memory_type=1",
+		//.host = PYTHON_HOST,
+		//.port = PYTHON_PORT,
+		//.path = path,
+		.buffer_size = 1024,
+		.buffer_size_tx = 1024,
+		.method = HTTP_METHOD_GET,
+		.cert_pem = ca_pem_start,
+		.cert_len = ca_pem_end - ca_pem_start,
+		.event_handler = _http_event_handler,
+	};
+
+	esp_http_client_handle_t own_server_client =
+		esp_http_client_init(&own_server_config);
+
+	if (!own_server_client) {
+		ESP_LOGE(TAG, "Failed to init own_server_client");
 		return false;
 	}
 
-	if (esp_http_client_open(client, 0) != ESP_OK) {
-		ESP_LOGE(TAG, "Failed to open HTTP connection");
-		esp_http_client_cleanup(client);
-		return false;
+	esp_err_t err = esp_http_client_perform(own_server_client);
+
+	if (err == ESP_OK) {
+		ESP_LOGI(TAG, "Response: %s", response);
+	} else {
+		ESP_LOGE(TAG, "HTTP request failed: %s", esp_err_to_name(err));
 	}
 
-	int content_length = esp_http_client_fetch_headers(client);
-	if (content_length <= 0)
-		content_length = 1024;
-
-	//char *response = heap_caps_malloc(content_length + 1,
-									//  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-	/*if (!response) {
-		ESP_LOGE(TAG, "PSRAM alloc failed, len=%d", content_length);
-		return ESP_ERR_NO_MEM;
-	}*/
-
-	int read_len =
-		esp_http_client_read_response(client, response, content_length);
-	if (read_len <= 0) {
-		ESP_LOGE(TAG, "Failed to read response"); 
-		esp_http_client_cleanup(client);
-		return false;
-	}
-	response[read_len] = '\0';
-
-	ESP_LOGI(TAG, "response: %s", (char *)response);
+	esp_http_client_cleanup(own_server_client);
 
 	cJSON *root = cJSON_Parse(response);
 	if (!root) {
-		ESP_LOGE(TAG, "JSON parse failed"); 
-		esp_http_client_cleanup(client);
+		ESP_LOGE(TAG, "JSON parse failed");
 		return false;
 	}
 
@@ -123,6 +187,9 @@ bool http_get_all_server_data(server_data_t *server_data) {
 	COPY_STR_FIELD("sernum", sernum);
 	COPY_STR_FIELD("token", token);
 
+	strncpy(token, server_data->token,
+			sizeof(token) - 1); // нужно ли, где используется?
+
 	cJSON *item = cJSON_GetObjectItem(root, "valid_battery");
 	if (item && cJSON_IsNumber(item)) {
 		server_data->valid_battery = (item->valueint != 0);
@@ -130,14 +197,10 @@ bool http_get_all_server_data(server_data_t *server_data) {
 		server_data->valid_battery = false;
 	}
 
-	strncpy(token, server_data->token, sizeof(token) - 1);
-	token[sizeof(token) - 1] = '\0';
-
 	cJSON *utc_item = cJSON_GetObjectItem(root, "utc");
 	if (utc_item && cJSON_IsNumber(utc_item)) {
 		server_data->utc = (uint32_t)utc_item->valuedouble;
 	}
-
 	utc_update(server_data->utc);
 
 	server_data->cred_count = 0;
@@ -176,106 +239,74 @@ bool http_get_all_server_data(server_data_t *server_data) {
 			server_data->cred_count++;
 		}
 	}
-
 	server_data->valid = true;
-
 	cJSON_Delete(root);
-	//heap_caps_free(response);
-
-	// url = NULL;
-	esp_http_client_cleanup(client);
 	return true;
 }
 
-esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
-	switch (evt->event_id) {
-	case HTTP_EVENT_ON_DATA:
-		if (!esp_http_client_is_chunked_response(evt->client)) {
-			char *buffer = (char *)evt->user_data;
-
-			// Проверка на выход за пределы буфера
-			int copy_len = evt->data_len;
-			int buffer_len = MAX_HTTP_OUTPUT_BUFFER;
-
-			if (copy_len > buffer_len - 1)
-				copy_len = buffer_len - 1;
-
-			memcpy(buffer, evt->data, copy_len);
-			buffer[copy_len] = 0; // null-terminate
-		}
-		break;
-	default:
-		break;
-	}
-	return ESP_OK;
-}
-
 extern EXT_RAM_BSS_ATTR char pump_data[256];
-// extern esp_err_t logger_get_record(char *data, size_t len);
 bool http_send_pump_telemetry(void) {
-	//char response[256] = {0};
-	bool ret = false;
-	/*
-	esp_http_client_config_t config = {.url = url,
-									   .buffer_size = 1024,
-									   .buffer_size_tx = 1024,
-									   .cert_pem = ca_pem_start,
-									   .cert_len = ca_pem_end - ca_pem_start,
-									   .method = HTTP_METHOD_GET};
-	*/
 
+	if (token[0] == '\0') {
+		ESP_LOGI(TAG, "Empty token");
+		return false;
+	}
+
+	esp_err_t err = logger_get_record(pump_data, PUMP_DATA_LEN);
+	if (err != ESP_OK) {
+		ESP_LOGI(TAG, "no records");
+		return false;
+	}
+	ESP_LOGI(TAG, "get record %s", pump_data);
+
+	bool ret = false;
+	// char url[URL_BUF_LEN] = {0};
+	snprintf(url, sizeof(url), POST_PUMP_THINGSBOARD, token);
+	ESP_LOGI(TAG, "%s", url);
+	// snprintf(path, sizeof(path), "/api/v1/%s", token);
 	esp_http_client_config_t config = {
-		.host = HOST_POST,
-		.port = PORT_POST,
+		.url = url,
+		//.host = THINGSBOARD_HOST,
+		//.port = THINGSBOARD_PORT,
 		.buffer_size = 1024,
 		.buffer_size_tx = 1024,
-		.path = token,
+		//.path = path, // token,
 		.method = HTTP_METHOD_POST,
-		.skip_cert_common_name_check = true,
+		//.skip_cert_common_name_check = true,
 		.event_handler = _http_event_handler,
 		.cert_pem = ca_pem_start,
 		.cert_len = ca_pem_end - ca_pem_start,
 		.user_data = response,
 	};
 
-	esp_http_client_handle_t client = esp_http_client_init(&config);
-	if (client == NULL) {
-		ESP_LOGE(TAG, "Failed to init http client");
+	esp_http_client_handle_t thingsboard_client = esp_http_client_init(&config);
+	if (thingsboard_client == NULL) {
+		ESP_LOGE(TAG, "Failed to init http thingsboard_client");
 		return false;
 	}
+	esp_http_client_set_header(thingsboard_client, "Content-Type",
+							   "application/json"); // Нужно ли?
+	esp_http_client_set_post_field(thingsboard_client, pump_data,
+								   strlen(pump_data));
 
-	esp_http_client_set_header(client, "Content-Type", "application/json");
+	err = esp_http_client_perform(thingsboard_client);
 
-	const size_t len = 256;
-	// char pump_data[256];
-	esp_err_t err = logger_get_record(pump_data, len);
-	if (err != ESP_OK) {
-		ESP_LOGI(TAG, "no new data");
-		esp_http_client_cleanup(client);
-		return false;
-	}
-	ESP_LOGI(TAG, "HTTP body: %s", pump_data);
-
-	esp_http_client_set_post_field(client, pump_data, strlen(pump_data));
-
-	
-	err = esp_http_client_perform(client);
-	
-	int code = esp_http_client_get_status_code(client);
+	int code = esp_http_client_get_status_code(thingsboard_client);
 	if ((err == ESP_OK) && (code == 200)) {
-		ESP_LOGI(TAG, "HTTP Status = %d",
-				 esp_http_client_get_status_code(client));
+		ESP_LOGI(TAG, "HTTP Status = 200");
 		ret = true;
 	} else {
-		ESP_LOGE(TAG, "HTTP POST failed: %s", esp_err_to_name(err));
+		ESP_LOGE(TAG, "HTTP POST failed: %s, http status code = %d",
+				 esp_err_to_name(err), code);
 	}
 
-	esp_http_client_cleanup(client);
+	esp_http_client_cleanup(thingsboard_client);
+
 	return ret;
 }
 
 bool esp_wifi_check_server_updates(bool *ota_state) {
-
+	// char url[URL_BUF_LEN] = {0};
 	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_ORBIC, mac_value);
 
 	esp_http_client_config_t config = {
@@ -284,82 +315,63 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 		.cert_pem = ca_pem_start,
 		.cert_len = ca_pem_end - ca_pem_start,
 		.timeout_ms = 8000,
+		.event_handler = _http_event_handler,
 	};
 
-	esp_http_client_handle_t client = esp_http_client_init(&config);
-	if (!client) {
+	esp_http_client_handle_t own_server_client = esp_http_client_init(&config);
+	if (!own_server_client) {
+		ESP_LOGE(TAG, "Failed to init http own_server_client");
 		return false;
 	}
 
-	if (esp_http_client_open(client, 0) != ESP_OK) {
-		esp_http_client_cleanup(client);
-		return false;
+	esp_err_t err = esp_http_client_perform(own_server_client);
+	if (err == ESP_OK) {
+		ESP_LOGI(TAG, "Response: %s", response);
+	} else {
+		ESP_LOGE(TAG, "HTTP request failed: %s", esp_err_to_name(err));
 	}
-
-	int content_length = esp_http_client_fetch_headers(client);
-	int status = esp_http_client_get_status_code(client);
-
-	if (status != 200 || content_length <= 0 || content_length > 32) {
-		ESP_LOGE(TAG, "HTTP status=%d len=%d", status, content_length);
-		esp_http_client_close(client);
-		esp_http_client_cleanup(client);
-		return false;
-	}
-
-	//static char response[33]; // запас
-	int read = 0;
-
-	while (read < content_length) {
-		int r = esp_http_client_read(client, response + read,
-									 content_length - read);
-		if (r <= 0)
-			break;
-		read += r;
-	}
-
-	response[read] = '\0';
-
-	ESP_LOGI(TAG, "Response: %s", response);
 
 	cJSON *root = cJSON_Parse(response);
 	if (!root) {
-		esp_http_client_close(client);
-		esp_http_client_cleanup(client);
 		return false;
 	}
 
 	cJSON *upd = cJSON_GetObjectItem(root, "updates");
 	if (!upd || !cJSON_IsBool(upd)) {
 		cJSON_Delete(root);
-		esp_http_client_close(client);
-		esp_http_client_cleanup(client);
 		return false;
 	}
-
 	*ota_state = cJSON_IsTrue(upd);
-
 	cJSON_Delete(root);
-	esp_http_client_close(client);
-	esp_http_client_cleanup(client);
 	return true;
 }
-
-#include "esp_https_ota.h"
-
+#include "esp_heap_caps.h"
+#include "esp_log.h"
 bool download_firmware_to_spiffs(void) {
-	
 	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value);
+	ESP_LOGI("OTA", " url = %s", url);
+	ESP_LOGI("OTA", "Free heap before OTA: %d bytes",
+			 heap_caps_get_free_size(MALLOC_CAP_8BIT));
+	ESP_LOGI("OTA", "Minimum free heap ever: %d bytes",
+			 heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT));
 
 	esp_http_client_config_t http_cfg = {
-		.url = url, //BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
+		.url = url,
+		// BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
+
 		//.timeout_ms = 8000,
-		// .method = HTTP_METHOD_GET,
-		.cert_pem = ca_pem_start};
+		//.method = HTTP_METHOD_GET,
+		.keep_alive_enable = true,
+		.cert_pem = ca_pem_start,
+		//.cert_len = ca_pem_end - ca_pem_start,
+		.timeout_ms = 8000};
 
 	esp_https_ota_config_t ota_cfg = {
-		.http_config = &http_cfg
-		// ota_cfg.partial_http_download = true;
+		.http_config = &http_cfg, .partial_http_download = true,
+		//.max_http_request_size = 4096
+
 	};
+
 	esp_err_t ret = esp_https_ota(&ota_cfg);
 
 	if (ret == ESP_OK) {
@@ -369,9 +381,9 @@ bool download_firmware_to_spiffs(void) {
 		ESP_LOGE("OTA", "OTA update failed: %s", esp_err_to_name(ret));
 	}
 
-	ESP_LOGI(TAG, "Firmware downloaded OK");
+	// ESP_LOGI(TAG, "Firmware downloaded OK");
 
-	return true;
+	return false;
 }
 
 void wifi_disconnect(void) { ESP_ERROR_CHECK(esp_wifi_stop()); }

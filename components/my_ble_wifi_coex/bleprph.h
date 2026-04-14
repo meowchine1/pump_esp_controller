@@ -10,11 +10,17 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
+#include "stdbool.h"
 void ble_wifi_coex_init(void);
 void send_ble_UIdata(void);
 // void send_telemetry(void);
 bool get_valid_battery_flag (void);
+
+extern volatile bool wifi_connected_flag;
+extern volatile bool lte_connected_flag;
+#define wifi_connection() (wifi_connected_flag)
+#define lte_connection() (lte_connected_flag)
+
 #ifdef __cplusplus
 }
 #endif

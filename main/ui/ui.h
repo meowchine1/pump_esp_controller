@@ -21,7 +21,6 @@ extern "C" {
 #include "screens/ui_screenPump.h"
 #include "screens/ui_screenCalib.h"
 #include "screens/ui_ScreenWiFi.h"
-#include "screens/ui_Charts.h"
 #include "screens/ui_AccessSetting.h"
 
 ///////////////////// VARIABLES ////////////////////
@@ -41,6 +40,7 @@ LV_IMG_DECLARE(ui_img_piston_tim_b_png);    // assets/Piston_Tim_B.png
 LV_IMG_DECLARE(ui_img_icn_settings_png);    // assets/icn_settings.png
 LV_IMG_DECLARE(ui_img_icn_wifi_png);    // assets/icn_wifi.png
 LV_IMG_DECLARE(ui_img_thingsboard_32_png);    // assets/ThingsBoard_32.png
+LV_IMG_DECLARE(ui_img_charts_32_png);    // assets/Charts_32.png
 LV_IMG_DECLARE(ui_img_dig0_png);    // assets/Dig0.png
 LV_IMG_DECLARE(ui_img_dig1_png);    // assets/Dig1.png
 LV_IMG_DECLARE(ui_img_dig2_png);    // assets/Dig2.png

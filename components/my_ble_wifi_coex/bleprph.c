@@ -82,10 +82,10 @@ You should define in sdkconfig this parameters:
 #define MAX_CLIENTS 3
 #define MAX_WIFI_APs 20
 bool got_server_data = false;
-// char actual_ssid[32] = "GTI - Guest";
-// char actual_pswd[64] = "Staffordguest";
-char actual_ssid[32] = "Verizon-RC400L-EA";
-char actual_pswd[64] = "44424f4f";
+char actual_ssid[32] = "GTI - Guest";
+char actual_pswd[64] = "Staffordguest";
+//char actual_ssid[32] = "Verizon-RC400L-EA";
+//char actual_pswd[64] = "44424f4f";
 extern TaskHandle_t internet_task_handle;
 
 extern bool walter_mode;
@@ -114,22 +114,41 @@ static int s_retry_num = 0;
 // bool ota_waiting = false;
 EXT_RAM_BSS_ATTR static server_data_t server_data;
 volatile bool wifi_connected_flag = false;
-volatile bool lte_connected_flag  = false;
-#define wifi_connection() (wifi_connected_flag)
-#define lte_connection()  (lte_connected_flag)
+volatile bool lte_connected_flag = false;
+
+#include "esp_heap_caps.h"//------------- Для JSON и PSRAM -----------------
+#include "cJSON.h"
+
+// Обертки для cJSON, чтобы он использовал внешнюю память
+void *cJSON_Internal_malloc(size_t size) {
+    return heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+}
+
+void cJSON_Internal_free(void *ptr) {
+    heap_caps_free(ptr);
+}
+
+void setup_cjson_psram() {
+    cJSON_Hooks hooks;
+    hooks.malloc_fn = cJSON_Internal_malloc;
+    hooks.free_fn = cJSON_Internal_free;
+    cJSON_InitHooks(&hooks);
+}                     // END ------------- Для JSON и PSRAM -----------------
+
 // постоянная проверка подключения к wifi why does it need
 void wifi_init_task(void *pvParameters) {
-	while (1) {
-		if (!wifi_connection()) {
-			esp_wifi_connect();
-		}
 
-		/*EventBits_t bits =
+	while (1) {
+		/*if (!wifi_connection()) {
+			esp_wifi_connect();
+		}*/
+
+		 EventBits_t bits =
 			xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE,
 								pdTRUE, pdMS_TO_TICKS(10000));
 		if (!(bits & WIFI_CONNECTED_BIT)) {
 			esp_wifi_connect();
-		}*/
+		} 
 		vTaskDelay(5000);
 	}
 }
@@ -230,7 +249,7 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 		if (!got_server_data) {
 			BaseType_t xReturned = xTaskCreate(switch_to_availiable_wifi,
 											   "switch_to_availiable_wifi_task",
-											   6144, NULL, 5, NULL);
+											   8192, NULL, 5, NULL);
 			if (xReturned != pdPASS) {
 				ESP_LOGE(TAG, "Failed to create switch_to_availiable_wifi");
 			}
@@ -265,7 +284,7 @@ void wifi_init_sta(void) {
 	ESP_ERROR_CHECK(esp_wifi_start());
 	// Оптимизация параметров радио для устойчивой работы с BLE
 	esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
-	esp_wifi_set_max_tx_power(40);
+	esp_wifi_set_max_tx_power(60);
 	esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW_HT20);
 
 	ESP_LOGI(TAG, "wifi_init_sta finished.");
@@ -853,12 +872,12 @@ void init_internet() {
 
 	if (!walter_mode) {
 		ESP_LOGI(TAG, "ESP_WIFI_MODE_STA");
-		
+
 		size_t free_total = heap_caps_get_free_size(MALLOC_CAP_DEFAULT);
 		size_t free_internal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
 		size_t free_external = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
 		size_t largest_internal =
-		heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+			heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
 
 		ESP_LOGI(TAG, "Free total: %zu bytes", free_total);
 		ESP_LOGI(TAG, "Free INTERNAL: %zu bytes", free_internal);
@@ -875,7 +894,8 @@ void read_server_data_task(void *args) {
 		vTaskDelay(pdMS_TO_TICKS(5000));
 	}
 	while (1) {
-		ESP_LOGI(TAG, "internet state Wifi %d LTE %d", wifi_connected_flag, lte_connected_flag);
+		ESP_LOGI(TAG, "internet state Wifi %d LTE %d", wifi_connected_flag,
+				 lte_connected_flag);
 		/*if (!ota_waiting && !telemetry_waiting) {
 			send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
 		}*/
@@ -896,16 +916,16 @@ void btnUpdFWesp_pressed(lv_event_t *e) {
 	send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
 }
 
-void btnUpdInfo_pressed(lv_event_t * e){
+void btnUpdInfo_pressed(lv_event_t *e) {
 	send_event_to_queue(INTERNET_STATE_PRINT_ALL_FILES);
 }
-
-EXT_RAM_BSS_ATTR char pump_data[256];
+ 
+EXT_RAM_BSS_ATTR char pump_data[PUMP_DATA_LEN];
 extern esp_err_t logger_increase_send_record_index();
 extern bool exist_unsended_records(void);
 bool block_telemetry = false;
 void internet_task(void *args) {
-	vTaskDelay(pdMS_TO_TICKS(1000));
+	//vTaskDelay(pdMS_TO_TICKS(1000));
 
 	bool ota_state = false;
 	int8_t timeout;
@@ -916,6 +936,16 @@ void internet_task(void *args) {
 
 	xTaskCreate(read_server_data_task, "read_server_data_task", 4096, NULL, 0,
 				NULL);
+	
+	while(token[0] == '\0'){
+		ESP_LOGI(TAG, "Empty token"); 
+		
+		vTaskDelay(1000);
+		
+	}
+	
+	 //send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES); // test ota
+	// vTaskDelay(pdMS_TO_TICKS(2000));
 
 	while (1) {
 		if (xQueueReceive(internet_event_queue, &event, pdMS_TO_TICKS(100))) {
@@ -941,8 +971,7 @@ void internet_task(void *args) {
 						ESP_LOGI(TAG, "Successfully sent telemetry");
 					}
 					// telemetry_waiting = false;
-				} else
-				{
+				} else {
 					ESP_LOGI(TAG, "No telemetry");
 				}
 				break;
@@ -970,12 +999,10 @@ void internet_task(void *args) {
 					// ota_waiting = true;
 					ESP_LOGI(TAG, "Start OTA");
 
-					if (walter_mode &&
-						!wifi_connected_flag) {
+					if (walter_mode && !wifi_connected_flag) {
 						wifi_init_sta();
 						timeout = 100;
-						while (!wifi_connected_flag &&
-							   timeout-- > 0) {
+						while (!wifi_connected_flag && timeout-- > 0) {
 							vTaskDelay(pdMS_TO_TICKS(500));
 						}
 					}
@@ -1005,7 +1032,8 @@ void internet_task(void *args) {
 			}
 		} else {
 			
-			if (exist_unsended_records() ) {
+	
+			if (exist_unsended_records()) {
 				ret = false;
 
 				if (lte_connection()) {
@@ -1017,7 +1045,10 @@ void internet_task(void *args) {
 				if (ret) {
 					logger_increase_send_record_index();
 				} else {
-					ESP_LOGE(TAG, "Telemetry send failed  wifi_connection= %d lte_connection=%d", wifi_connection(), lte_connection());
+					ESP_LOGE(TAG,
+							 "Telemetry send failed  wifi_connection= %d "
+							 "lte_connection=%d",
+							 wifi_connection(), lte_connection());
 				}
 			}
 		}
@@ -1067,7 +1098,8 @@ void ble_wifi_coex_init() {
 
 	internet_event_queue_init(5);
 
-	xTaskCreate(internet_task, "internet_task", 6144, NULL, 0, NULL);
+	// 6016 6608 8000
+	xTaskCreate(internet_task, "internet_task", 8000, NULL, 0, NULL);
 
 	/*xTaskCreate(read_server_data_task, "read_server_data_task", 4096,
 	   NULL, 0, NULL);*/

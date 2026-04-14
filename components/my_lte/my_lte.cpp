@@ -277,7 +277,7 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 
 	snprintf(mac_value, sizeof(mac_value), "%02X:%02X:%02X:%02X:%02X:%02X",
 			 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-	snprintf(url, URL_BUF_LEN, GET_COMMON_INFO_WALTER, mac_value, memory_type);
+	snprintf(url, URL_BUF_LEN, GET_COMMON_INFO_WALTER, mac_value, memory_type, (unsigned long)dallas_key);
 	ESP_LOGI(TAG, "Request URL: %s", url);
 	
 	char ct_dummy = 0;
