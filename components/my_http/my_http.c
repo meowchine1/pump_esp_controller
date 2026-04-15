@@ -358,7 +358,7 @@ bool download_firmware_to_spiffs(void) {
 	esp_http_client_config_t http_cfg = {
 		.url = url,
 		// BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
-
+	
 		//.timeout_ms = 8000,
 		//.method = HTTP_METHOD_GET,
 		.keep_alive_enable = true,

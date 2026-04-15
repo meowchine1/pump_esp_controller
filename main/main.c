@@ -72,7 +72,7 @@ bool walter_mode = true;
 
 #else // плата ORBIC с OPI PSRAM
 
-bool walter_mode = false;
+bool walter_mode = true;
 
 #endif
 uint32_t scrnum = 0;
