@@ -233,8 +233,6 @@ void ui_AccessSetting_screen_init(void)
     ui_GeneralInfo = lv_label_create(ui_AccessSetting);
     lv_obj_set_width(ui_GeneralInfo, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_GeneralInfo, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(ui_GeneralInfo, -343);
-    lv_obj_set_y(ui_GeneralInfo, -156);
     lv_obj_set_align(ui_GeneralInfo, LV_ALIGN_CENTER);
     lv_label_set_text(ui_GeneralInfo, "General info");
 
