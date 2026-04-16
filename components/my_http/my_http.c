@@ -1,4 +1,5 @@
 #include "my_http.h"
+#include "my_ota.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_wifi.h"
@@ -372,7 +373,9 @@ bool download_firmware_to_spiffs(void) {
 
 	};
 
-	esp_err_t ret = esp_https_ota(&ota_cfg);
+	//esp_err_t ret = esp_https_ota(&ota_cfg);
+	//progress details
+	esp_err_t ret = ota_update_with_progress(&ota_cfg);
 
 	if (ret == ESP_OK) {
 		ESP_LOGI("OTA", "OTA update successful, restarting...");
