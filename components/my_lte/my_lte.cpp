@@ -446,7 +446,7 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 	return ok;
 }
 
-extern EXT_RAM_BSS_ATTR char pump_data[256];
+ 
 bool lte_send_pump_telemetry(void) {
 
 	WalterModemRsp *rsp = new WalterModemRsp();
