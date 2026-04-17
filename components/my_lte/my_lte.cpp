@@ -348,12 +348,22 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 					   sizeof(server_data->sernum));
 		COPY_STR_FIELD("token", server_data->token, sizeof(server_data->token));
 
+
+		/*  valid_battery field rules
+		valid battery      approved battery
+		0                             1         =  запрещена работа без далласа и даллас лицензирован
+		1                             0         =  разешена работа без далласа и даллас не лицензирован
+		1                             1         =  разрешена работа без далласа и даллас лицензирован
+		0                             0         =  запрещена работа без далласа и даллас не лицензирован
+		*/
 		cJSON *item = cJSON_GetObjectItem(root, "valid_battery");
 		if (item && cJSON_IsNumber(item)) {
 			server_data->valid_battery = (item->valueint != 0);
 		} else {
 			server_data->valid_battery = false;
 		}
+		
+		 
 
 		// Обновляем глобальный token (если нужно)
 		strncpy(token, server_data->token, sizeof(token) - 1);
