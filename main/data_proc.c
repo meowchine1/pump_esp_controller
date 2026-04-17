@@ -51,6 +51,7 @@ uint32_t AvBoardTemperature = 0;
 // uint16_t DispState = 0;
 //uint16_t ButtonState = 0;
 //extern void ChangeButtonsStates(void);
+float flow_in = 0;
 extern void digit_enter(uint16_t to_MC);
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
@@ -279,23 +280,23 @@ void ui_update_callback(void) {
 
 	// flow_cm
 	static float flow_cm;
-	static float flow_in;
-	static float max_elong;
+	//static float flow_in;
+	//static float max_elong;
 	if ((ui_data.flow_cm != prev_data.flow_cm) || MaxPressureFlag ||
 	(ui_data.button_state != prev_data.button_state)){
 		if (READ_BIT(ui_data.button_state, ButtonElongDisp)) { //elong
 		    flow_cm   = ui_data.flow_cm;
 		    flow_in   = ui_data.flow_in;
-		    max_elong = ui_data.flow_cm;
+		    //max_elong = ui_data.flow_cm;
 		} else if (READ_BIT(ui_data.button_state, ButtonRetractDisp)) {//retract
-		    flow_cm = (3 * max_elong - ui_data.flow_cm) / 2;
+		    flow_cm = (2 * MaxLflow * 2.54F - ui_data.flow_cm);
 		    flow_in = flow_cm / 2.54F;
 		} else {
 		    // оба бита сброшены — цикл завершён, сбрасываем позицию
 		    flow_cm = 0.0f;
 		    flow_in = 0.0f;
 		}
-		if(MaxPressureFlag) flow_in = MaxLflow;
+		//if(MaxPressureFlag) flow_in = MaxLflow;
 		lv_obj_set_x(ui_Piston,
 					 (int16_t)((365 * flow_cm / 22.5F) - 185));
 		lv_slider_set_value(ui_SliderLinear, (int32_t)(flow_cm * 10),

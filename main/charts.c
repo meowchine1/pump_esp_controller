@@ -9,7 +9,7 @@
 
 extern volatile UiData_t ui_data;
 extern lv_obj_t *uic_screenPump;
-
+extern float flow_in;
 /* --- Конфигурация --- */
 #define CHART_WIDTH  800
 #define CHART_HEIGHT 340
@@ -70,19 +70,23 @@ static void draw_canvas_axes(lv_obj_t *canvas_obj) {
         lv_snprintf(buf, sizeof(buf), "%d", i);
         draw_canvas_text(canvas_obj, 5, y - 7, 15, buf, LV_TEXT_ALIGN_RIGHT);
     }
+    lv_snprintf(buf, sizeof(buf), "Press&Elong");
+    draw_canvas_text(canvas_obj, 5, 12, 200, buf, LV_TEXT_ALIGN_RIGHT);
 
     // 2. Правая шкала (0-3500) - Мощность и Обороты
-    for (int i = 0; i <= 3500; i += 500) {
-        int16_t y = scale_y(i, 3500);
+    for (int i = 0; i <= 5000; i += 1000) {
+        int16_t y = scale_y(i, 5500);
         
         // Рисуем засечку справа
-        lv_point_t tick_pts[2] = { {CHART_WIDTH - 50, y}, {CHART_WIDTH - 45, y} };
-        lv_canvas_draw_line(canvas_obj, tick_pts, 2, &tick_dsc);
+        //lv_point_t tick_pts[2] = { {CHART_WIDTH - 50, y}, {CHART_WIDTH - 45, y} };
+        //lv_canvas_draw_line(canvas_obj, tick_pts, 2, &tick_dsc);
         
         // Рисуем цифру
         lv_snprintf(buf, sizeof(buf), "%d", i);
         draw_canvas_text(canvas_obj, CHART_WIDTH - 40, y - 7, 40, buf, LV_TEXT_ALIGN_LEFT);
     }
+    lv_snprintf(buf, sizeof(buf), "Speed&Power");
+    draw_canvas_text(canvas_obj, CHART_WIDTH - 100, 12, 200, buf, LV_TEXT_ALIGN_LEFT);
 }
 
 static void draw_canvas_grid(lv_obj_t *canvas_obj) {
@@ -132,11 +136,15 @@ static void draw_next_step(lv_timer_t *t) {
     int32_t raw_vals[4] = {
         ui_data.power, 
         ui_data.pressure_psi / 10, 
-        ui_data.flow_in * 100.0F, 
+       // ui_data.flow_in * 100.0F, 
+        flow_in * 100.0F, 
         ui_data.speed_rpm
     };
-    
-    int32_t max_vals[4] = {3500, 1100, 1100, 3500};
+    if(ui_data.button_state & ButtonRetractDisp) {
+		raw_vals[2] = ui_data.flow_in * 100.0F;  
+	}
+  
+    int32_t max_vals[4] = {5500, 1100, 1100, 5500};
 
     lv_draw_line_dsc_t line_dsc;
     lv_draw_line_dsc_init(&line_dsc);
