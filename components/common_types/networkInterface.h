@@ -5,10 +5,15 @@
  *      Author: katev
  */
 
+#pragma once
 #ifndef COMPONENTS_MY_BLE_NETWORKINTERFACE_H_
 #define COMPONENTS_MY_BLE_NETWORKINTERFACE_H_
+ 
+#ifdef __cplusplus
+extern "C" {
+#endif
 
-#pragma once
+
 #include "stdint.h" 
 #include "wifi_types.h"
 #include <stdbool.h>
@@ -26,6 +31,9 @@ extern int cred_count;
 
 bool update_wifi_credentials(server_data_t *server_data);
  
+#ifdef __cplusplus
+}
+#endif
 
 
 #endif /* COMPONENTS_MY_BLE_NETWORKINTERFACE_H_ */

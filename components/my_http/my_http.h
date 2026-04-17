@@ -11,6 +11,11 @@
 // components/my_http/my_http.h
 #pragma once
 
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "wifi_types.h"
 #include <stdbool.h>
  
@@ -21,4 +26,8 @@ bool http_get_all_server_data(server_data_t *server_data);
 bool http_send_pump_telemetry(void);
 bool download_firmware_to_spiffs(void);
 bool esp_wifi_check_server_updates(bool *ota_state);
+
+#ifdef __cplusplus
+}
+#endif
 #endif /* COMPONENTS_MY_HTTP_MY_HTTP_H_ */
