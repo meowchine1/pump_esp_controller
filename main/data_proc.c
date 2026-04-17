@@ -49,7 +49,7 @@ float MotorTemperature = 20.0;
 uint32_t AvBoardTemperature = 0;
 // uint16_t CrossState = 0;
 // uint16_t DispState = 0;
-uint16_t ButtonState = 0;
+//uint16_t ButtonState = 0;
 //extern void ChangeButtonsStates(void);
 extern void digit_enter(uint16_t to_MC);
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);

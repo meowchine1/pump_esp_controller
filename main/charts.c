@@ -11,10 +11,10 @@ extern volatile UiData_t ui_data;
 extern lv_obj_t *uic_screenPump;
 
 /* --- Конфигурация --- */
-#define CHART_WIDTH  640
+#define CHART_WIDTH  800
 #define CHART_HEIGHT 340
-#define CHART_POINTS 80 
-#define UPDATE_PERIOD_MS 250 // 4 Гц = 20 секунд на весь экран
+#define CHART_POINTS 120 
+#define UPDATE_PERIOD_MS 250 // 4 Гц = 30 секунд на весь экран
 #define STEP_X (CHART_WIDTH / CHART_POINTS)
 
 static const char *TAG = "Charts_Canvas";
@@ -63,12 +63,12 @@ static void draw_canvas_axes(lv_obj_t *canvas_obj) {
         int16_t y = scale_y(i, 11);
         
         // Рисуем маленькую засечку (тиков)
-        lv_point_t tick_pts[2] = { {45, y}, {50, y} };
-        lv_canvas_draw_line(canvas_obj, tick_pts, 2, &tick_dsc);
+        //lv_point_t tick_pts[2] = { {45, y}, {50, y} };
+        //lv_canvas_draw_line(canvas_obj, tick_pts, 2, &tick_dsc);
         
         // Рисуем цифру
         lv_snprintf(buf, sizeof(buf), "%d", i);
-        draw_canvas_text(canvas_obj, 5, y - 7, 35, buf, LV_TEXT_ALIGN_RIGHT);
+        draw_canvas_text(canvas_obj, 5, y - 7, 15, buf, LV_TEXT_ALIGN_RIGHT);
     }
 
     // 2. Правая шкала (0-3500) - Мощность и Обороты
@@ -119,13 +119,15 @@ static void draw_next_step(lv_timer_t *t) {
     if (!canvas) return;
 
     // Очистка при перезапуске цикла
-    if (current_x + STEP_X >= CHART_WIDTH - 50) {
+    if(current_x == 900){ // Extra value
         lv_canvas_fill_bg(canvas, lv_color_hex(0x1A1A1A), LV_OPA_COVER);
         draw_canvas_grid(canvas);
         draw_canvas_axes(canvas);
         current_x = 50;
-    }
-
+	} 
+	// Останов при достижении конца графика 
+	if (current_x + STEP_X >= CHART_WIDTH - 50) return;
+	
     int16_t next_x = current_x + STEP_X;
     int32_t raw_vals[4] = {
         ui_data.power, 
@@ -176,7 +178,7 @@ static void ui_go_home_handler(lv_event_t *e) {
 
 static void ui_elong_chart_handler(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
-		current_x = 800;
+		current_x = 900;
 		btn_event_handler(Touch_Elong);	
 	}
 }
@@ -208,7 +210,7 @@ static void create_legend_item(lv_obj_t *parent, lv_color_t color, const char *l
 }
 
 void ui_Charts_screen_init(lv_event_t *e) {
-    current_x = 800;
+    current_x = 900; // Extra value!!!
     line_colors[0] = lv_palette_main(LV_PALETTE_RED);
     line_colors[1] = lv_palette_main(LV_PALETTE_BLUE);
     line_colors[2] = lv_palette_main(LV_PALETTE_YELLOW);
