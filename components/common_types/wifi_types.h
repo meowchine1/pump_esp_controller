@@ -67,6 +67,14 @@ typedef struct {
 	char password[MAX_PASSWORD_LEN];
 } wifi_cred_t;
 
+
+/*  valid_battery field rules
+		valid battery      approved battery
+		0                             1         =  запрещена работа без далласа и даллас лицензирован 
+		1                             0         =  разешена работа без далласа и даллас не лицензирован
+		1                             1         =  разрешена работа без далласа и даллас лицензирован
+		0                             0         =  запрещена работа без далласа и даллас не лицензирован 
+		*/ 
 typedef struct {
 	wifi_cred_t wifi_credentials[MAX_WIFI];
 	int cred_count;
@@ -77,7 +85,7 @@ typedef struct {
 	char token[64];
 	uint32_t utc;
 	bool valid;
-	bool valid_battery;
+	int8_t valid_battery;
 } server_data_t;
 
 typedef enum {

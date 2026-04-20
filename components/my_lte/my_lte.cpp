@@ -360,7 +360,7 @@ bool lte_get_all_server_data(server_data_t *server_data) {
 		if (item && cJSON_IsNumber(item)) {
 			server_data->valid_battery = (item->valueint != 0);
 		} else {
-			server_data->valid_battery = false;
+			server_data->valid_battery = -1;
 		}
 		
 		 
