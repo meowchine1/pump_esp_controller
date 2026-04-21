@@ -190,12 +190,20 @@ bool http_get_all_server_data(server_data_t *server_data) {
 
 	strncpy(token, server_data->token,
 			sizeof(token) - 1); // нужно ли, где используется?
-
+			
+	/*  valid_battery field rules
+		valid battery      approved battery
+		0                             1         =  запрещена работа без далласа и даллас лицензирован
+		1                             0         =  разешена работа без далласа и даллас не лицензирован
+		1                             1         =  разрешена работа без далласа и даллас лицензирован
+		0                             0         =  запрещена работа без далласа и даллас не лицензирован
+		-1 broken value, string when parse
+	*/
 	cJSON *item = cJSON_GetObjectItem(root, "valid_battery");
 	if (item && cJSON_IsNumber(item)) {
 		server_data->valid_battery = (item->valueint != 0);
 	} else {
-		server_data->valid_battery = false;
+		server_data->valid_battery = -1;
 	}
 
 	cJSON *utc_item = cJSON_GetObjectItem(root, "utc");

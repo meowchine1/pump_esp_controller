@@ -1105,16 +1105,18 @@ void ble_wifi_coex_init() {
 	   NULL, 0, NULL);*/
 }
 
-bool get_valid_battery_flag(void) { return server_data.valid_battery; }
+int8_t get_valid_battery_flag(void) { return server_data.valid_battery; }
 
 extern uint32_t DALLASKEY;
+
+// TODO DIMA VALID BATTERY
 void show_server_info(void) {
     lv_label_set_text_fmt(ui_GeneralInfo,
-        "Name: %s\nSN: %s\nLoc: %s\nMAC: %s\nValid: %s\nBatt: %08X %s",
+        "Name: %s\nSN: %s\nLoc: %s\nMAC: %s\nValid: %s\nBatt: %08X %d",  //make last %d вместо %s
         server_data.pumpname,
         server_data.sernum,
         server_data.location,
         server_data.mac_val,
         server_data.valid ? "OK" : "FAIL",
-        (int)DALLASKEY, server_data.valid_battery ? "OK" : "FAIL");
+       (int)DALLASKEY, server_data.valid_battery); // fix: (int)DALLASKEY, server_data.valid_battery ? "OK" : "FAIL");
 }
