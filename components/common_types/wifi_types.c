@@ -66,7 +66,7 @@ void get_http_pump_data(char *payload, size_t payload_size) {
 			 mac_value, MaxLflow, MaxPressure, To, Tm,
 			 ((float)Tb * 9.0f / 5.0f) + 32.0f, // °C → °F
 			 (float)TorqueNm,					// мН·м → Н·м
-			 MaxV,
+			 MaxBatU,
 			 (float)ElongTime / 1000.0f, // мс → сек
 			 (unsigned long)TimeStamp, (unsigned long)DALLASKEY);
 }

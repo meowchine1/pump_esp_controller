@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "misc/lv_area.h"
 #include "misc/lv_color.h"
+#include "misc/lv_txt.h"
 #include "ui.h"
 #include "pump_data.h"
 #include "disp_proc.h"
@@ -11,7 +12,7 @@ extern volatile UiData_t ui_data;
 extern lv_obj_t *uic_screenPump;
 extern float flow_in;
 /* --- Конфигурация --- */
-#define CHART_WIDTH  800
+#define CHART_WIDTH  780
 #define CHART_HEIGHT 340
 #define CHART_POINTS 120 
 #define UPDATE_PERIOD_MS 250 // 4 Гц = 30 секунд на весь экран
@@ -52,7 +53,7 @@ static void draw_canvas_text(lv_obj_t *canvas_obj, int16_t x, int16_t y, int16_t
 }
 
 static void draw_canvas_axes(lv_obj_t *canvas_obj) {
-    char buf[8];
+    char buf[16];
     lv_draw_line_dsc_t tick_dsc;
     lv_draw_line_dsc_init(&tick_dsc);
     tick_dsc.color = lv_color_hex(0x606060);
@@ -70,8 +71,8 @@ static void draw_canvas_axes(lv_obj_t *canvas_obj) {
         lv_snprintf(buf, sizeof(buf), "%d", i);
         draw_canvas_text(canvas_obj, 5, y - 7, 15, buf, LV_TEXT_ALIGN_RIGHT);
     }
-    lv_snprintf(buf, sizeof(buf), "Press&Elong");
-    draw_canvas_text(canvas_obj, 5, 12, 200, buf, LV_TEXT_ALIGN_RIGHT);
+    lv_snprintf(buf, sizeof(buf), "Press  &  Elong");
+    draw_canvas_text(canvas_obj, 5, 12, 200, buf, LV_TEXT_ALIGN_AUTO);
 
     // 2. Правая шкала (0-3500) - Мощность и Обороты
     for (int i = 0; i <= 5000; i += 1000) {
@@ -85,8 +86,8 @@ static void draw_canvas_axes(lv_obj_t *canvas_obj) {
         lv_snprintf(buf, sizeof(buf), "%d", i);
         draw_canvas_text(canvas_obj, CHART_WIDTH - 40, y - 7, 40, buf, LV_TEXT_ALIGN_LEFT);
     }
-    lv_snprintf(buf, sizeof(buf), "Speed&Power");
-    draw_canvas_text(canvas_obj, CHART_WIDTH - 100, 12, 200, buf, LV_TEXT_ALIGN_LEFT);
+    lv_snprintf(buf, sizeof(buf), "Speed  &  Power");
+    draw_canvas_text(canvas_obj, CHART_WIDTH - 100, 12, 200, buf, LV_TEXT_ALIGN_AUTO);
 }
 
 static void draw_canvas_grid(lv_obj_t *canvas_obj) {
@@ -123,7 +124,7 @@ static void draw_next_step(lv_timer_t *t) {
     if (!canvas) return;
 
     // Очистка при перезапуске цикла
-    if(current_x == 900){ // Extra value
+    if(current_x == 800){ // Extra value
         lv_canvas_fill_bg(canvas, lv_color_hex(0x1A1A1A), LV_OPA_COVER);
         draw_canvas_grid(canvas);
         draw_canvas_axes(canvas);
@@ -134,16 +135,13 @@ static void draw_next_step(lv_timer_t *t) {
 	
     int16_t next_x = current_x + STEP_X;
     int32_t raw_vals[4] = {
-        ui_data.power, 
-        ui_data.pressure_psi / 10, 
+        abs((int)ui_data.power), 
+        abs((int)ui_data.pressure_psi / 10), 
        // ui_data.flow_in * 100.0F, 
-        flow_in * 100.0F, 
-        ui_data.speed_rpm
+        abs((int)(flow_in * 100.0F)), 
+        abs(ui_data.speed_rpm)
     };
-    if(ui_data.button_state & ButtonRetractDisp) {
-		raw_vals[2] = ui_data.flow_in * 100.0F;  
-	}
-  
+     
     int32_t max_vals[4] = {5500, 1100, 1100, 5500};
 
     lv_draw_line_dsc_t line_dsc;
@@ -186,7 +184,7 @@ static void ui_go_home_handler(lv_event_t *e) {
 
 static void ui_elong_chart_handler(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
-		current_x = 900;
+		current_x = 800;
 		btn_event_handler(Touch_Elong);	
 	}
 }
@@ -218,7 +216,7 @@ static void create_legend_item(lv_obj_t *parent, lv_color_t color, const char *l
 }
 
 void ui_Charts_screen_init(lv_event_t *e) {
-    current_x = 900; // Extra value!!!
+    current_x = 800; // Extra value!!!
     line_colors[0] = lv_palette_main(LV_PALETTE_RED);
     line_colors[1] = lv_palette_main(LV_PALETTE_BLUE);
     line_colors[2] = lv_palette_main(LV_PALETTE_YELLOW);

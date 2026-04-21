@@ -52,6 +52,7 @@ uint32_t AvBoardTemperature = 0;
 //uint16_t ButtonState = 0;
 //extern void ChangeButtonsStates(void);
 float flow_in = 0;
+float flow_cm = 0;
 extern void digit_enter(uint16_t to_MC);
 extern uint16_t get_command(uint16_t command, uint16_t motor_id);
 extern uint32_t compute_header_crc(uint32_t headerPtr);
@@ -85,7 +86,7 @@ EXT_RAM_BSS_ATTR char mac_value[18];
 uint32_t ElongTime = 0;
 int16_t MaxPressure = 0;
 uint32_t TorqueNm = 0;
-int16_t MaxV = 0;
+int16_t MaxBatU = 0;
 int16_t MaxPower = 0;
 float MaxLflow = 0;
 uint32_t TimeStamp = 0;
@@ -111,9 +112,9 @@ int32_t CtoF(int32_t *C) { // celsius to fahrenheit
 }
 float NTC_calc(uint16_t adc_ntc);
 void ElongStarted(void);
-void ElongStopted(void);
+void ElongStoped(void);
 void RetractStarted(void);
-void RetractStopted(void);
+void RetractStoped(void);
 bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time, char *out,
 									size_t out_size, bool use_local);
 //static uint8_t wifi_state = 0;
@@ -279,27 +280,23 @@ void ui_update_callback(void) {
 	}
 
 	// flow_cm
-	static float flow_cm;
-	//static float flow_in;
 	//static float max_elong;
-	if ((ui_data.flow_cm != prev_data.flow_cm) || MaxPressureFlag ||
-	(ui_data.button_state != prev_data.button_state)){
-		if (READ_BIT(ui_data.button_state, ButtonElongDisp)) { //elong
-		    flow_cm   = ui_data.flow_cm;
-		    flow_in   = ui_data.flow_in;
-		    //max_elong = ui_data.flow_cm;
-		} else if (READ_BIT(ui_data.button_state, ButtonRetractDisp)) {//retract
-		    flow_cm = (2 * MaxLflow * 2.54F - ui_data.flow_cm);
-		    flow_in = flow_cm / 2.54F;
-		} else {
-		    // оба бита сброшены — цикл завершён, сбрасываем позицию
-		    flow_cm = 0.0f;
-		    flow_in = 0.0f;
+	uint16_t valve_bits = ui_data.button_state & (ValveElongActiv | ValveRetractActiv);
+	
+	if ((ui_data.flow_cm != prev_data.flow_cm) //|| //MaxPressureFlag ||
+	)//(ui_data.button_state != prev_data.button_state))
+	{
+		if (valve_bits == ValveElongActiv) {         // только elong
+		    flow_cm = ui_data.flow_cm;
+		    flow_in = ui_data.flow_in;
+		} else if (valve_bits == ValveRetractActiv) { // только retract
+		    flow_in = ((3 * MaxLflow - ui_data.flow_in) / 2);
+		    flow_cm  = flow_in * 2.54F;
 		}
 		//if(MaxPressureFlag) flow_in = MaxLflow;
 		lv_obj_set_x(ui_Piston,
-					 (int16_t)((365 * flow_cm / 22.5F) - 185));
-		lv_slider_set_value(ui_SliderLinear, (int32_t)(flow_cm * 10),
+					 ((int16_t)((365 * flow_cm / 22.5F) - 185)));
+		lv_slider_set_value(ui_SliderLinear, abs((int32_t)(flow_cm * 10)),
 							LV_ANIM_OFF);
 		sprintf(str, "%.1f", flow_cm);
 		lv_label_set_text(ui_FlowCmLbl, str);
@@ -538,10 +535,10 @@ void extract_registers_data(void) {
         uint16_t new_btn = aspep_packet.regs[7].value;
 
 		if      (BIT_ROSE(temp_state, new_btn, ValveElongActiv))   { ElongStarted();   }
-		else if (BIT_FELL(temp_state, new_btn, ValveElongActiv))   { ElongStopted();   }
+		else if (BIT_FELL(temp_state, new_btn, ValveElongActiv))   { ElongStoped();   }
 		
 		if      (BIT_ROSE(temp_state, new_btn, ValveRetractActiv)) { RetractStarted(); }
-		else if (BIT_FELL(temp_state, new_btn, ValveRetractActiv)) { RetractStopted(); }
+		else if (BIT_FELL(temp_state, new_btn, ValveRetractActiv)) { RetractStoped(); }
 		
 		// Синхронизируем отслеживаемые биты одной операцией
 		temp_state = (temp_state & ~(ValveElongActiv | ValveRetractActiv))
@@ -865,10 +862,10 @@ float NTC_calc(uint16_t adc_ntc) {
 	return out;
 }
 void ElongStarted(void) {}
-void ElongStopted(void) {
+void ElongStoped(void) {
 	MaxPressureFlag = 1;
 	MaxPressure = temp.max_pressure;
-	MaxV = temp.battery_mv;
+	MaxBatU = temp.battery_mv;
 	MaxLflow = temp.flow_in;
 	To = temp.oil_temp_f;
 	Tm = temp.motor_temp_f;
@@ -888,19 +885,20 @@ void ElongStopted(void) {
 	send_event_to_queue(INTERNET_STATE_SEND_TELEMETRY);
 
 	ESP_LOGD(LOG_TAG, "%d %d %d %d %.2f %d %d %d %d %d",
-			 temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxV,
+			 temp.pressure_threshold, temp.max_pressure, MaxPressure, MaxBatU,
 			 MaxLflow, To, Tm, Tb, TorqueNm, ElongTime);
 }
 void RetractStarted(void) {
-	MaxPressureFlag = 0; //
-	MaxPressure = 0;
-	MaxV = 0;
-	MaxLflow = 0;
+	MaxBatU = 0;
 	TorqueNm = 0;
 	ElongTime = 0;
 }
-void RetractStopted(void) {
+void RetractStoped(void) {
+	MaxPressure = 0;
 	MaxPressureFlag = 0;
+	MaxLflow = 0;
+	flow_cm = 0;
+	flow_in = 0; 
 }
 
 void init_timezone_texas_central(void) {

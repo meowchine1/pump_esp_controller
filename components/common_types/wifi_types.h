@@ -52,7 +52,7 @@ extern uint32_t dallas_key;
 
 #define TELEMETRY_RECORD_SIZE 256
 
-extern int16_t MaxPressure, MaxSpeed, MaxV, To, Tm, Tb;
+extern int16_t MaxPressure, MaxSpeed, MaxBatU, To, Tm, Tb;
 extern uint32_t TorqueNm;
 extern uint32_t TimeStamp;
 extern uint32_t DALLASKEY;
