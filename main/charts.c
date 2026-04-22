@@ -12,9 +12,9 @@ extern volatile UiData_t ui_data;
 extern lv_obj_t *uic_screenPump;
 extern float flow_in;
 /* --- Конфигурация --- */
-#define CHART_WIDTH  780
+#define CHART_WIDTH  640
 #define CHART_HEIGHT 340
-#define CHART_POINTS 120 
+#define CHART_POINTS 80 
 #define UPDATE_PERIOD_MS 250 // 4 Гц = 30 секунд на весь экран
 #define STEP_X (CHART_WIDTH / CHART_POINTS)
 
@@ -25,6 +25,7 @@ static lv_color_t *canvas_buffer = NULL;
 static lv_timer_t *canvas_timer = NULL;
 
 static int16_t current_x = 0;
+static bool is_running = false; // Флаг работы графика
 static lv_point_t last_pts[4]; // Хранение последних Y для 4 линий
 static lv_color_t line_colors[4];
 
@@ -121,27 +122,32 @@ static void draw_canvas_grid(lv_obj_t *canvas_obj) {
     }
 }
 static void draw_next_step(lv_timer_t *t) {
-    if (!canvas) return;
-
-    // Очистка при перезапуске цикла
+	if (!canvas || !is_running) return;
+    /*// Очистка при перезапуске цикла
     if(current_x == 800){ // Extra value
         lv_canvas_fill_bg(canvas, lv_color_hex(0x1A1A1A), LV_OPA_COVER);
         draw_canvas_grid(canvas);
         draw_canvas_axes(canvas);
         current_x = 50;
-	} 
-	// Останов при достижении конца графика 
-	if (current_x + STEP_X >= CHART_WIDTH - 50) return;
-	
+	} */
+
+    // 1. Проверка завершения (граница графика)
+    if (current_x + STEP_X >= CHART_WIDTH - 50) {
+        is_running = false; 
+        lv_timer_pause(canvas_timer); // останов
+        return;
+    }
+
     int16_t next_x = current_x + STEP_X;
+    
     int32_t raw_vals[4] = {
         abs((int)ui_data.power), 
         abs((int)ui_data.pressure_psi / 10), 
-       // ui_data.flow_in * 100.0F, 
-        abs((int)(flow_in * 100.0F)), 
-        abs(ui_data.speed_rpm)
+        (int)(flow_in * 100.0F), 
+        (ui_data.speed_rpm)
     };
-     
+    if (raw_vals[2] < 0) raw_vals[2] = 0;
+    if (raw_vals[3] < 0) raw_vals[3] = 0; 
     int32_t max_vals[4] = {5500, 1100, 1100, 5500};
 
     lv_draw_line_dsc_t line_dsc;
@@ -182,11 +188,32 @@ static void ui_go_home_handler(lv_event_t *e) {
     }
 }
 
-static void ui_elong_chart_handler(lv_event_t *e) {
+/*static void ui_elong_chart_handler_(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
 		current_x = 800;
 		btn_event_handler(Touch_Elong);	
 	}
+}*/
+
+static void ui_elong_chart_handler(lv_event_t *e) {
+    if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
+        // 1. Сброс состояния
+        current_x = 50; // Начинаем с отступа для осей
+        is_running = true;
+
+        // 2. Очистка холста перед новым циклом
+        lv_canvas_fill_bg(canvas, lv_color_hex(0x1A1A1A), LV_OPA_COVER);
+        draw_canvas_grid(canvas);
+        draw_canvas_axes(canvas);
+
+        // 3. Запуск/Возобновление таймера
+        if(canvas_timer) {
+            lv_timer_resume(canvas_timer);
+        }
+
+        // Ваш существующий вызов
+        btn_event_handler(Touch_Elong); 
+    }
 }
 
 static void create_legend_item(lv_obj_t *parent, lv_color_t color, const char *label_text) {
@@ -216,7 +243,7 @@ static void create_legend_item(lv_obj_t *parent, lv_color_t color, const char *l
 }
 
 void ui_Charts_screen_init(lv_event_t *e) {
-    current_x = 800; // Extra value!!!
+    //current_x = 800; // Extra value!!!
     line_colors[0] = lv_palette_main(LV_PALETTE_RED);
     line_colors[1] = lv_palette_main(LV_PALETTE_BLUE);
     line_colors[2] = lv_palette_main(LV_PALETTE_YELLOW);
@@ -225,11 +252,21 @@ void ui_Charts_screen_init(lv_event_t *e) {
     ui_Charts_screen = lv_obj_create(NULL);
     lv_obj_set_style_bg_color(ui_Charts_screen, lv_color_black(), 0);
 
-    // Выделение буфера в RAM (или PSRAM если доступно)
+    /*// Выделение буфера в RAM (или PSRAM если доступно)
     canvas_buffer = (lv_color_t *)malloc(CHART_WIDTH * CHART_HEIGHT * sizeof(lv_color_t));
     
     if (canvas_buffer == NULL) {
         ESP_LOGE(TAG, "Malloc failed!");
+        return;
+    }*/
+    
+    // Выделение памяти в PSRAM
+    if (canvas_buffer == NULL) {
+        canvas_buffer = (lv_color_t *)heap_caps_malloc(CHART_WIDTH * CHART_HEIGHT * sizeof(lv_color_t), MALLOC_CAP_SPIRAM);
+    }
+    
+    if (canvas_buffer == NULL) {
+        ESP_LOGE(TAG, "PSRAM Malloc failed! Not enough memory.");
         return;
     }
 

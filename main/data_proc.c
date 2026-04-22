@@ -128,7 +128,7 @@ uint32_t color = 0;
 // lv_color_hex(0x0C00FF), LV_CHART_AXIS_PRIMARY_Y);;
 
 EXT_RAM_BSS_ATTR volatile UiData_t ui_data; // shared data
-EXT_RAM_BSS_ATTR UiData_t temp;	  // as buffer
+EXT_RAM_BSS_ATTR volatile UiData_t temp;	  // as buffer
 //extern bool wifi_connected;
 volatile bool ui_data_ready = false;
 
