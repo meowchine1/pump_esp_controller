@@ -41,7 +41,7 @@
 #include "soc/gpio_num.h"
 #include "string.h"
 #include "ui.h"
-
+#include "pump_data.h"
 #include "esp_heap_caps.h"
 
 #define LOG_TASK_RESOURCE_USAGE() do { \
@@ -59,7 +59,7 @@
 
 // static const int RX_BUF_SIZE = 1024;
 #define RX_BUF_SIZE (256)
-
+extern volatile UiData_t ui_data;
 #define TXD_PIN (GPIO_NUM_17)
 #define RXD_PIN (GPIO_NUM_18)
 bool command_pending = false;
@@ -413,7 +413,7 @@ void mcp_transaction_task(void *arg) {
                     aspep_packet.rx_data_type = (uint32_t)(aspep_packet.rx_data[0] & 0x0F);
                     wait_response = true;
                     timeout_count = 0; 
-                    ESP_LOGI(LOG_TAG, "Response received: %d bytes", len);
+                    ESP_LOGI(LOG_TAG, "Response received: %d bytes speed %d", len, ui_data.speed_rpm);
                     /*for (int i = 0; i < len; i++) {
 				        ESP_LOGI(LOG_TAG, "RX[%d] = %02X", i, aspep_packet.rx_data[i]);
 				    }*/

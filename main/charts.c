@@ -139,12 +139,16 @@ static void draw_next_step(lv_timer_t *t) {
     }
 
     int16_t next_x = current_x + STEP_X;
-    
+    static int speed = 0;
+    // Remove speed flash in finish - we dont know reason but MC get high value
+    if  (ui_data.speed_rpm < 5000){
+		speed = ui_data.speed_rpm;
+	}
     int32_t raw_vals[4] = {
         abs((int)ui_data.power), 
         abs((int)ui_data.pressure_psi / 10), 
         (int)(flow_in * 100.0F), 
-        (ui_data.speed_rpm)
+        speed
     };
     if (raw_vals[2] < 0) raw_vals[2] = 0;
     if (raw_vals[3] < 0) raw_vals[3] = 0; 
