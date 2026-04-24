@@ -30,10 +30,12 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
+#include <stdio.h>
+#include <stdbool.h>
 #include "Adafruit_DAP.h"
 #include "Adafruit_DAP_STM32.h"
-
 #include "dap.h"
+
 //#include "dap_config.h"
 
 #define min(a,b) ((a) < (b) ? (a) : (b))
