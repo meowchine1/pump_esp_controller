@@ -30,11 +30,13 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
+#include "include/Ada_DAP.h"
+
 #include <stdio.h>
 #include <stdbool.h>
-#include "Adafruit_DAP.h"
-#include "Adafruit_DAP_STM32.h"
 #include "dap.h"
+#include "dap_config.h"
+#include "include/DAP_STM32.h"
 
 //#include "dap_config.h"
 
@@ -46,8 +48,7 @@
 #include <Adafruit_TinyUSB.h>
 #endif
 
-static uint8_t hid_buffer[256];
-#define REPORT_SIZE 64
+static uint8_t hid_buffer[DAP_CONFIG_PACKET_SIZE];
 
 bool ada_begin(int swclk, int swdio, int nreset){ //, ErrorHandler perr) {
 //  perror_exit = perr;
@@ -61,7 +62,7 @@ bool ada_targetConnect(uint32_t swj_clock) {
   // First disconnect, in case this really is e reconnect
   if (!dap_disconnect()) return false;
   if (!dap_connect()) return false;
-  if (!dap_transfer_configure(0, 128, 128)) return false;
+  if (!dap_transfer_configure(8, 1024, 1024)) return false;
   if (!ada_dap_swd_configure(0))            return false;
   if (!dap_swj_clock(swj_clock))            return false;
   if (!dap_reset_link())                    return false;
@@ -75,7 +76,7 @@ bool dbg_dap_cmd(uint8_t *data, int size, int rsize) {
   // TODO: leaving off here, we can only write 64 bytes at a time
   char cmd = data[0];
 
-  memset(hid_buffer, 0xff, REPORT_SIZE + 1);
+ memset(hid_buffer, 0xff, DAP_CONFIG_PACKET_SIZE);
 
 //  noInterrupts(); //TODO: interrupts required?
   dap_process_request(data, hid_buffer);
@@ -87,7 +88,7 @@ bool dbg_dap_cmd(uint8_t *data, int size, int rsize) {
     return false;
   }
 
-  memcpy(data, &hid_buffer[1], size);
+  memcpy(data, &hid_buffer[1], size - 1);
 
   return true;
 }
@@ -397,12 +398,12 @@ bool dap_write_word(uint32_t addr, uint32_t data) {
 
 //-----------------------------------------------------------------------------
 bool dap_read_block(uint32_t addr, uint8_t *data, int size) {
-  int max_size = (32 - 5) & ~3;
+  int max_size = (DAP_CONFIG_PACKET_SIZE - 5) & ~3;
   int offs = 0;
 
   while (size) {
     int align, sz;
-    uint8_t buf[1024];
+    uint8_t buf[DAP_CONFIG_PACKET_SIZE];
 
     align = 0x400 - (addr - (addr & ~0x3ff));
     sz = (size > max_size) ? max_size : size;
@@ -437,12 +438,12 @@ bool dap_read_block(uint32_t addr, uint8_t *data, int size) {
 //-----------------------------------------------------------------------------
 bool dap_write_block(uint32_t addr, const uint8_t *data,
                                    int size) {
-  int max_size = (512 - 5) & ~3;
+  int max_size = (DAP_CONFIG_PACKET_SIZE - 5) & ~3;
   int offs = 0;
 
   while (size) {
     int align, sz;
-    uint8_t buf[1024];
+    uint8_t buf[DAP_CONFIG_PACKET_SIZE];
 
     align = 0x400 - (addr - (addr & ~0x3ff));
     sz = (size > max_size) ? max_size : size;

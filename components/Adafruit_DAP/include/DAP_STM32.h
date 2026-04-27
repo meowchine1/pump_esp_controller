@@ -35,22 +35,12 @@
 
 #include <stdlib.h>
 #include <stdbool.h>
-//#include "Adafruit_DAP.h"
 extern uint32_t program_start(uint32_t addr, uint32_t size);
-
-// DAP for STM32
-//class Adafruit_DAP_STM32 : public Adafruit_DAP {
-//public:
-//  Adafruit_DAP_STM32(void);
-//  ~Adafruit_DAP_STM32(void){};
 
 
 uint32_t getTypeID(void);
 bool stm_select(uint32_t *id);
 void stm_deselect(void);
-void stm_erase(void);
-uint32_t stm_program_start(uint32_t addr, uint32_t size);
-void stm_programBlock(uint32_t addr, const uint8_t *buf, uint32_t size);
 bool stm_protectBoot(void);
 bool stm_unprotectBoot(void);
 bool stm_programFlash(uint32_t addr, const uint8_t *buf, uint32_t count, bool do_verify); // = true);
@@ -72,9 +62,6 @@ struct Adafruit_DAP_STM32{
   bool (*stm_select)(uint32_t *id);
   void (*stm_deselect)(void);
 
-  void (*stm_erase)(void);
-  uint32_t (*stm_program_start)(uint32_t addr, uint32_t size);
-  void (*stm_programBlock)(uint32_t addr, const uint8_t *buf, uint32_t size);
 
   bool (*stm_protectBoot)(void);
   bool (*stm_unprotectBoot)(void);

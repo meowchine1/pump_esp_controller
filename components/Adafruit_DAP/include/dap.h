@@ -40,6 +40,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/timers.h"
+#include "esp_timer.h"
 /*- Prototypes --------------------------------------------------------------*/
 bool dap_init(int swclk, int swdio, int nreset);
 void dap_filter_request(uint8_t *req);
@@ -47,5 +48,5 @@ void dap_process_request(uint8_t *req, uint8_t *resp);
 void dap_clock_test(int delay);
 void dap_setup_clock(int cycles);
 void dap_swd_configure(uint8_t *req, uint8_t *resp);
-
+void delay(uint32_t millis);
 #endif // _DAP_H_

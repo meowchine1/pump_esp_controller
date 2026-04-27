@@ -32,33 +32,18 @@
 
 /*- Includes ----------------------------------------------------------------*/
 #include "dap.h"
-//#include "dap_config.h"
+#include "dap_config.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
+#include "esp_timer.h"
+
 //#include "freertos/timers.h"
 
 int DAP_CONFIG_SWCLK_PIN;
 int DAP_CONFIG_SWDIO_PIN;
 int DAP_CONFIG_nRESET_PIN;
 
-#if defined(ARDUINO_ARCH_SAMD)
-// ultra speedy
-volatile uint32_t *SWCLK_OUTSETREG, *SWCLK_OUTCLRREG, *SWCLK_DIRREG,
-    *SWCLK_INREG;
-uint32_t SWCLK_PINMASK;
-volatile uint32_t *SWDIO_OUTSETREG, *SWDIO_OUTCLRREG, *SWDIO_DIRREG,
-    *SWDIO_INREG;
-uint32_t SWDIO_PINMASK;
-#elif defined(TEENSYDUINO)
-volatile uint32_t SWCLK_BITMASK, *SWCLK_PORTCONFIG;
-volatile uint8_t *SWCLK_PORTMODE, *SWCLK_PORTSET, *SWCLK_PORTCLEAR,
-    *SWCLK_PORT_INPUT_REG;
-
-volatile uint32_t SWDIO_BITMASK, *SWDIO_PORTCONFIG;
-volatile uint8_t *SWDIO_PORTMODE, *SWDIO_PORTSET, *SWDIO_PORTCLEAR,
-    *SWDIO_PORT_INPUT_REG;
-#endif
 
 #ifdef DAP_CONFIG_ENABLE_JTAG
 #error JTAG is not supported. If you have a real need for it, please contact me.
@@ -193,6 +178,9 @@ static inline void dap_delay_loop(int delay) {
   }
 }
 
+void delay(uint32_t millis){
+	vTaskDelay(pdMS_TO_TICKS(millis)); //
+}
 //-----------------------------------------------------------------------------
 static void dap_swd_clock_slow(int cycles) {
   while (cycles > 0) {
@@ -316,17 +304,20 @@ static int dap_swd_operation(int req, uint32_t *data) {
 
       dap_swd_clock(dap_swd_turnaround);
 
-      DAP_CONFIG_SWDIO_TMS_out();
-    } else {
-      dap_swd_clock(dap_swd_turnaround);
+	  DAP_CONFIG_SWDIO_TMS_out();
+	  } else {
+	    /* write transfer */
+	    if (!data) return DAP_TRANSFER_INVALID;   /* defensive */
+	    uint32_t wval = *data;
 
-      DAP_CONFIG_SWDIO_TMS_out();
+		dap_swd_clock(dap_swd_turnaround);
+		DAP_CONFIG_SWDIO_TMS_out();
 
-      dap_swd_write(*data, 32);
-      dap_swd_write(dap_parity(*data), 1);
-    }
-
-    DAP_CONFIG_SWDIO_TMS_write(0);
+		dap_swd_write(wval, 32);
+		dap_swd_write(dap_parity(wval), 1);
+	  }
+	
+		DAP_CONFIG_SWDIO_TMS_write(0);
     dap_swd_clock(dap_idle_cycles);
   }
 
@@ -375,7 +366,7 @@ static void dap_swd_transfer(uint8_t *req, uint8_t *resp) {
   int req_count, resp_count, request, ack;
   uint8_t *req_data, *resp_data;
   bool posted_read, verify_write;
-  uint32_t data, match_value;
+  uint32_t data = 0, match_value = 0;
 
   req_count = req[1];
   req_data = &req[2];
@@ -498,7 +489,7 @@ static void dap_swd_transfer(uint8_t *req, uint8_t *resp) {
 static void dap_swd_transfer_block(uint8_t *req, uint8_t *resp) {
   int req_count, resp_count, request, ack;
   uint8_t *req_data, *resp_data;
-  uint32_t data;
+  uint32_t data = 0;
 
   req_count = ((int)req[2] << 8) | req[1];
   request = req[3];
@@ -585,11 +576,11 @@ static void dap_info(uint8_t *req, uint8_t *resp) {
   } else if (DAP_INFO_PACKET_COUNT == index) {
     resp[0] = 1;
     resp[1] = DAP_CONFIG_PACKET_COUNT;
-  } else if (DAP_INFO_PACKET_SIZE == index) {
+} else if (DAP_INFO_PACKET_SIZE == index) {
     resp[0] = 2;
-    resp[1] = DAP_CONFIG_PACKET_SIZE;
-    resp[2] = DAP_CONFIG_PACKET_SIZE >> 8;
-  }
+    resp[1] = (uint8_t)(DAP_CONFIG_PACKET_SIZE & 0xFF);
+    resp[2] = (uint8_t)((DAP_CONFIG_PACKET_SIZE >> 8) & 0xFF);
+}
 }
 
 //-----------------------------------------------------------------------------
@@ -693,7 +684,7 @@ static void dap_transfer_abort(uint8_t *req, uint8_t *resp) {
 static void dap_write_abort(uint8_t *req, uint8_t *resp) {
 #ifdef DAP_CONFIG_ENABLE_SWD
   if (DAP_PORT_SWD == dap_port) {
-    uint32_t data;
+    uint32_t data = 0;
 
     data = ((uint32_t)req[4] << 24) | ((uint32_t)req[3] << 16) |
            ((uint32_t)req[2] << 8) | ((uint32_t)req[1] << 0);
@@ -718,7 +709,7 @@ static void dap_delay(uint8_t *req, uint8_t *resp) {
 
   delay = ((int)req[1] << 8) | req[0];
 
-  delayMicroseconds(delay);
+  esp_rom_delay_us(delay);
 
   resp[0] = DAP_OK;
 }
@@ -849,37 +840,10 @@ static void dap_jtag_idcode(uint8_t *req, uint8_t *resp) {
 
 //-----------------------------------------------------------------------------
 bool dap_init(int swclk, int swdio, int nreset) {
+  if (swclk < 0 || swdio < 0) return false;	
   DAP_CONFIG_SWCLK_PIN = swclk;
   DAP_CONFIG_SWDIO_PIN = swdio;
   DAP_CONFIG_nRESET_PIN = nreset;
-
-#if defined(ARDUINO_ARCH_SAMD)
-  SWCLK_OUTSETREG = &(PORT->Group[g_APinDescription[swclk].ulPort].OUTSET.reg);
-  SWCLK_OUTCLRREG = &(PORT->Group[g_APinDescription[swclk].ulPort].OUTCLR.reg);
-  SWCLK_DIRREG = portModeRegister(digitalPinToPort(swclk));
-  SWCLK_INREG = portInputRegister(digitalPinToPort(swclk));
-  SWCLK_PINMASK = digitalPinToBitMask(swclk);
-
-  SWDIO_OUTSETREG = &(PORT->Group[g_APinDescription[swdio].ulPort].OUTSET.reg);
-  SWDIO_OUTCLRREG = &(PORT->Group[g_APinDescription[swdio].ulPort].OUTCLR.reg);
-  SWDIO_INREG = portInputRegister(digitalPinToPort(swdio));
-  SWDIO_DIRREG = portModeRegister(digitalPinToPort(swdio));
-  SWDIO_PINMASK = digitalPinToBitMask(swdio);
-#elif defined(TEENSYDUINO)
-  SWDIO_BITMASK = digitalPinToBitMask(swdio);
-  SWDIO_PORTCLEAR = portClearRegister(swdio);
-  SWDIO_PORTSET = portSetRegister(swdio);
-  SWDIO_PORTCONFIG = portConfigRegister(swdio);
-  SWDIO_PORTMODE = portModeRegister(swdio);
-  SWDIO_PORT_INPUT_REG = portInputRegister(swdio);
-
-  SWCLK_BITMASK = digitalPinToBitMask(swclk);
-  SWCLK_PORTCLEAR = portClearRegister(swclk);
-  SWCLK_PORTSET = portSetRegister(swclk);
-  SWCLK_PORTCONFIG = portConfigRegister(swclk);
-  SWCLK_PORTMODE = portModeRegister(swclk);
-  SWCLK_PORT_INPUT_REG = portInputRegister(swclk);
-#endif
 
   dap_port = 0;
   dap_abort = false;
@@ -976,63 +940,9 @@ void dap_clock_test(int delay) {
   }
 }
 
-
-
-void portWrite(unsigned char output, _Bool level){
-	gpio_set_level(output, level);
-}
-
-int portRead(gpio_num_t output){
-	return gpio_get_level(output);
-}
-
-uint32_t millis(void){
-	return (uint32_t)(esp_timer_get_time() / 1000); //MICRO SEC from start
-//	return (uint32_t)(esp_timer_impl_get_time()/1000);
-//	return 1;
-}
-
-void delayMicroseconds(uint32_t delay){
-	static uint32_t oldtime;
-	oldtime = esp_timer_get_time();
-	while(esp_timer_get_time() < (oldtime + delay)){
-
-	}
-
-}
-
 void yield(void){
 	__asm__ __volatile__ ("nop");
 }
-void delay(uint32_t millis){
-	vTaskDelay(millis); //
-}
-/*
-	inline void HAL_GPIO_SWCLK_write(uint32_t value){gpio_set_direction(SWCLK, GPIO_MODE_INPUT);}
-	inline void HAL_GPIO_SWDIO_write(uint32_t value){gpio_set_level(SWCLK, value);}
-	inline void HAL_GPIO_SWCLK_in(void){gpio_set_direction(SWCLK, GPIO_MODE_INPUT);}
-  inline void HAL_GPIO_SWCLK_out(void){gpio_set_direction(SWCLK, GPIO_MODE_OUTPUT);}
-  inline void HAL_GPIO_SWDIO_in(void){gpio_set_direction(SWDIO, GPIO_MODE_INPUT);}
-  inline void HAL_GPIO_SWDIO_out(void){gpio_set_direction(SWDIO, GPIO_MODE_OUTPUT);}
-  inline void HAL_GPIO_SWDIO_pullup(void){gpio_set_pull_mode(SWDIO, GPIO_PULLUP_ONLY);}
-  inline void HAL_GPIO_SWDIO_set(void){gpio_set_level(SWDIO, 1);}
-  inline void HAL_GPIO_SWCLK_set(void){gpio_set_level(SWCLK, 1);}
-  inline void HAL_GPIO_SWDIO_clr(void){gpio_set_level(SWDIO, 0);}
-  inline void HAL_GPIO_SWCLK_clr(void){gpio_set_level(SWCLK, 0);}
-  inline int HAL_GPIO_SWCLK_read(){return gpio_get_level(SWCLK);}
-  inline int HAL_GPIO_SWDIO_read(){return gpio_get_level(SWDIO);}
-*/
 
-void pinMode(uint8_t pinnum, uint8_t mode){
-	if (INPUT == mode){
-		gpio_set_direction(pinnum, GPIO_MODE_INPUT);
-	}
-	if (INPUT_PULLUP == mode){
-		gpio_set_pull_mode(pinnum, GPIO_PULLUP_ONLY);
-	}
-	if (OUTPUT == mode){
-		gpio_set_direction(pinnum, GPIO_MODE_OUTPUT);
-	}
-}
 
 

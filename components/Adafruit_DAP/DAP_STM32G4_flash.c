@@ -23,12 +23,14 @@
 #include <string.h>
 #include <stdio.h>
 
-#include "Adafruit_DAP.h"
-#include "Adafruit_DAP_STM32.h"
 #include "dap.h"
-
+#include "esp_timer.h"
+#include "include/Ada_DAP.h"
+#include "include/DAP_STM32.h"
+static inline uint32_t millis(void) {
+    return (uint32_t)(esp_timer_get_time() / 1000);
+}
 extern device_t target_device;
-extern uint32_t millis(void);
 
 /* ------------------------------------------------------------------ */
 /*  Register definitions (STM32G4 RM0440)                              */

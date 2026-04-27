@@ -1,345 +1,158 @@
 /*
- * Copyright (c) 2013-2017, Alex Taradov <alex@taradov.com>, Adafruit
- * <info@adafruit.com>
- * All rights reserved.
+ * dap_config.h  --  ESP32-S3 / ESP-IDF backend for Free-DAP / Adafruit_DAP.
  *
- * This is mostly a re-mix of Alex Taradovs excellent Free-DAP code - we just
- * put both halves into one library and wrapped it up in Arduino compatibility
+ * Provides every DAP_CONFIG_* symbol referenced from dap.c.  All bit-bang
+ * primitives go through pre-computed register pointers + masks so the hot
+ * path is exactly one MMIO write (no driver/HAL calls).
  *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions are met:
- *
- * 1. Redistributions of source code must retain the above copyright notice,
- *    this list of conditions and the following disclaimer.
- * 2. Redistributions in binary form must reproduce the above copyright
- *    notice, this list of conditions and the following disclaimer in the
- *    documentation and/or other materials provided with the distribution.
- * 3. The name of the author may not be used to endorse or promote products
- *    derived from this software without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
- * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
- * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
- * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
- * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
- * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
- * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
- * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
- * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
- * POSSIBILITY OF SUCH DAMAGE.
+ * Include this from dap.h, OR uncomment the
+ *     //#include "dap_config.h"
+ * in dap.c.
  */
 
-#ifndef _DAP_CONFIG_H_
-#define _DAP_CONFIG_H_
+#ifndef DAP_CONFIG_H_
+#define DAP_CONFIG_H_
 
-/*- Includes ----------------------------------------------------------------*/
-//#include "Arduino.h"
-#include "driver/gpio.h"
-//#include "esp-timer.h"
+#include <stdint.h>
+#include <stdbool.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
 
-#define LOW  0
-#define HIGH 1
-
-static inline void DAP_CONFIG_SWCLK_TCK_clr(void);
-static inline void DAP_CONFIG_SWCLK_TCK_set(void);
-static inline void DAP_CONFIG_SWDIO_TMS_clr(void);
-static inline void DAP_CONFIG_SWDIO_TMS_set(void);
-
+/* ------------------------------------------------------------------ */
+/*  Feature selection                                                  */
+/* ------------------------------------------------------------------ */
 #define DAP_CONFIG_ENABLE_SWD
-//#define DAP_CONFIG_ENABLE_JTAG
+/* JTAG is not implemented in this port — leave undefined. */
+/* #define DAP_CONFIG_ENABLE_JTAG */
 
-#define DAP_CONFIG_DEFAULT_PORT DAP_PORT_SWD
-#define DAP_CONFIG_DEFAULT_CLOCK 50
+#define DAP_CONFIG_DEFAULT_PORT     1   /* DAP_PORT_SWD */
 
-#define DAP_CONFIG_PACKET_SIZE 64
-#define DAP_CONFIG_PACKET_COUNT 1
+/* dap_swj_clock() raw value — see note in source.  0 = fast (no NOPs). */
+#define DAP_CONFIG_DEFAULT_CLOCK    0
 
-extern int DAP_CONFIG_SWCLK_PIN;
-extern int DAP_CONFIG_SWDIO_PIN;
-extern int DAP_CONFIG_nRESET_PIN;
+#define DAP_CONFIG_PACKET_COUNT     1
+#define DAP_CONFIG_PACKET_SIZE      512   /* keep in sync with hid_buffer */
 
-extern int64_t esp_timer_get_time(void);
-
-void portWrite(unsigned char output, _Bool level);
-int portRead(gpio_num_t output);
-uint32_t millis(void);
-void delayMicroseconds(uint32_t delay);
-void yield(void);
-void delay(uint32_t millis);
-
-enum{
-	INPUT,
-	OUTPUT,
-	INPUT_PULLUP
-};
-
-void pinMode(uint8_t pinnum, uint8_t mode);
-
-#if defined(ARDUINO_ARCH_SAMD)
-// ultra speedy
-extern volatile uint32_t *SWCLK_OUTSETREG, *SWCLK_OUTCLRREG, *SWCLK_DIRREG,
-    *SWCLK_INREG;
-extern uint32_t SWCLK_PINMASK;
-extern volatile uint32_t *SWDIO_OUTSETREG, *SWDIO_OUTCLRREG, *SWDIO_DIRREG,
-    *SWDIO_INREG;
-extern uint32_t SWDIO_PINMASK;
-
-#elif defined(TEENSYDUINO)
-
-extern volatile uint32_t SWCLK_BITMASK, *SWCLK_PORTCONFIG;
-extern volatile uint8_t *SWCLK_PORTMODE, *SWCLK_PORTSET, *SWCLK_PORTCLEAR,
-    *SWCLK_PORT_INPUT_REG;
-
-extern volatile uint32_t SWDIO_BITMASK, *SWDIO_PORTCONFIG;
-extern volatile uint8_t *SWDIO_PORTMODE, *SWDIO_PORTSET, *SWDIO_PORTCLEAR,
-    *SWDIO_PORT_INPUT_REG;
-
-#endif
-
-// Set the value to NULL if you want to disable a string
-// DAP_CONFIG_PRODUCT_STR must contain "CMSIS-DAP" to be compatible with the
-// standard
-#define DAP_CONFIG_VENDOR_STR "Texas"
-#define DAP_CONFIG_PRODUCT_STR "Generic CMSIS-DAP Adapter"
-#define DAP_CONFIG_SER_NUM_STR "2023-12-15"
-#define DAP_CONFIG_FW_VER_STR "v0.3"
+/* Identifier strings reported by ID_DAP_INFO. */
+#define DAP_CONFIG_VENDOR_STR        "Espressif"
+#define DAP_CONFIG_PRODUCT_STR       "ESP32-S3 CMSIS-DAP"
+#define DAP_CONFIG_SER_NUM_STR       "0001"
+#define DAP_CONFIG_FW_VER_STR        "1.0"
 #define DAP_CONFIG_DEVICE_VENDOR_STR NULL
-#define DAP_CONFIG_DEVICE_NAME_STR "Disp" //NULL
+#define DAP_CONFIG_DEVICE_NAME_STR   NULL
 
-//#define DAP_CONFIG_RESET_TARGET_FN     target_specific_reset_function
+/* ------------------------------------------------------------------ */
+/*  Pin context — populated by DAP_CONFIG_SETUP() from runtime pin nrs */
+/* ------------------------------------------------------------------ */
+typedef struct {
+    volatile uint32_t *out_w1ts;     /* write mask -> drive high           */
+    volatile uint32_t *out_w1tc;     /* write mask -> drive low            */
+    volatile uint32_t *enable_w1ts;  /* write mask -> output enable        */
+    volatile uint32_t *enable_w1tc;  /* write mask -> output disable (HiZ) */
+    volatile uint32_t *in_reg;       /* read -> bit reflects pin level     */
+    uint32_t mask;                   /* 1 << (pin % 32)                    */
+    int      pin;                    /* original pin number, for IO-MUX    */
+} dap_pin_ctx_t;
 
-// A value at which dap_clock_test() produces 1 kHz output on the SWCLK pin
-#define DAP_CONFIG_DELAY_CONSTANT 4000
+extern dap_pin_ctx_t dap_swclk_pin;
+extern dap_pin_ctx_t dap_swdio_pin;
+extern dap_pin_ctx_t dap_nreset_pin;
 
-// A threshold for switching to fast clock (no added delays)
-// This is the frequency produced by dap_clock_test(1) on the SWCLK pin
-#define DAP_CONFIG_FAST_CLOCK 463000 // Hz
-
-/*- Implementations ---------------------------------------------------------*/
-
-//-----------------------------------------------------------------------------
-static inline void DAP_CONFIG_SWCLK_TCK_write(int value) {
-  if (value == 0)
-    DAP_CONFIG_SWCLK_TCK_clr();
-  else
-    DAP_CONFIG_SWCLK_TCK_set();
-}
-
-//-----------------------------------------------------------------------------
-static inline void DAP_CONFIG_SWDIO_TMS_write(int value) {
-  if (value == 0)
-    DAP_CONFIG_SWDIO_TMS_clr();
-  else
-    DAP_CONFIG_SWDIO_TMS_set();
-}
-
-//-----------------------------------------------------------------------------
-static inline void DAP_CONFIG_TDO_write(int value) {
-  (void) value;
-  // DAP_gpio_write(DAP_CONFIG_TDO.ulPort, DAP_CONFIG_TDO.ulPin, value);
-}
-
-//-----------------------------------------------------------------------------
-static inline void DAP_CONFIG_nTRST_write(int value) {
-  (void) value;
-  // DAP_gpio_write(DAP_CONFIG_nTRST.ulPort, DAP_CONFIG_nTRST.ulPin, value);
-}
-
-//-----------------------------------------------------------------------------
-static inline void DAP_CONFIG_nRESET_write(int value) {
-  if(DAP_CONFIG_nRESET_PIN > 0) portWrite(DAP_CONFIG_nRESET_PIN, value);
-}
-
-//-----------------------------------------------------------------------------
-static inline int DAP_CONFIG_SWCLK_TCK_read(void) {
-#if defined(ARDUINO_ARCH_SAMD)
-  return (*SWCLK_INREG & SWCLK_PINMASK) != 0;
-#elif defined(TEENSYDUINO)
-  return (*SWCLK_PORT_INPUT_REG & SWCLK_BITMASK) ? 1 : 0;
-#else
-  return portRead(DAP_CONFIG_SWCLK_PIN);
-#endif
-}
-
-//-----------------------------------------------------------------------------
-static inline int DAP_CONFIG_SWDIO_TMS_read(void) {
-#if defined(ARDUINO_ARCH_SAMD)
-  return (*SWDIO_INREG & SWDIO_PINMASK) != 0;
-#elif defined(TEENSYDUINO)
-  return (*SWDIO_PORT_INPUT_REG & SWDIO_BITMASK) ? 1 : 0;
-#else
-  return portRead(DAP_CONFIG_SWDIO_PIN);
-#endif
-}
-
-//-----------------------------------------------------------------------------
-static inline int DAP_CONFIG_TDI_read(void) {
-  // return (DAP_gpio_read_bulk(DAP_CONFIG_TDI.ulPort) & (1 <<
-  // DAP_CONFIG_TDI.ulPin)) > 0;
-  return 0;
-}
-
-//-----------------------------------------------------------------------------
-static inline int DAP_CONFIG_TDO_read(void) {
-  // return (DAP_gpio_read_bulk(DAP_CONFIG_TD0.ulPort) & (1 <<
-  // DAP_CONFIG_TD0.ulPin)) > 0;
-  return 0;
-}
-
-//-----------------------------------------------------------------------------
-static inline int DAP_CONFIG_nTRST_read(void) {
-  // return (DAP_gpio_read_bulk(DAP_CONFIG_nTRST.ulPort) & (1 <<
-  // DAP_CONFIG_nTRST.ulPin)) > 0;
-  return 0;
-}
-
-//-----------------------------------------------------------------------------
-static inline int DAP_CONFIG_nRESET_read(void) {
-  return 1; //portRead(DAP_CONFIG_nRESET_PIN);
-}
-
-//-----------------------------------------------------------------------------
+/* ------------------------------------------------------------------ */
+/*  SWCLK — always output                                              */
+/* ------------------------------------------------------------------ */
 static inline void DAP_CONFIG_SWCLK_TCK_set(void) {
-#if defined(ARDUINO_ARCH_SAMD)
-  *SWCLK_OUTSETREG = SWCLK_PINMASK;
-#elif defined(TEENSYDUINO)
-  *SWCLK_PORTSET = SWCLK_BITMASK;
-#else
-  portWrite(DAP_CONFIG_SWCLK_PIN, HIGH);
-#endif
+    *dap_swclk_pin.out_w1ts = dap_swclk_pin.mask;
 }
-
-//-----------------------------------------------------------------------------
 static inline void DAP_CONFIG_SWCLK_TCK_clr(void) {
-#if defined(ARDUINO_ARCH_SAMD)
-  *SWCLK_OUTCLRREG = SWCLK_PINMASK;
-#elif defined(TEENSYDUINO)
-  *SWCLK_PORTCLEAR = SWCLK_BITMASK;
-#else
-  portWrite(DAP_CONFIG_SWCLK_PIN, LOW);
-#endif
+    *dap_swclk_pin.out_w1tc = dap_swclk_pin.mask;
+}
+static inline void DAP_CONFIG_SWCLK_TCK_write(int v) {
+    if (v) *dap_swclk_pin.out_w1ts = dap_swclk_pin.mask;
+    else   *dap_swclk_pin.out_w1tc = dap_swclk_pin.mask;
+}
+static inline int  DAP_CONFIG_SWCLK_TCK_read(void) {
+    return (*dap_swclk_pin.in_reg & dap_swclk_pin.mask) ? 1 : 0;
+}
+static inline void DAP_CONFIG_SWCLK_TCK_in(void)  {
+    *dap_swclk_pin.enable_w1tc = dap_swclk_pin.mask;
+}
+static inline void DAP_CONFIG_SWCLK_TCK_out(void) {
+    *dap_swclk_pin.enable_w1ts = dap_swclk_pin.mask;
 }
 
-//-----------------------------------------------------------------------------
+/* ------------------------------------------------------------------ */
+/*  SWDIO — bidirectional; OE flips with TMS_in/TMS_out                */
+/* ------------------------------------------------------------------ */
 static inline void DAP_CONFIG_SWDIO_TMS_set(void) {
-#if defined(ARDUINO_ARCH_SAMD)
-  *SWDIO_OUTSETREG = SWDIO_PINMASK;
-#elif defined(TEENSYDUINO)
-  *SWDIO_PORTSET = SWDIO_BITMASK;
-#else
-  portWrite(DAP_CONFIG_SWDIO_PIN, HIGH);
-#endif
+    *dap_swdio_pin.out_w1ts = dap_swdio_pin.mask;
 }
-
-//-----------------------------------------------------------------------------
 static inline void DAP_CONFIG_SWDIO_TMS_clr(void) {
-#if defined(ARDUINO_ARCH_SAMD)
-  *SWDIO_OUTCLRREG = SWDIO_PINMASK;
-#elif defined(TEENSYDUINO)
-  *SWDIO_PORTCLEAR = SWDIO_BITMASK;
-#else
-  portWrite(DAP_CONFIG_SWDIO_PIN, LOW);
-#endif
+    *dap_swdio_pin.out_w1tc = dap_swdio_pin.mask;
 }
-
-//-----------------------------------------------------------------------------
-static inline void DAP_CONFIG_SWDIO_TMS_in(void) {
-#if defined(ARDUINO_ARCH_SAMD)
-  *SWDIO_DIRREG &= ~SWDIO_PINMASK;
-#elif defined(TEENSYDUINO)
-  *SWDIO_PORTMODE &= ~SWDIO_BITMASK;
-  *SWDIO_PORTCONFIG = PORT_PCR_MUX(1);
-#else
-  pinMode(DAP_CONFIG_SWDIO_PIN, INPUT);
-#endif
+static inline void DAP_CONFIG_SWDIO_TMS_write(int v) {
+    if (v) *dap_swdio_pin.out_w1ts = dap_swdio_pin.mask;
+    else   *dap_swdio_pin.out_w1tc = dap_swdio_pin.mask;
 }
-
-//-----------------------------------------------------------------------------
+static inline int  DAP_CONFIG_SWDIO_TMS_read(void) {
+    return (*dap_swdio_pin.in_reg & dap_swdio_pin.mask) ? 1 : 0;
+}
+static inline void DAP_CONFIG_SWDIO_TMS_in(void)  {
+    *dap_swdio_pin.enable_w1tc = dap_swdio_pin.mask;
+}
 static inline void DAP_CONFIG_SWDIO_TMS_out(void) {
-#if defined(ARDUINO_ARCH_SAMD)
-  *SWDIO_DIRREG |= SWDIO_PINMASK;
-#elif defined(TEENSYDUINO)
-  *SWDIO_PORTMODE |= SWDIO_BITMASK;
-  *SWDIO_PORTCONFIG = PORT_PCR_SRE | PORT_PCR_DSE | PORT_PCR_MUX(1);
-  *SWDIO_PORTCONFIG &= ~PORT_PCR_ODE;
-#else
-  pinMode(DAP_CONFIG_SWDIO_PIN, OUTPUT);
+    *dap_swdio_pin.enable_w1ts = dap_swdio_pin.mask;
+}
+
+/* ------------------------------------------------------------------ */
+/*  nRESET — open-drain output with internal pull-up                   */
+/* ------------------------------------------------------------------ */
+static inline void DAP_CONFIG_nRESET_write(int v) {
+    /* Open-drain emulation: '1' = HiZ (pull-up to target Vcc),
+     *                       '0' = drive low.                         */
+    if (v) *dap_nreset_pin.enable_w1tc = dap_nreset_pin.mask;
+    else { *dap_nreset_pin.out_w1tc   = dap_nreset_pin.mask;
+           *dap_nreset_pin.enable_w1ts = dap_nreset_pin.mask; }
+}
+static inline int  DAP_CONFIG_nRESET_read(void) {
+    return (*dap_nreset_pin.in_reg & dap_nreset_pin.mask) ? 1 : 0;
+}
+
+/* ------------------------------------------------------------------ */
+/*  JTAG-only signals — not used (DAP_CONFIG_ENABLE_JTAG undefined),   */
+/*  but referenced by dap_swj_pins() so we provide harmless stubs.     */
+/* ------------------------------------------------------------------ */
+static inline void DAP_CONFIG_TDI_write(int v)   { (void)v; }
+static inline void DAP_CONFIG_TDO_write(int v)   { (void)v; }
+static inline void DAP_CONFIG_nTRST_write(int v) { (void)v; }
+static inline int  DAP_CONFIG_TDI_read(void)     { return 1; }
+static inline int  DAP_CONFIG_TDO_read(void)     { return 1; }
+static inline int  DAP_CONFIG_nTRST_read(void)   { return 1; }
+
+/* ------------------------------------------------------------------ */
+/*  LED, lifecycle                                                     */
+/* ------------------------------------------------------------------ */
+void DAP_CONFIG_LED(int index, int state);
+void DAP_CONFIG_SETUP(void);
+void DAP_CONFIG_CONNECT_SWD(void);
+void DAP_CONFIG_DISCONNECT(void);
+
+/* JTAG path is dead but the symbol is referenced inside #ifdef'd code.
+ * Define empty in case someone enables the macro accidentally. */
+#define DAP_CONFIG_CONNECT_JTAG()   ((void)0)
+
+/* ------------------------------------------------------------------ */
+/*  Critical section helpers — use around dap_process_request()        */
+/* ------------------------------------------------------------------ */
+#include "freertos/FreeRTOS.h"
+extern portMUX_TYPE dap_spinlock;
+#define DAP_ENTER_CRITICAL()  taskENTER_CRITICAL(&dap_spinlock)
+#define DAP_EXIT_CRITICAL()   taskEXIT_CRITICAL(&dap_spinlock)
+
+#ifdef __cplusplus
+}
 #endif
-}
 
-//-----------------------------------------------------------------------------
-static inline void DAP_CONFIG_SETUP() {
-  pinMode(DAP_CONFIG_SWCLK_PIN, INPUT);
-  pinMode(DAP_CONFIG_SWDIO_PIN, INPUT_PULLUP);
-  // pinMode(DAP_CONFIG_TDI_PIN, INPUT);
-  // pinMode(DAP_CONFIG_TDO_PIN, INPUT);
-  // pinMode(DAP_CONFIG_nTRST_PIN, INPUT);
-//  pinMode(DAP_CONFIG_nRESET_PIN, INPUT);
-  #ifdef LED_BUILTIN
-    pinMode(LED_BUILTIN, OUTPUT);
-    portWrite(LED_BUILTIN, HIGH);
-  #endif
-}
-
-//-----------------------------------------------------------------------------
-static inline void DAP_CONFIG_DISCONNECT(void) {
-  pinMode(DAP_CONFIG_SWCLK_PIN, INPUT);
-  pinMode(DAP_CONFIG_SWDIO_PIN, INPUT);
-  // pinMode(DAP_CONFIG_TDI_PIN, INPUT);
-  // pinMode(DAP_CONFIG_TDO_PIN, INPUT);
-  // pinMode(DAP_CONFIG_nTRST_PIN, INPUT);
-//  pinMode(DAP_CONFIG_nRESET_PIN, INPUT);
-}
-
-//-----------------------------------------------------------------------------
-static inline void DAP_CONFIG_CONNECT_SWD(void) {
-  pinMode(DAP_CONFIG_SWDIO_PIN, OUTPUT);
-  portWrite(DAP_CONFIG_SWDIO_PIN, HIGH);
-
-  pinMode(DAP_CONFIG_SWCLK_PIN, OUTPUT);
-  portWrite(DAP_CONFIG_SWCLK_PIN, HIGH);
-/*
-  pinMode(DAP_CONFIG_nRESET_PIN, OUTPUT);
-  for (size_t i = 0; i < 1000000ul; i++) {
-    yield();
-  }
-  portWrite(DAP_CONFIG_nRESET_PIN, HIGH);
-*/
-  // pinMode(DAP_CONFIG_TDI_PIN, INPUT);
-  // pinMode(DAP_CONFIG_TDO_PIN, INPUT);
-  // pinMode(DAP_CONFIG_nTRST_PIN, INPUT);
-}
-
-//-----------------------------------------------------------------------------
-static inline void DAP_CONFIG_CONNECT_JTAG(void) {
-  /* TODO: this isn't supported anyway
-DAP_gpio_init(PORTA, CONFIG_DAP_SWDIO, 1);
-gpio_outset_bulk(PORTA, (1ul << CONFIG_DAP_SWDIO));
-
-DAP_gpio_init(PORTA, CONFIG_DAP_SWCLK, 1);
-gpio_outset_bulk(PORTA, (1ul << CONFIG_DAP_SWCLK));
-
-DAP_gpio_init(PORTA, CONFIG_DAP_TDI, 1);
-gpio_outset_bulk(PORTA, (1ul << CONFIG_DAP_TDI));
-
-DAP_gpio_init(PORTA, CONFIG_DAP_TDO, 0);
-
-DAP_gpio_init(PORTA, CONFIG_DAP_nRESET, 1);
-gpio_outset_bulk(PORTA, (1ul << CONFIG_DAP_nRESET));
-
-DAP_gpio_init(PORTA, CONFIG_DAP_nTRST, 1);
-gpio_outset_bulk(PORTA, (1ul << CONFIG_DAP_nTRST));
-*/
-}
-
-//-----------------------------------------------------------------------------
-static inline void DAP_CONFIG_LED(int index, int state) {
-  #ifdef LED_BUILTIN
-    if (0 == index)
-      portWrite(LED_BUILTIN, !state);
-  #endif
-}
-
-#endif // _DAP_CONFIG_H_
+#endif /* DAP_CONFIG_H_ */

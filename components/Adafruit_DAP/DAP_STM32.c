@@ -30,22 +30,23 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#include "Adafruit_DAP.h"
-#include "Adafruit_DAP_STM32.h"
+#include "include/DAP_STM32.h"
 
-//#include "stm32g4_flash.h"
 #include "dap.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include "include/Ada_DAP.h"
 
 //#include "Arduino.h"
 #define min(a,b) ((a) < (b) ? (a) : (b))
 extern void yield(void);
 extern void delay(uint32_t millis);
 device_t target_device;
+extern uint32_t stm_program_start(uint32_t addr, uint32_t size);
+extern bool     stm_programBlock (uint32_t addr, const uint8_t *buf, uint32_t size);
 
 //--------------------------------------------------------------------+
 // MACRO TYPEDEF CONSTANT ENUM DECLARATION
@@ -259,9 +260,9 @@ enum {
 // Implementation
 //--------------------------------------------------------------------+
 
-void Adafruit_DAP_STM32(device_t target_device) {
+/*void Adafruit_DAP_STM32(device_t target_device) {
 	memset(&target_device, 0, sizeof(target_device));
-}
+}*/
 
 bool stm_select(uint32_t *found_id) {
 	uint32_t mcuid;
@@ -302,118 +303,13 @@ bool stm_flash_busy(void) {
 	return dap_read_word(FLASH_SR) & FLASH_SR_BSY;
 }
 
-void stm_erase(void) {
-	stm_flash_unlock();
 
-	while (stm_flash_busy()){
-		yield();
-	}
-
-	// Mass erase with FLASH_VOLTAGE_RANGE_3 (32-bit operation)
-	// Set MER bit ( and MER1 if STM32F42xxx and STM32F43xxx)
-	// Set STRT bit
-//	dap_write_word(FLASH_CR, FLASH_CR_MER | FLASH_CR_STRT | FLASH_CR_PSIZE_WORD);
-
-
-//	FLASH_CR |= FLASH_CR_MER1 | FLASH_CR_MER2;
-	dap_write_word(FLASH_CR, FLASH_CR_MER1 | FLASH_CR_MER2);
-//	FLASH_CR |= FLASH_CR_START;
-	dap_write_word(FLASH_CR, FLASH_CR_START);
-
-	while (stm_flash_busy()){
-		yield();
-	}
-
-//	FLASH_CR &= ~FLASH_CR_MER1 & ~FLASH_CR_MER2;
-	dap_write_word(FLASH_CR, ~FLASH_CR_MER1 & ~FLASH_CR_MER2);
-
-
-//	 Mass erase take ~8-9 seconds
-	while (stm_flash_busy()){
-		delay(100);
-	}
-
-	stm_flash_lock();
-}
 
 void stm_programPrepare(uint32_t addr, uint32_t size){
     stm_program_start(addr, size);
   }
 
-uint32_t stm_program_start(uint32_t addr, uint32_t size) {
-	if (addr >= FLASH_START_ADDR) {
-		addr -= FLASH_START_ADDR;
-	}
 
-	// in unit of KBs
-	const uint32_t flash_sectors[] = {
-	// Bank 0 : sector 0-3 : 16 KB, sector 4: 64 KB, sector 5-11: 128 KB
-			16, 16, 16, 16, 64, 128, 128, 128, 128, 128, 128, 128,
-	// Bank 1 : sector 0-3 : 16 KB, sector 4: 64 KB, sector 5-11: 128 KB
-			16, 16, 16, 16, 64, 128, 128, 128, 128, 128, 128, 128,
-			0 };
-	const uint32_t sector_count = sizeof(flash_sectors)
-			/ sizeof(flash_sectors[0]);
-	uint32_t sec_start = 0;
-	uint32_t sec_end = 0;
-	uint32_t tempaddr = 0;
-
-	for (uint32_t i = 0; i < sector_count; i++) {
-		if (tempaddr <= addr) {
-			sec_start = i;
-		}
-
-		if ((addr + size) <= tempaddr) {
-			sec_end = i - 1;
-			break;
-		}
-
-		tempaddr += flash_sectors[i] * 1024;
-	}
-
-	stm_flash_unlock();
-
-	for (uint32_t i = sec_start; i <= sec_end; i++) {
-		while (stm_flash_busy()) {
-			yield();
-		}
-
-		// Set SER, Sector Number, and PSize and Start bit
-//		dap_write_word(FLASH_CR, FLASH_CR_SER | FLASH_CR_STRT | (i << FLASH_CR_SNB_Pos) | FLASH_CR_PSIZE_WORD);
-	}
-
-	while (stm_flash_busy()) {
-		yield();
-	}
-
-	stm_flash_lock();
-
-	return addr;
-}
-
-void stm_programBlock(uint32_t addr, const uint8_t *buf, uint32_t size) {
-	if (!size) {
-		return;
-	}
-
-	stm_flash_unlock();
-
-	while (stm_flash_busy()) {
-		yield();
-	}
-
-	// Enable programming bit: PG
-//	dap_write_word(FLASH_CR, FLASH_CR_PG | FLASH_CR_PSIZE_WORD);
-
-	// Program the whole buffer
-	dap_write_block(addr, buf, size);
-
-	while (stm_flash_busy()) {
-		yield();
-	}
-
-	stm_flash_lock();
-}
 
 bool stm_verifyFlash(uint32_t addr, const uint8_t *data, uint32_t size) {
 	uint8_t buf[4 * 1024];
@@ -436,14 +332,16 @@ bool stm_verifyFlash(uint32_t addr, const uint8_t *data, uint32_t size) {
 }
 
 bool stm_programFlash(uint32_t addr, const uint8_t *buf, uint32_t count,
-		bool do_verify) {
-	stm_programBlock(addr, buf, count);
+                      bool do_verify) {
+    if (!stm_programBlock(addr, buf, count)) {
+        return false;          /* ошибка записи — даже не пытаемся verify */
+    }
 
-	if (do_verify) {
-		return stm_verifyFlash(addr, buf, count);
-	}
+    if (do_verify) {
+        return stm_verifyFlash(addr, buf, count);
+    }
 
-	return true;
+    return true;
 }
 
 void stm_deselect(void) {
