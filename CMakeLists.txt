@@ -17,6 +17,11 @@ if(SPIRAM_QUAD)
 else()
     set(PROJECT_NAME "pump_octal")
 endif()
+add_compile_options(
+    "-Wno-analyzer-null-dereference"
+    "-Wno-analyzer-deref-before-check"
+    "-Wno-analyzer-null-argument"
+)
 
  #set($ENV{ESP_ROM_ELF_DIR} "C:\Espressif\tools\esp-rom-elfs\20241011\")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake
