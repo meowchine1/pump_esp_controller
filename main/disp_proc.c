@@ -25,7 +25,6 @@ esp_err_t ReadPressCalib(uint16_t* value);
 extern request_status_t Requested;
 //extern uint16_t ZeroL, AvLinear;
 extern aspep_t aspep_packet;
-//extern uint32_t millis(void);
 //extern uint16_t CrossState;
 //extern uint16_t DispState;
 //extern uint16_t ButtonState;
