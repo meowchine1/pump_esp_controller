@@ -141,6 +141,18 @@ static void update_clicked(lv_event_t *e) {
 }
 
 // ---- public API ------------------------------------------------------------
+void tb_metadata_screen(lv_event_t * e){
+	    static const tb_metadata_screen_callbacks_t cb = {
+        .on_back   = on_metadata_back,
+        .on_update = on_metadata_update,
+    };
+    // serial_number и company берёте из своих источников —
+    // например, из NVS или статики, заполненной при провижионинге
+    tb_metadata_screen_create(device_serial, device_company, &cb);
+
+    // запустить асинхронное чтение
+    queue_read_metadata_task();
+}
 
 void tb_metadata_screen_create(const char *serial_number,
                                const char *company,

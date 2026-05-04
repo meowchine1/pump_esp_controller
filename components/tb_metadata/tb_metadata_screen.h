@@ -25,7 +25,7 @@ typedef struct {
                                                      // the screen, copy if
                                                      // you keep it past callback
 } tb_metadata_screen_callbacks_t;
-
+void tb_metadata_screen(lv_event_t * e);
 // Create the screen and activate it (lv_scr_load).
 // Editable fields start empty (loading state). Read-only header values
 // (serial / company) are displayed as passed.
