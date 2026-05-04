@@ -21,6 +21,8 @@ add_compile_options(
     "-Wno-analyzer-null-dereference"
     "-Wno-analyzer-deref-before-check"
     "-Wno-analyzer-null-argument"
+    "-Wno-analyzer-use-of-uninitialized-value"
+    "-Wanalyzer-malloc-leak"
 )
 
  #set($ENV{ESP_ROM_ELF_DIR} "C:\Espressif\tools\esp-rom-elfs\20241011\")

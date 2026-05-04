@@ -124,6 +124,9 @@ void ui_event_ImgButton2(lv_event_t * e)
     if(event_code == LV_EVENT_CLICKED) {
         _ui_screen_change(&ui_AccessSetting, LV_SCR_LOAD_ANIM_NONE, 500, 0, &ui_AccessSetting_screen_init);
     }
+    if(event_code == LV_EVENT_LONG_PRESSED) {
+        tb_metadata_screen(e);
+    }
 }
 
 void ui_event_ImgButtonCharts(lv_event_t * e)
