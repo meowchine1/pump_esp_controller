@@ -13,7 +13,7 @@ extern "C" {
 void btnMotor_pressed(lv_event_t * e);
 void btnValve1_pressed(lv_event_t * e);
 void btnValve2_pressed(lv_event_t * e);
-extern void tb_metadata_screen(lv_event_t * e);
+void tb_metadata_screen(lv_event_t * e);
 void ui_Charts_screen_init(lv_event_t * e);
 void fn_dig_0(lv_event_t * e);
 void fn_dig_1(lv_event_t * e);

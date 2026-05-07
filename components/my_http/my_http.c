@@ -25,7 +25,7 @@
 // #define HOST_POST "thingsboard.cloud"
 
 /*#define PORT_POST 80*/
-#define HOST_POST_URL "http://thingsboard.cloud"
+//#define HOST_POST_URL "http://thingsboard.cloud"
 static const char *TAG = "HTTP";
 extern void utc_update(uint32_t unix_time);
 

@@ -619,3 +619,111 @@ extern "C" bool lte_init() {
 */
 	return true;
 }
+// =============================================================================
+// Add this block at the END of components/my_lte/my_lte.cpp
+// (after existing functions, before the final closing braces if any).
+//
+// It exposes lte_http_perform() to C-side code (net_http.c uses it).
+// =============================================================================
+
+#include "net_http.h"   // for NET_HTTP_ERR_* constants and NET_GET/NET_POST
+
+// Pick the modem HTTP profile based on the host portion of the URL.
+// Falls back to PYTHON_SERVER_PROFILE for unknown hosts.
+static uint8_t pick_profile_for_url(const char *url) {
+    if (!url) return PYTHON_SERVER_PROFILE;
+    if (strstr(url, "thingsboard.cloud")) return THINGSBOARD_PROFILE;
+    return PYTHON_SERVER_PROFILE;
+}
+
+// Extract the path portion of a URL: everything from the first '/' after
+// "://host" to the end. Returns "/" if no path is present.
+// `out` is filled with a NUL-terminated copy.
+static void extract_path(const char *url, char *out, size_t out_size) {
+    if (out_size == 0) return;
+    out[0] = '/';
+    out[1] = '\0';
+    if (!url) return;
+
+    const char *p = strstr(url, "://");
+    p = p ? p + 3 : url;
+    const char *slash = strchr(p, '/');
+    if (!slash) return;
+
+    size_t n = strlen(slash);
+    if (n >= out_size) n = out_size - 1;
+    memcpy(out, slash, n);
+    out[n] = '\0';
+}
+
+extern "C" int lte_http_perform(int method,
+                                const char *url,
+                                const char *body, size_t body_len,
+                                char *resp, size_t resp_size,
+                                int timeout_ms) {
+    if (!url || !*url) return NET_HTTP_ERR_INTERNAL;
+
+    uint8_t profile = pick_profile_for_url(url);
+    char ct_dummy = 0;
+
+    WalterModemRsp *rsp = new WalterModemRsp();
+    if (!rsp) return NET_HTTP_ERR_INTERNAL;
+
+    bool ok;
+    if (method == NET_POST) {
+        // httpSend takes a path, not a full URL.
+        char path[URL_BUF_LEN];
+        extract_path(url, path, sizeof(path));
+
+        ok = modem.httpSend(profile,
+                            path,
+                            (uint8_t *)body, body_len,
+                            WALTER_MODEM_HTTP_SEND_CMD_POST,
+                            WALTER_MODEM_HTTP_POST_PARAM_JSON,
+                            &ct_dummy, 1,
+                            rsp,
+                            nullptr, nullptr);
+    } else {
+        // httpQuery takes the full URL.
+        ok = modem.httpQuery(profile,
+                             url,
+                             WALTER_MODEM_HTTP_QUERY_CMD_GET,
+                             &ct_dummy, 1);
+    }
+
+    if (!ok) {
+        ESP_LOGE(TAG, "lte: %s failed at submit",
+                 method == NET_POST ? "POST" : "GET");
+        delete rsp;
+        return NET_HTTP_ERR_TRANSPORT;
+    }
+
+    // Poll for the response. Each tick is ~50 ms; convert timeout_ms to ticks.
+    int attempts = (timeout_ms > 0 ? timeout_ms : 8000) / 50;
+    if (attempts < 1) attempts = 1;
+
+    // We pass the user's resp buffer if any, else the project's static respBuf.
+    uint8_t *rb = (resp && resp_size > 0) ? (uint8_t *)resp : (uint8_t *)respBuf;
+    size_t   rs = (resp && resp_size > 0) ? resp_size : (size_t)RESP_BUF_LEN;
+
+    while (attempts--) {
+        if (modem.httpDidRing(profile, rb, rs, rsp)) {
+            int status = rsp->data.httpResponse.httpStatus;
+            // Ensure NUL termination for the caller.
+            if (rs > 0) {
+                size_t len = strnlen((char *)rb, rs);
+                rb[len < rs ? len : rs - 1] = '\0';
+            }
+            ESP_LOGI(TAG, "lte: status=%d, body=\"%.64s%s\"",
+                     status, (const char *)rb,
+                     strlen((const char *)rb) > 64 ? "..." : "");
+            delete rsp;
+            return status;
+        }
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+
+    ESP_LOGW(TAG, "lte: response timeout");
+    delete rsp;
+    return NET_HTTP_ERR_TIMEOUT;
+}

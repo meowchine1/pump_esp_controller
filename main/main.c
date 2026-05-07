@@ -25,6 +25,7 @@
 #include "bleprph.h"
 #include "data_proc.h"
 //#include "disp_proc.h"
+#include "net_http.h"
 #include "esp_log.h"
 #include "esp_psram.h"
 #include "esp_timer.h"
@@ -151,6 +152,7 @@ void app_main() {
 	// esp_log_level_set("wifi", ESP_LOG_WARN);
 	// esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
 	// esp_log_level_set("event", ESP_LOG_WARN);
+	esp_log_level_set("tb_glue", ESP_LOG_DEBUG);
 
 	// Memory usage debug
 	// ESP_LOGI("MEM", "Heap before CALIB init: %d", esp_get_free_heap_size());
@@ -172,6 +174,7 @@ void app_main() {
 	my_gpio_init();
 	calib_init();
 	setup_cjson_psram();
+	net_http_init();
 	// response_sem = xSemaphoreCreateBinary();
 #if show_usage_memory
 	ESP_LOGI(TAG, "before ble Free HEAP: %u", esp_get_free_heap_size());

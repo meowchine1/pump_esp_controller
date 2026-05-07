@@ -1,73 +1,33 @@
 // tb_metadata.c
-// ESP-IDF implementation of pump metadata read/write against thingsboard.cloud.
+// Pump metadata read/write — uses the unified net_http layer, so it works
+// over either LTE (modem) or WiFi (esp_http_client) automatically.
 
 #include "tb_metadata.h"
 
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 #include "esp_log.h"
-#include "esp_http_client.h"
-#include "esp_crt_bundle.h"
+#include "esp_heap_caps.h"
 #include "cJSON.h"
 
-// Provided by your project — same token used for telemetry.
-extern const char *DEVICE_TOKEN;
+#include "net_http.h"
+
+extern char token[64]; //const char *DEVICE_TOKEN;
 
 static const char *TAG = "tb_metadata";
 
-#define TB_HOST       "thingsboard.cloud"
-#define HTTP_TIMEOUT  8000  // ms
+#define TB_HOST  "https://thingsboard.cloud"
 
-// Comma-separated list of shared keys we expect on the server.
-// Must match exactly what the dashboard widgets and Rule Chain write.
+// All 10 keys queried in one read.
 #define SHARED_KEYS \
     "email,projectName,strandDiameter,jackSerialNumber," \
-    "requiredPressure,projectId,pourId,stressNumber"
-
-// ---- response accumulator --------------------------------------------------
-
-typedef struct {
-    char  *buf;
-    size_t len;
-    size_t cap;
-} response_buf_t;
-
-static esp_err_t http_event_cb(esp_http_client_event_t *evt) {
-    if (evt->event_id != HTTP_EVENT_ON_DATA) return ESP_OK;
-
-    response_buf_t *rb = (response_buf_t *)evt->user_data;
-    if (!rb || !evt->data || evt->data_len <= 0) return ESP_OK;
-
-    size_t need = rb->len + evt->data_len + 1;  // + NUL
-    if (need > rb->cap) {
-        size_t new_cap = rb->cap ? rb->cap : 256;
-        while (new_cap < need) new_cap *= 2;
-        char *nb = realloc(rb->buf, new_cap);
-        if (!nb) {
-            ESP_LOGE(TAG, "OOM growing response buffer to %u", (unsigned)new_cap);
-            return ESP_FAIL;
-        }
-        rb->buf = nb;
-        rb->cap = new_cap;
-    }
-    memcpy(rb->buf + rb->len, evt->data, evt->data_len);
-    rb->len += evt->data_len;
-    rb->buf[rb->len] = '\0';
-    return ESP_OK;
-}
+    "requiredPressure,projectId,pourId,stressNumber," \
+    "deviceName,companyName"
 
 // ---- helpers ---------------------------------------------------------------
 
-// Build "https://thingsboard.cloud/api/v1/<token><suffix>" into out.
-static void build_url(char *out, size_t out_size, const char *suffix) {
-    snprintf(out, out_size,
-             "https://" TB_HOST "/api/v1/%s%s",
-             DEVICE_TOKEN, suffix);
-}
-
-// Safe copy of a JSON string field into a fixed buffer.
-// If the field is missing or not a string, dst is set to "".
 static void json_copy_str(char *dst, size_t dst_size,
                           const cJSON *obj, const char *key) {
     const cJSON *item = cJSON_GetObjectItemCaseSensitive(obj, key);
@@ -76,6 +36,28 @@ static void json_copy_str(char *dst, size_t dst_size,
     } else {
         dst[0] = '\0';
     }
+}
+
+// Allocate a temporary buffer in PSRAM. Returns NULL on failure.
+static char *psram_alloc(size_t size) {
+    char *p = (char *)heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!p) p = (char *)heap_caps_malloc(size, MALLOC_CAP_8BIT);  // fallback
+    return p;
+}
+
+// `token` имеет формат "/api/v1/<TOKEN>/telemetry".
+// Возвращает длину базовой части "/api/v1/<TOKEN>" (без "/telemetry").
+// Если суффикс не найден — возвращает strlen(token), то есть берём как есть.
+static size_t token_base_len(const char *t) {
+    static const char SUFFIX[] = "/telemetry";
+    static const size_t SUFFIX_LEN = sizeof(SUFFIX) - 1;
+
+    size_t n = strlen(t);
+    if (n >= SUFFIX_LEN &&
+        memcmp(t + n - SUFFIX_LEN, SUFFIX, SUFFIX_LEN) == 0) {
+        return n - SUFFIX_LEN;
+    }
+    return n;
 }
 
 // ---- write -----------------------------------------------------------------
@@ -99,38 +81,30 @@ esp_err_t send_metadata(const pump_metadata_t *m) {
     cJSON_Delete(root);
     if (!payload) return ESP_ERR_NO_MEM;
 
-    char url[256];
-    build_url(url, sizeof(url), "/attributes");
+    return send_metadata_raw(payload) == ESP_OK ? (free(payload), ESP_OK)
+                                                : (free(payload), ESP_FAIL);
+}
 
-    esp_http_client_config_t cfg = {
-        .url               = url,
-        .method            = HTTP_METHOD_POST,
-        .timeout_ms        = HTTP_TIMEOUT,
-        .crt_bundle_attach = esp_crt_bundle_attach,
+esp_err_t send_metadata_raw(const char *json_body) {
+    if (!json_body || !*json_body) return ESP_ERR_INVALID_ARG;
+
+    char url[128];
+    snprintf(url, sizeof(url), TB_HOST "/api/v1/%s/attributes", token);
+
+    net_http_req_t req = {
+        .method     = NET_POST,
+        .url        = url,
+        .body       = json_body,
+        .body_len   = 0,        // strlen
+        .resp       = NULL,     // we don't need the response body
+        .resp_size  = 0,
+        .timeout_ms = 8000,
     };
-    esp_http_client_handle_t client = esp_http_client_init(&cfg);
-    if (!client) {
-        free(payload);
-        return ESP_FAIL;
-    }
 
-    esp_http_client_set_header(client, "Content-Type", "application/json");
-    esp_http_client_set_post_field(client, payload, strlen(payload));
-
-    esp_err_t err = esp_http_client_perform(client);
-    int status = esp_http_client_get_status_code(client);
-    esp_http_client_cleanup(client);
-    free(payload);
-
-    if (err != ESP_OK) {
-        ESP_LOGW(TAG, "send_metadata: transport error %s", esp_err_to_name(err));
-        return ESP_FAIL;
-    }
-    if (status != 200) {
-        ESP_LOGW(TAG, "send_metadata: HTTP %d", status);
-        return ESP_FAIL;
-    }
-    return ESP_OK;
+    int status = net_http_perform(&req);
+    if (status == 200) return ESP_OK;
+    ESP_LOGW(TAG, "send_metadata: status=%d", status);
+    return ESP_FAIL;
 }
 
 // ---- read ------------------------------------------------------------------
@@ -139,45 +113,41 @@ esp_err_t read_metadata(pump_metadata_t *m) {
     if (!m) return ESP_ERR_INVALID_ARG;
     memset(m, 0, sizeof(*m));
 
-    char url[320];
-    build_url(url, sizeof(url), "/attributes?sharedKeys=" SHARED_KEYS);
+    char url[256];
+    snprintf(url, sizeof(url),
+             TB_HOST "/api/v1/%s/attributes?sharedKeys=" SHARED_KEYS,
+             token);
 
-    response_buf_t rb = { 0 };
+    // 1024 bytes is enough for the full 10-key response (~500 bytes typical).
+    const size_t RESP_CAP = 1024;
+    char *resp = psram_alloc(RESP_CAP);
+    if (!resp) return ESP_ERR_NO_MEM;
+    resp[0] = '\0';
 
-    esp_http_client_config_t cfg = {
-        .url               = url,
-        .method            = HTTP_METHOD_GET,
-        .timeout_ms        = HTTP_TIMEOUT,
-        .crt_bundle_attach = esp_crt_bundle_attach,
-        .event_handler     = http_event_cb,
-        .user_data         = &rb,
+    net_http_req_t req = {
+        .method     = NET_GET,
+        .url        = url,
+        .body       = NULL,
+        .body_len   = 0,
+        .resp       = resp,
+        .resp_size  = RESP_CAP,
+        .timeout_ms = 8000,
     };
-    esp_http_client_handle_t client = esp_http_client_init(&cfg);
-    if (!client) return ESP_FAIL;
 
-    esp_err_t err = esp_http_client_perform(client);
-    int status = esp_http_client_get_status_code(client);
-    esp_http_client_cleanup(client);
-
-    if (err != ESP_OK) {
-        ESP_LOGW(TAG, "read_metadata: transport error %s", esp_err_to_name(err));
-        free(rb.buf);
-        return ESP_FAIL;
-    }
+    int status = net_http_perform(&req);
     if (status != 200) {
-        ESP_LOGW(TAG, "read_metadata: HTTP %d", status);
-        free(rb.buf);
+        ESP_LOGW(TAG, "read_metadata: status=%d", status);
+        free(resp);
         return ESP_FAIL;
     }
-    if (rb.len == 0) {
-        // 200 OK but empty body — no metadata stored yet, treat as success.
-        free(rb.buf);
+    if (resp[0] == '\0') {
+        // Server has no shared attributes for this device yet — not an error.
+        free(resp);
         return ESP_OK;
     }
 
-    // Response shape: {"shared":{"email":"...","stressNumber":42, ...}}
-    cJSON *root = cJSON_Parse(rb.buf);
-    free(rb.buf);
+    cJSON *root = cJSON_Parse(resp);
+    free(resp);
     if (!root) {
         ESP_LOGW(TAG, "read_metadata: JSON parse failed");
         return ESP_FAIL;
@@ -194,9 +164,10 @@ esp_err_t read_metadata(pump_metadata_t *m) {
         json_copy_str(m->pour_id,            sizeof(m->pour_id),            shared, "pourId");
 
         const cJSON *sn = cJSON_GetObjectItemCaseSensitive(shared, "stressNumber");
-        if (cJSON_IsNumber(sn)) {
-            m->stress_number = sn->valueint;
-        }
+        if (cJSON_IsNumber(sn)) m->stress_number = sn->valueint;
+
+        json_copy_str(m->device_name,  sizeof(m->device_name),  shared, "deviceName");
+        json_copy_str(m->company_name, sizeof(m->company_name), shared, "companyName");
     }
 
     cJSON_Delete(root);

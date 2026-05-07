@@ -4,6 +4,9 @@
 // Project name: Pump_Display_1
 
 #include "../ui.h"
+#include "esp_log.h"
+static const char *TAG = "tb_glue";
+extern void tb_metadata_screen(lv_event_t * e);
 
 lv_obj_t * uic_ImgButtonCharts;
 lv_obj_t * uic_ImgButton2;
@@ -117,15 +120,42 @@ void ui_event_btnSettingsWiFi(lv_event_t * e)
     }
 }
 
-void ui_event_ImgButton2(lv_event_t * e)
+void ui_event_ImgButton2_(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
+
+    ESP_LOGI(TAG, "event=%d", (int)event_code);
 
     if(event_code == LV_EVENT_CLICKED) {
         _ui_screen_change(&ui_AccessSetting, LV_SCR_LOAD_ANIM_NONE, 500, 0, &ui_AccessSetting_screen_init);
     }
     if(event_code == LV_EVENT_LONG_PRESSED) {
         tb_metadata_screen(e);
+    }
+}
+
+
+void ui_event_ImgButton2(lv_event_t * e)
+{
+    static bool long_pressed_consumed = false;
+    lv_event_code_t event_code = lv_event_get_code(e);
+
+    if (event_code == LV_EVENT_LONG_PRESSED) {
+        long_pressed_consumed = true;
+        tb_metadata_screen(e);
+        return;
+    }
+
+    if (event_code == LV_EVENT_CLICKED) {
+        if (long_pressed_consumed) {
+            long_pressed_consumed = false;   // потребили — игнорируем этот click
+            return;
+        }
+        _ui_screen_change(&ui_AccessSetting, LV_SCR_LOAD_ANIM_NONE, 500, 0, &ui_AccessSetting_screen_init);
+    }
+
+    if (event_code == LV_EVENT_RELEASED || event_code == LV_EVENT_PRESS_LOST) {
+        long_pressed_consumed = false;   // защита от застревания флага, если CLICKED вдруг не пришёл
     }
 }
 

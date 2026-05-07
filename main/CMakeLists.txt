@@ -25,6 +25,8 @@ set(requires
     espressif__esp_lvgl_port 
     vitoralho__lvgl_esp32_drivers
     Adafruit_DAP
+    tb_metadata
+    net_http
 )
 
 idf_build_get_property(target IDF_TARGET)
