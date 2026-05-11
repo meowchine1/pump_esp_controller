@@ -153,6 +153,7 @@ void app_main() {
 	// esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
 	// esp_log_level_set("event", ESP_LOG_WARN);
 	esp_log_level_set("tb_glue", ESP_LOG_DEBUG);
+	esp_log_level_set("tb_screen", ESP_LOG_DEBUG);
 
 	// Memory usage debug
 	// ESP_LOGI("MEM", "Heap before CALIB init: %d", esp_get_free_heap_size());

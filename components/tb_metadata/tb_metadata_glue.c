@@ -38,7 +38,7 @@ static void read_status_async(void *arg) {
     tb_metadata_screen_set_status((const char *)arg);
 }
 
-static void read_task(void *arg) {
+static void read_task_(void *arg) {
     (void)arg;
         lv_async_call(read_apply_async, &g_read_result);
     	vTaskDelete(NULL);
@@ -50,7 +50,22 @@ static void read_task(void *arg) {
     }
     vTaskDelete(NULL);
 }
-
+static void read_task(void *arg) {
+    (void)arg;
+    
+    esp_err_t err = read_metadata(&g_read_result);
+    ESP_LOGI(TAG, "read_metadata returned %s", esp_err_to_name(err));
+    ESP_LOGI(TAG, "device_name='%s' company='%s' email='%s' projectName='%s'",
+             g_read_result.device_name, g_read_result.company_name,
+             g_read_result.email, g_read_result.project_name);
+    
+    if (err == ESP_OK) {
+        lv_async_call(read_apply_async, &g_read_result);
+    } else {
+        lv_async_call(read_status_async, "Read failed");
+    }
+    vTaskDelete(NULL);
+}
 // Write task: takes ownership of a heap-allocated JSON string, posts it,
 // frees the string, reports status back to the screen.
 
