@@ -65,16 +65,16 @@
 #define show_usage_memory 0
 extern void setup_cjson_psram(void);
 // extern request_status_t Requested;
-
+ 
 #if CONFIG_SPIRAM_MODE_QUAD // плата WALTER с QSPI PSRAM
 
 bool walter_mode = true;
 
 #else // плата ORBIC с OPI PSRAM
-
-bool walter_mode = true;
-
+bool walter_mode = false;
 #endif
+
+
 uint32_t scrnum = 0;
 uint32_t *user_data;
 extern uint16_t ZeroL;
