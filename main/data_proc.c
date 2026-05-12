@@ -582,6 +582,7 @@ void extract_registers_data(void) {
 
     if (REG_CHANGED(15)) {
         temp.unix_time = aspep_packet.regs[15].value;
+		ESP_LOGD(LOG_TAG, "Time string %s UTC %d", unix_time_str, temp.unix_time);
         if (format_time_mmddyyyy_hhmm_ampm(temp.unix_time, unix_time_str,
                                    sizeof(unix_time_str), true)) {
         time_update_flag = 1;
@@ -937,8 +938,7 @@ bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time, char *out,
 void utc_update(uint32_t UnixTime) {
 	if (UnixTime < 1700000000)
 		return;
-	if (((ui_data.unix_time - UnixTime) > 3) ||
-		((UnixTime - ui_data.unix_time) > 3)) {
+	if (abs((int)ui_data.unix_time - (int)UnixTime) > 3) {
 		send_command(MC_REG_UNIX_TIME, UnixTime);
 		ESP_LOGD(LOG_TAG, "Send UTC %d", UnixTime);
 	}
