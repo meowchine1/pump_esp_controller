@@ -1,31 +1,9 @@
 // tb_metadata_screen.c
-// LVGL implementation of the pump metadata edit screen.
+// Full pump metadata edit screen with custom on-screen keyboard
+// (lv_btnmatrix-based, no lv_keyboard dependency).
 //
-// Layout:
-//
-//   +------------------------------------------------+ y=0
-//   | status (centered)                              |  ~24 px
-//   +------------------------------------------------+
-//   |  fields area (scrollable):                     |
-//   |    Serial #                                    |
-//   |    Company                                     |
-//   |    Email             [textarea]                |
-//   |    Project Name      [textarea]                |
-//   |    ...                                         |
-//   |    Stress Number     [spinbox]                 |
-//   |                                                |
-//   +------------------------------------------------+
-//   |  [<- Back]                       [Update ->]  |  button bar
-//   +------------------------------------------------+
-//   |                                                |
-//   |  virtual keyboard (always visible)             |
-//   |                                                |
-//   +------------------------------------------------+ y=H
-//
-// Built as a full-screen opaque overlay on the currently-active screen
-// (lv_scr_act). This avoids the "fresh screen has no display bound" crash
-// that affects this LVGL build when composite widgets like lv_textarea
-// are placed on a freshly-created lv_obj_create(NULL).
+// Layout: two columns, 5 rows each, all 10 fields visible without scrolling.
+// Each row: caption on the left, value/textarea on the right.
 
 #include "tb_metadata_screen.h"
 
@@ -34,30 +12,57 @@
 #include <stdlib.h>
 
 #include "esp_log.h"
-#include "esp_log_level.h"
 #include "lvgl.h"
 #include "cJSON.h"
 
+#define TAG "tb_screen"
 #define LOADING_PLACEHOLDER  "Loading..."
-#define TAG "tb_glue"
 
+// ---- screen layout constants -----------------------------------------------
 
-// vertical proportions of the overlay
-#define KB_HEIGHT_PCT     45     // keyboard takes the bottom 45%
-#define BTN_BAR_H         48     // pixels for the button strip
+#define KB_HEIGHT_PCT     45      // keyboard takes bottom 45%
+#define BTN_BAR_H         48      // height of Back/Update strip
+#define STATUS_H          24      // top status line
 
-#define LEFT_PAD          12
-#define ROW_LABEL_H       18
-#define ROW_FIELD_H       30
-#define ROW_GAP            6
+#define COL_GAP           12      // gap between left and right columns
+#define ROW_GAP           24      // vertical gap between rows
+#define CAPTION_W        130      // width of left "caption" label per row
+#define ROW_H_f           16      // row height (field)
+#define ROW_H_l           32      // row height (label)
+#define ROW_PAD            4      // inner pad
+
+// ---- keyboard map ----------------------------------------------------------
+
+#define KB_BTN_SHIFT  "\xEF\x86\x9E"
+#define KB_BTN_NUM    "123"
+#define KB_BTN_ABC    "abc"
+
+static const char *kb_map_lower[] = {
+    "q","w","e","r","t","y","u","i","o","p",LV_SYMBOL_BACKSPACE,"\n",
+    "a","s","d","f","g","h","j","k","l","-","\n",
+    KB_BTN_SHIFT,"z","x","c","v","b","n","m",".","@","\n",
+    KB_BTN_NUM,"_"," ","/",LV_SYMBOL_OK,""
+};
+static const char *kb_map_upper[] = {
+    "Q","W","E","R","T","Y","U","I","O","P",LV_SYMBOL_BACKSPACE,"\n",
+    "A","S","D","F","G","H","J","K","L","-","\n",
+    KB_BTN_SHIFT,"Z","X","C","V","B","N","M",".","@","\n",
+    KB_BTN_NUM,"_"," ","/",LV_SYMBOL_OK,""
+};
+static const char *kb_map_num[] = {
+    "1","2","3","4","5","6","7","8","9","0",LV_SYMBOL_BACKSPACE,"\n",
+    "-","+","=","/","(",")","[","]","#","$","\n",
+    "&","*","%",":",";",",",".","?","!","@","\n",
+    KB_BTN_ABC,"-"," ","_",LV_SYMBOL_OK,""
+};
 
 // ---- internal state --------------------------------------------------------
 
 typedef struct {
-    lv_obj_t *root;              // full-screen opaque overlay
-    lv_obj_t *fields;            // scrollable container with all rows
-    lv_obj_t *btn_bar;           // strip with Back / Update
-    lv_obj_t *kb;                // virtual keyboard, always visible
+    lv_obj_t *root;
+    lv_obj_t *fields;
+    lv_obj_t *btn_bar;
+    lv_obj_t *kb;
 
     lv_obj_t *status;
     lv_obj_t *lbl_serial;
@@ -72,48 +77,100 @@ typedef struct {
     lv_obj_t *ta_pour_id;
     lv_obj_t *sb_stress_number;
 
+    lv_obj_t *focused_ta;
+    int       kb_layer;
+
     pump_metadata_t original;
     bool original_loaded;
-
     tb_metadata_screen_callbacks_t cb;
 } screen_state_t;
 
 static screen_state_t S;
 
-// ---- builders --------------------------------------------------------------
+// ---- row builders ----------------------------------------------------------
+//
+// Each row places a grey caption label at (x, y) and a field of `field_w`
+// width immediately to its right. The field itself is created by the caller
+// and re-positioned here.
 
-static lv_obj_t *put_caption(lv_obj_t *parent, int y, const char *text) {
+static void place_row_caption(lv_obj_t *parent, int x, int y, const char *text) {
     lv_obj_t *l = lv_label_create(parent);
     lv_label_set_text(l, text);
-    lv_obj_set_style_text_color(l, lv_color_hex(0x808080), 0);
-    lv_obj_set_pos(l, LEFT_PAD, y);
-    return l;
+    lv_obj_set_style_text_color(l, lv_color_hex(0xA0A0A0), 0);
+    lv_obj_set_size(l, CAPTION_W, ROW_H_l);
+    lv_obj_set_pos(l, x, y + 8);    // small vertical offset to center vs field
 }
 
-static lv_obj_t *put_value_label(lv_obj_t *parent, int y, const char *text) {
+static lv_obj_t *make_value_label(lv_obj_t *parent, int x, int y, int width,
+                                  const char *text) {
     lv_obj_t *l = lv_label_create(parent);
     lv_label_set_text(l, text);
     lv_obj_set_style_text_color(l, lv_color_white(), 0);
-    lv_obj_set_pos(l, LEFT_PAD, y);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+    lv_obj_set_size(l, width, ROW_H_l);
+    lv_obj_set_pos(l, x, y + 8);
     return l;
 }
 
-static lv_obj_t *put_textarea(lv_obj_t *parent, int y, int width) {
+static lv_obj_t *make_textarea(lv_obj_t *parent, int x, int y, int width) {
     lv_obj_t *ta = lv_textarea_create(parent);
     lv_textarea_set_one_line(ta, true);
-    lv_obj_set_size(ta, width, ROW_FIELD_H);
-    lv_obj_set_pos(ta, LEFT_PAD, y);
+    lv_obj_set_size(ta, width, ROW_H_f);
+    lv_obj_set_pos(ta, x, y);
     return ta;
 }
 
-// When a textarea gains focus, route the keyboard to it.
-static void textarea_event_cb(lv_event_t *e) {
-	ESP_LOGD(TAG, "Keyboard in focus");
-    if (!S.kb) return;
- 	ESP_LOGD(TAG, "Keyboard exist");
+static lv_obj_t *make_spinbox(lv_obj_t *parent, int x, int y, int width) {
+    lv_obj_t *sb = lv_spinbox_create(parent);
+    lv_spinbox_set_range(sb, 0, 999999);
+    lv_spinbox_set_digit_format(sb, 6, 0);
+    lv_obj_set_size(sb, width, ROW_H_f);
+    lv_obj_set_pos(sb, x, y);
+    return sb;
+}
+
+// ---- keyboard / focus tracking --------------------------------------------
+
+static void ta_focused_cb(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_FOCUSED) {
-        lv_keyboard_set_textarea(S.kb, lv_event_get_target(e));
+        S.focused_ta = lv_event_get_target(e);
     }
+}
+
+static void kb_event_cb(lv_event_t *e) {
+    if (lv_event_get_code(e) != LV_EVENT_VALUE_CHANGED) return;
+    lv_obj_t *btnm = lv_event_get_target(e);
+    uint32_t id = lv_btnmatrix_get_selected_btn(btnm);
+    const char *txt = lv_btnmatrix_get_btn_text(btnm, id);
+    if (!txt) return;
+
+    if (strcmp(txt, KB_BTN_SHIFT) == 0) {
+        S.kb_layer = (S.kb_layer == 0) ? 1 : 0;
+        lv_btnmatrix_set_map(S.kb, S.kb_layer ? kb_map_upper : kb_map_lower);
+        return;
+    }
+    if (strcmp(txt, KB_BTN_NUM) == 0) {
+        S.kb_layer = 2;
+        lv_btnmatrix_set_map(S.kb, kb_map_num);
+        return;
+    }
+    if (strcmp(txt, KB_BTN_ABC) == 0) {
+        S.kb_layer = 0;
+        lv_btnmatrix_set_map(S.kb, kb_map_lower);
+        return;
+    }
+    if (!S.focused_ta) return;
+
+    if (strcmp(txt, LV_SYMBOL_BACKSPACE) == 0) {
+        lv_textarea_del_char(S.focused_ta);
+        return;
+    }
+    if (strcmp(txt, LV_SYMBOL_OK) == 0) {
+        lv_obj_clear_state(S.focused_ta, LV_STATE_FOCUSED);
+        S.focused_ta = NULL;
+        return;
+    }
+    lv_textarea_add_text(S.focused_ta, txt);
 }
 
 // ---- diff & JSON -----------------------------------------------------------
@@ -134,11 +191,9 @@ static char *build_diff_json(const pump_metadata_t *cur,
                              const pump_metadata_t *orig) {
     cJSON *root = cJSON_CreateObject();
     int n = 0;
-
     #define ADD_STR(field, key) \
         if (strcmp(cur->field, orig->field) != 0) { \
             cJSON_AddStringToObject(root, key, cur->field); n++; }
-
     ADD_STR(email,              "email");
     ADD_STR(project_name,       "projectName");
     ADD_STR(strand_diameter,    "strandDiameter");
@@ -147,12 +202,9 @@ static char *build_diff_json(const pump_metadata_t *cur,
     ADD_STR(project_id,         "projectId");
     ADD_STR(pour_id,            "pourId");
     #undef ADD_STR
-
     if (cur->stress_number != orig->stress_number) {
-        cJSON_AddNumberToObject(root, "stressNumber", cur->stress_number);
-        n++;
+        cJSON_AddNumberToObject(root, "stressNumber", cur->stress_number); n++;
     }
-
     char *out = NULL;
     if (n > 0) out = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
@@ -174,7 +226,6 @@ static void update_clicked(lv_event_t *e) {
     }
     pump_metadata_t cur;
     collect_current(&cur);
-
     char *json = build_diff_json(&cur, &S.original);
     if (!json) {
         tb_metadata_screen_set_status("No changes");
@@ -192,110 +243,103 @@ void tb_metadata_screen_create(const tb_metadata_screen_callbacks_t *cb) {
     memset(&S, 0, sizeof(S));
     if (cb) S.cb = *cb;
 
-    // Use the actual physical display size — bypasses any inherited padding
-    // or sizing weirdness from the parent screen.
-    int w = 800; //lv_disp_get_hor_res(NULL);
-    int h = 480; //lv_disp_get_ver_res(NULL);
-
+    int w = lv_disp_get_hor_res(NULL);
+    int h = lv_disp_get_ver_res(NULL);
     int kb_h    = h * KB_HEIGHT_PCT / 100;
     int btn_y   = h - kb_h - BTN_BAR_H;
-    int fields_h = btn_y;                  // top zone for the form
+    int fields_h_avail = btn_y - STATUS_H;
 
-    // ---- root: full-screen opaque overlay on the active screen ------------
+    // ---- root: opaque overlay on the active screen ------------------------
     S.root = lv_obj_create(lv_scr_act());
-    lv_obj_remove_style_all(S.root);                     // no padding, no border
-    lv_obj_set_size(S.root, w, h);
-    lv_obj_set_pos(S.root, 0, 0);
+    lv_obj_set_size(S.root, w, h + 26);
+    lv_obj_set_pos(S.root, 0, -13);     // compensate ui_screenPump pad_top=13
+    lv_obj_set_style_pad_all(S.root, 0, 0);
+    lv_obj_set_style_border_width(S.root, 0, 0);
+    lv_obj_set_style_radius(S.root, 0, 0);
     lv_obj_set_style_bg_color(S.root, lv_color_hex(0x1A1A1A), 0);
     lv_obj_set_style_bg_opa(S.root, LV_OPA_COVER, 0);
     lv_obj_clear_flag(S.root, LV_OBJ_FLAG_SCROLLABLE);
 
-    // ---- status line (top) -------------------------------------------------
+    // ---- status line ------------------------------------------------------
     S.status = lv_label_create(S.root);
     lv_label_set_text(S.status, LOADING_PLACEHOLDER);
     lv_obj_set_style_text_color(S.status, lv_color_white(), 0);
-    lv_obj_align(S.status, LV_ALIGN_TOP_MID, 0, 4);
+    lv_obj_align(S.status, LV_ALIGN_TOP_MID, 0, 4 + 13);
 
-    // ---- fields container (scrollable) -------------------------------------
+    // ---- fields area (two columns, no scroll) -----------------------------
     S.fields = lv_obj_create(S.root);
-    lv_obj_remove_style_all(S.fields);
-    lv_obj_set_size(S.fields, w, fields_h - 24);  // -24 leaves room for status
-    lv_obj_set_pos(S.fields, 0, 24);
+    lv_obj_set_style_pad_all(S.fields, ROW_PAD, 0);
+    lv_obj_set_style_border_width(S.fields, 0, 0);
+    lv_obj_set_size(S.fields, w, fields_h_avail);
+    lv_obj_set_pos(S.fields, 0, STATUS_H + 13);
     lv_obj_set_style_bg_opa(S.fields, LV_OPA_TRANSP, 0);
-    lv_obj_set_scroll_dir(S.fields, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(S.fields, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_clear_flag(S.fields, LV_OBJ_FLAG_SCROLLABLE);
 
-    int field_w = w - 2 * LEFT_PAD;
+    int col_w   = (w - COL_GAP) / 2 - 2 * ROW_PAD;   // width of one column area
+    int field_w = col_w - CAPTION_W - 4;              // width of value/textarea
+    int col_left_x  = 0;
+    int col_right_x = col_w + COL_GAP + 2 * ROW_PAD;
+
+    // Left column: identification
     int y = 0;
 
-    put_caption(S.fields, y, "Serial #");
-    y += ROW_LABEL_H;
-    S.lbl_serial = put_value_label(S.fields, y, LOADING_PLACEHOLDER);
-    y += ROW_FIELD_H + ROW_GAP;
+    place_row_caption(S.fields, col_left_x, y, "Serial #");
+    S.lbl_serial = make_value_label(S.fields, col_left_x + CAPTION_W, y, field_w, LOADING_PLACEHOLDER);
+    y += ROW_H_f + ROW_GAP;
 
-    put_caption(S.fields, y, "Company");
-    y += ROW_LABEL_H;
-    S.lbl_company = put_value_label(S.fields, y, LOADING_PLACEHOLDER);
-    y += ROW_FIELD_H + ROW_GAP;
+    place_row_caption(S.fields, col_left_x, y, "Company");
+    S.lbl_company = make_value_label(S.fields, col_left_x + CAPTION_W, y, field_w, LOADING_PLACEHOLDER);
+    y += ROW_H_f + ROW_GAP;
 
-    put_caption(S.fields, y, "Email");
-    y += ROW_LABEL_H;
-    S.ta_email = put_textarea(S.fields, y, field_w);
-    y += ROW_FIELD_H + ROW_GAP;
+    place_row_caption(S.fields, col_left_x, y, "Email");
+    S.ta_email = make_textarea(S.fields, col_left_x + CAPTION_W, y, field_w);
+    y += ROW_H_f + ROW_GAP;
 
-    put_caption(S.fields, y, "Project Name");
-    y += ROW_LABEL_H;
-    S.ta_project_name = put_textarea(S.fields, y, field_w);
-    y += ROW_FIELD_H + ROW_GAP;
+    place_row_caption(S.fields, col_left_x, y, "Project Name");
+    S.ta_project_name = make_textarea(S.fields, col_left_x + CAPTION_W, y, field_w);
+    y += ROW_H_f + ROW_GAP;
 
-    put_caption(S.fields, y, "Strand Diameter");
-    y += ROW_LABEL_H;
-    S.ta_strand_diameter = put_textarea(S.fields, y, field_w);
-    y += ROW_FIELD_H + ROW_GAP;
+    place_row_caption(S.fields, col_left_x, y, "Project Id");
+    S.ta_project_id = make_textarea(S.fields, col_left_x + CAPTION_W, y, field_w);
 
-    put_caption(S.fields, y, "Jack Serial #");
-    y += ROW_LABEL_H;
-    S.ta_jack_serial_number = put_textarea(S.fields, y, field_w);
-    y += ROW_FIELD_H + ROW_GAP;
+    // Right column: technical parameters
+    y = 0;
 
-    put_caption(S.fields, y, "Required Pressure");
-    y += ROW_LABEL_H;
-    S.ta_required_pressure = put_textarea(S.fields, y, field_w);
-    y += ROW_FIELD_H + ROW_GAP;
+    place_row_caption(S.fields, col_right_x, y, "Strand Diameter");
+    S.ta_strand_diameter = make_textarea(S.fields, col_right_x + CAPTION_W, y, field_w);
+    y += ROW_H_f + ROW_GAP;
 
-    put_caption(S.fields, y, "Project Id");
-    y += ROW_LABEL_H;
-    S.ta_project_id = put_textarea(S.fields, y, field_w);
-    y += ROW_FIELD_H + ROW_GAP;
+    place_row_caption(S.fields, col_right_x, y, "Jack Serial #");
+    S.ta_jack_serial_number = make_textarea(S.fields, col_right_x + CAPTION_W, y, field_w);
+    y += ROW_H_f + ROW_GAP;
 
-    put_caption(S.fields, y, "Pour Id");
-    y += ROW_LABEL_H;
-    S.ta_pour_id = put_textarea(S.fields, y, field_w);
-    y += ROW_FIELD_H + ROW_GAP;
+    place_row_caption(S.fields, col_right_x, y, "Required Pressure");
+    S.ta_required_pressure = make_textarea(S.fields, col_right_x + CAPTION_W, y, field_w);
+    y += ROW_H_f + ROW_GAP;
 
-    put_caption(S.fields, y, "Stress Number");
-    y += ROW_LABEL_H;
-    S.sb_stress_number = lv_spinbox_create(S.fields);
-    lv_spinbox_set_range(S.sb_stress_number, 0, 999999);
-    lv_spinbox_set_digit_format(S.sb_stress_number, 6, 0);
-    lv_obj_set_size(S.sb_stress_number, field_w / 2, ROW_FIELD_H);
-    lv_obj_set_pos(S.sb_stress_number, LEFT_PAD, y);
+    place_row_caption(S.fields, col_right_x, y, "Pour Id");
+    S.ta_pour_id = make_textarea(S.fields, col_right_x + CAPTION_W, y, field_w);
+    y += ROW_H_f + ROW_GAP;
 
-    // wire focus events for keyboard routing
+    place_row_caption(S.fields, col_right_x, y, "Stress Number");
+    S.sb_stress_number = make_spinbox(S.fields, col_right_x + CAPTION_W, y, field_w);
+
+    // wire focus events on every editable textarea
     lv_obj_t *tas[] = {
         S.ta_email, S.ta_project_name, S.ta_strand_diameter,
         S.ta_jack_serial_number, S.ta_required_pressure,
         S.ta_project_id, S.ta_pour_id,
     };
     for (size_t i = 0; i < sizeof(tas)/sizeof(tas[0]); ++i) {
-        lv_obj_add_event_cb(tas[i], textarea_event_cb, LV_EVENT_FOCUSED, NULL);
+        lv_obj_add_event_cb(tas[i], ta_focused_cb, LV_EVENT_FOCUSED, NULL);
     }
 
-    // ---- button bar (above keyboard) ---------------------------------------
+    // ---- button bar -------------------------------------------------------
     S.btn_bar = lv_obj_create(S.root);
-    lv_obj_remove_style_all(S.btn_bar);
+    lv_obj_set_style_pad_all(S.btn_bar, 0, 0);
+    lv_obj_set_style_border_width(S.btn_bar, 0, 0);
     lv_obj_set_size(S.btn_bar, w, BTN_BAR_H);
-    lv_obj_set_pos(S.btn_bar, 0, btn_y);
+    lv_obj_set_pos(S.btn_bar, 0, btn_y + 13);
     lv_obj_set_style_bg_color(S.btn_bar, lv_color_hex(0x202020), 0);
     lv_obj_set_style_bg_opa(S.btn_bar, LV_OPA_COVER, 0);
     lv_obj_clear_flag(S.btn_bar, LV_OBJ_FLAG_SCROLLABLE);
@@ -316,11 +360,27 @@ void tb_metadata_screen_create(const tb_metadata_screen_callbacks_t *cb) {
     lv_label_set_text(lbl_u, LV_SYMBOL_UPLOAD " Update");
     lv_obj_center(lbl_u);
 
-    // ---- keyboard (always visible at the bottom) ---------------------------
-    S.kb = lv_keyboard_create(S.root);
+    // ---- custom keyboard via btnmatrix -----------------------------------
+    S.kb_layer = 0;
+    S.kb = lv_btnmatrix_create(S.root);
+    lv_btnmatrix_set_map(S.kb, kb_map_lower);
     lv_obj_set_size(S.kb, w, kb_h);
-    lv_obj_set_pos(S.kb, 0, h - kb_h);
-    // No textarea bound yet — it'll attach when user focuses one.
+    lv_obj_set_pos(S.kb, 0, h - kb_h + 13);
+
+    lv_obj_set_style_bg_color(S.kb, lv_color_hex(0x202020), 0);
+    lv_obj_set_style_bg_opa(S.kb, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(S.kb, 0, 0);
+    lv_obj_set_style_pad_all(S.kb, 4, 0);
+
+    lv_obj_set_style_bg_color(S.kb, lv_color_hex(0x484848), LV_PART_ITEMS);
+    lv_obj_set_style_bg_opa(S.kb,   LV_OPA_COVER,            LV_PART_ITEMS);
+    lv_obj_set_style_text_color(S.kb, lv_color_white(),      LV_PART_ITEMS);
+    lv_obj_set_style_border_width(S.kb, 1,                   LV_PART_ITEMS);
+    lv_obj_set_style_border_color(S.kb, lv_color_hex(0x606060), LV_PART_ITEMS);
+    lv_obj_set_style_radius(S.kb, 4,                         LV_PART_ITEMS);
+    lv_obj_set_style_pad_all(S.kb, 6,                        LV_PART_ITEMS);
+
+    lv_obj_add_event_cb(S.kb, kb_event_cb, LV_EVENT_VALUE_CHANGED, NULL);
 }
 
 void tb_metadata_screen_apply(const pump_metadata_t *m) {
@@ -349,8 +409,6 @@ void tb_metadata_screen_set_status(const char *text) {
 
 void tb_metadata_screen_close(lv_obj_t *return_screen) {
     (void)return_screen;
-    if (S.root) {
-        lv_obj_del(S.root);
-    }
+    if (S.root) lv_obj_del(S.root);
     memset(&S, 0, sizeof(S));
 }

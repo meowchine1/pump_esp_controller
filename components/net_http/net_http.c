@@ -19,7 +19,7 @@
 
 static const char *TAG = "net_http";
 
-#define DEFAULT_TIMEOUT_MS  8000
+#define DEFAULT_TIMEOUT_MS  20000
 
 // ---- mutex -----------------------------------------------------------------
 
@@ -119,9 +119,13 @@ static int wifi_perform(const net_http_req_t *req) {
 
 int net_http_perform(const net_http_req_t *req) {
     if (!req || !req->url || !*req->url) return NET_HTTP_ERR_INTERNAL;
+    ESP_LOGD(TAG, "URL good");
     if (req->method == NET_POST && !req->body) return NET_HTTP_ERR_INTERNAL;
+    ESP_LOGD(TAG, "body good");
     if (s_mutex == NULL) net_http_init();
+    ESP_LOGD(TAG, "mutex init good");
     if (s_mutex == NULL) return NET_HTTP_ERR_INTERNAL;
+    ESP_LOGD(TAG, "mutex  good");
 
     if (xSemaphoreTake(s_mutex, pdMS_TO_TICKS(15000)) != pdTRUE) {
         ESP_LOGW(TAG, "mutex timeout");

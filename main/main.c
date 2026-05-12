@@ -73,7 +73,7 @@ bool walter_mode = true;
 
 #else // плата ORBIC с OPI PSRAM
 
-bool walter_mode = true;
+bool walter_mode = false;
 
 #endif
 uint32_t scrnum = 0;
@@ -137,7 +137,7 @@ void app_main() {
 	esp_log_level_set("OTA", ESP_LOG_INFO);
 	 //esp_log_level_set("aspep", ESP_LOG_INFO);
 	 esp_log_level_set("Charts", ESP_LOG_DEBUG);
-	 esp_log_level_set("DATA", ESP_LOG_DEBUG);
+	 //esp_log_level_set("DATA", ESP_LOG_DEBUG);
 	 //esp_log_level_set("LOGGER", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
 		esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
@@ -154,6 +154,8 @@ void app_main() {
 	// esp_log_level_set("event", ESP_LOG_WARN);
 	esp_log_level_set("tb_glue", ESP_LOG_DEBUG);
 	esp_log_level_set("tb_screen", ESP_LOG_DEBUG);
+	esp_log_level_set("tb_metadata", ESP_LOG_DEBUG);
+	esp_log_level_set("net_http", ESP_LOG_DEBUG);
 
 	// Memory usage debug
 	// ESP_LOGI("MEM", "Heap before CALIB init: %d", esp_get_free_heap_size());

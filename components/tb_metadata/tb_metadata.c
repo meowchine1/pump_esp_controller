@@ -89,8 +89,10 @@ esp_err_t send_metadata_raw(const char *json_body) {
     if (!json_body || !*json_body) return ESP_ERR_INVALID_ARG;
 
     char url[128];
-    snprintf(url, sizeof(url), TB_HOST "/api/v1/%s/attributes", token);
-
+    //snprintf(url, sizeof(url), TB_HOST "%s/attributes", token);
+    int base = (int)token_base_len(token);
+	snprintf(url, sizeof(url), TB_HOST "%.*s/attributes", base, token);
+	ESP_LOGD(TAG, "send URL %s", url);
     net_http_req_t req = {
         .method     = NET_POST,
         .url        = url,
@@ -98,7 +100,7 @@ esp_err_t send_metadata_raw(const char *json_body) {
         .body_len   = 0,        // strlen
         .resp       = NULL,     // we don't need the response body
         .resp_size  = 0,
-        .timeout_ms = 8000,
+        .timeout_ms = 20000,
     };
 
     int status = net_http_perform(&req);
@@ -114,10 +116,10 @@ esp_err_t read_metadata(pump_metadata_t *m) {
     memset(m, 0, sizeof(*m));
 
     char url[256];
-    snprintf(url, sizeof(url),
-             TB_HOST "/api/v1/%s/attributes?sharedKeys=" SHARED_KEYS,
-             token);
-
+    //snprintf(url, sizeof(url),TB_HOST "/api/v1/%s/attributes?sharedKeys=" SHARED_KEYS,token);
+    int base = (int)token_base_len(token);
+	snprintf(url, sizeof(url), TB_HOST "%.*s/attributes?sharedKeys=" SHARED_KEYS, base, token);
+	ESP_LOGD(TAG, "read URL %s", url);
     // 1024 bytes is enough for the full 10-key response (~500 bytes typical).
     const size_t RESP_CAP = 1024;
     char *resp = psram_alloc(RESP_CAP);
@@ -131,7 +133,7 @@ esp_err_t read_metadata(pump_metadata_t *m) {
         .body_len   = 0,
         .resp       = resp,
         .resp_size  = RESP_CAP,
-        .timeout_ms = 8000,
+        .timeout_ms = 20000,
     };
 
     int status = net_http_perform(&req);
