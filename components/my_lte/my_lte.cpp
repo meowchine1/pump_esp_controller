@@ -665,32 +665,36 @@ extern "C" int lte_http_perform(int method,
 
     uint8_t profile = pick_profile_for_url(url);
     char ct_dummy = 0;
+    
+    // ВСЕГДА извлекаем только путь, так как хост уже в профиле
+    char path[URL_BUF_LEN];
+    extract_path(url, path, sizeof(path));
 
     WalterModemRsp *rsp = new WalterModemRsp();
     if (!rsp) return NET_HTTP_ERR_INTERNAL;
 
     bool ok;
-    if (method == NET_POST) {
-        // httpSend takes a path, not a full URL.
-        char path[URL_BUF_LEN];
-        extract_path(url, path, sizeof(path));
+	if (method == NET_POST) {
+	    size_t actual_len = (body_len == 0 && body != nullptr) ? strlen(body) : body_len;
+	    ESP_LOGI(TAG, "LTE POST path: %s, len: %d", path, (int)actual_len);
+		ESP_LOGI(TAG, "LTE POST body: %s", body);
 
-        ok = modem.httpSend(profile,
-                            path,
-                            (uint8_t *)body, body_len,
-                            WALTER_MODEM_HTTP_SEND_CMD_POST,
-                            WALTER_MODEM_HTTP_POST_PARAM_JSON,
-                            &ct_dummy, 1,
-                            rsp,
-                            nullptr, nullptr);
-    } else {
-        // httpQuery takes the full URL.
+	    ok = modem.httpSend(profile,
+	                        path,
+	                        (uint8_t *)body, 
+	                        actual_len, // Передаем реальную длину
+	                        WALTER_MODEM_HTTP_SEND_CMD_POST,
+	                        WALTER_MODEM_HTTP_POST_PARAM_JSON,
+	                        &ct_dummy, 1,
+	                        rsp,
+	                        nullptr, nullptr);
+	} else {
         ok = modem.httpQuery(profile,
-                             url,
+                             path, // ИЗМЕНЕНО: Используем path вместо полного url
                              WALTER_MODEM_HTTP_QUERY_CMD_GET,
                              &ct_dummy, 1);
     }
-
+    // ... остальной код опроса (polling) без изменений
     if (!ok) {
         ESP_LOGE(TAG, "lte: %s failed at submit",
                  method == NET_POST ? "POST" : "GET");
@@ -699,13 +703,12 @@ extern "C" int lte_http_perform(int method,
     }
 
     // Poll for the response. Each tick is ~50 ms; convert timeout_ms to ticks.
-    int attempts = (timeout_ms > 0 ? timeout_ms : 8000) / 50;
+    int attempts = (timeout_ms > 0 ? timeout_ms : 20000) / 50;
     if (attempts < 1) attempts = 1;
 
     // We pass the user's resp buffer if any, else the project's static respBuf.
     uint8_t *rb = (resp && resp_size > 0) ? (uint8_t *)resp : (uint8_t *)respBuf;
     size_t   rs = (resp && resp_size > 0) ? resp_size : (size_t)RESP_BUF_LEN;
-
     while (attempts--) {
         if (modem.httpDidRing(profile, rb, rs, rsp)) {
             int status = rsp->data.httpResponse.httpStatus;
