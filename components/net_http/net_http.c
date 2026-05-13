@@ -97,7 +97,7 @@ static int wifi_perform(const net_http_req_t *req) {
         ESP_LOGE(TAG, "wifi: client init failed");
         return NET_HTTP_ERR_INTERNAL;
     }
-
+	
     if (req->method == NET_POST && req->body) {
         size_t len = req->body_len ? req->body_len : strlen(req->body);
         esp_http_client_set_header(client, "Content-Type", "application/json");
@@ -127,7 +127,7 @@ int net_http_perform(const net_http_req_t *req) {
     if (s_mutex == NULL) return NET_HTTP_ERR_INTERNAL;
     ESP_LOGD(TAG, "mutex  good");
 
-    if (xSemaphoreTake(s_mutex, pdMS_TO_TICKS(15000)) != pdTRUE) {
+    if (xSemaphoreTake(s_mutex, pdMS_TO_TICKS(30000)) != pdTRUE) {
         ESP_LOGW(TAG, "mutex timeout");
         return NET_HTTP_ERR_INTERNAL;
     }

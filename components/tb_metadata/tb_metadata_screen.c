@@ -37,6 +37,8 @@
 #define KB_BTN_NUM    "123"
 #define KB_BTN_ABC    "abc"
 
+static void read_fields_from_screen(pump_metadata_t *m);
+
 static const char *kb_map_lower[] = {
     "q","w","e","r","t","y","u","i","o","p",LV_SYMBOL_BACKSPACE,"\n",
     "a","s","d","f","g","h","j","k","l","-","\n",
@@ -75,7 +77,7 @@ typedef struct {
     lv_obj_t *ta_required_pressure;
     lv_obj_t *ta_project_id;
     lv_obj_t *ta_pour_id;
-    lv_obj_t *sb_stress_number;
+    lv_obj_t *ta_stress_number;
 
     lv_obj_t *focused_ta;
     int       kb_layer;
@@ -118,15 +120,6 @@ static lv_obj_t *make_textarea(lv_obj_t *parent, int x, int y, int width) {
     lv_obj_set_size(ta, width, ROW_H_f);
     lv_obj_set_pos(ta, x, y);
     return ta;
-}
-
-static lv_obj_t *make_spinbox(lv_obj_t *parent, int x, int y, int width) {
-    lv_obj_t *sb = lv_spinbox_create(parent);
-    lv_spinbox_set_range(sb, 0, 999999);
-    lv_spinbox_set_digit_format(sb, 6, 0);
-    lv_obj_set_size(sb, width, ROW_H_f);
-    lv_obj_set_pos(sb, x, y);
-    return sb;
 }
 
 // ---- keyboard / focus tracking --------------------------------------------
@@ -184,7 +177,11 @@ static void collect_current(pump_metadata_t *out) {
     snprintf(out->required_pressure,  sizeof(out->required_pressure),  "%s", lv_textarea_get_text(S.ta_required_pressure));
     snprintf(out->project_id,         sizeof(out->project_id),         "%s", lv_textarea_get_text(S.ta_project_id));
     snprintf(out->pour_id,            sizeof(out->pour_id),            "%s", lv_textarea_get_text(S.ta_pour_id));
-    out->stress_number = lv_spinbox_get_value(S.sb_stress_number);
+    const char *sn_text = lv_textarea_get_text(S.ta_stress_number);
+	//out->stress_number = (sn_text && *sn_text) ? atoi(sn_text) : 0;
+	if (sn_text) {
+    snprintf(out->stress_number, sizeof(out->stress_number), "%s", sn_text);
+}
 }
 
 static char *build_diff_json(const pump_metadata_t *cur,
@@ -203,7 +200,7 @@ static char *build_diff_json(const pump_metadata_t *cur,
     ADD_STR(pour_id,            "pourId");
     #undef ADD_STR
     if (cur->stress_number != orig->stress_number) {
-        cJSON_AddNumberToObject(root, "stressNumber", cur->stress_number); n++;
+        cJSON_AddStringToObject(root, "stressNumber", cur->stress_number); n++;
     }
     char *out = NULL;
     if (n > 0) out = cJSON_PrintUnformatted(root);
@@ -232,7 +229,23 @@ static void update_clicked(lv_event_t *e) {
         return;
     }
     tb_metadata_screen_set_status("Sending...");
-    if (S.cb.on_update) S.cb.on_update(json);
+    //if (S.cb.on_update) S.cb.on_update(json);
+    
+    // 1. Создаем временную структуру
+pump_metadata_t current_data;
+memset(&current_data, 0, sizeof(pump_metadata_t));
+
+// 2. Собираем данные из всех TextArea экрана в эту структуру
+// (используйте вашу функцию сборки, например tb_metadata_screen_collect или аналогичную)
+//lv_textarea_get_text(S.ta_email); // ... и так далее для всех полей ...
+// Допустим, у вас есть функция, которая заполняет структуру из UI:
+read_fields_from_screen(&current_data); 
+
+// 3. Передаем структуру в коллбэк
+if (S.cb.on_update) {
+    S.cb.on_update(&current_data); 
+}
+    
     S.original = cur;
     free(json);
 }
@@ -307,6 +320,8 @@ void tb_metadata_screen_create(const tb_metadata_screen_callbacks_t *cb) {
 
     place_row_caption(S.fields, col_right_x, y, "Strand Diameter");
     S.ta_strand_diameter = make_textarea(S.fields, col_right_x + CAPTION_W, y, field_w);
+	lv_textarea_set_accepted_chars(S.ta_strand_diameter, ".0123456789");
+	lv_textarea_set_max_length(S.ta_strand_diameter, 6);
     y += ROW_H_f + ROW_GAP;
 
     place_row_caption(S.fields, col_right_x, y, "Jack Serial #");
@@ -315,20 +330,24 @@ void tb_metadata_screen_create(const tb_metadata_screen_callbacks_t *cb) {
 
     place_row_caption(S.fields, col_right_x, y, "Required Pressure");
     S.ta_required_pressure = make_textarea(S.fields, col_right_x + CAPTION_W, y, field_w);
+	lv_textarea_set_accepted_chars(S.ta_required_pressure, "0123456789");
+	lv_textarea_set_max_length(S.ta_required_pressure, 6);
     y += ROW_H_f + ROW_GAP;
 
     place_row_caption(S.fields, col_right_x, y, "Pour Id");
     S.ta_pour_id = make_textarea(S.fields, col_right_x + CAPTION_W, y, field_w);
     y += ROW_H_f + ROW_GAP;
-
+    
     place_row_caption(S.fields, col_right_x, y, "Stress Number");
-    S.sb_stress_number = make_spinbox(S.fields, col_right_x + CAPTION_W, y, field_w);
+	S.ta_stress_number = make_textarea(S.fields, col_right_x + CAPTION_W, y, field_w);
+	lv_textarea_set_accepted_chars(S.ta_stress_number, "0123456789");
+	lv_textarea_set_max_length(S.ta_stress_number, 6);
 
     // wire focus events on every editable textarea
     lv_obj_t *tas[] = {
         S.ta_email, S.ta_project_name, S.ta_strand_diameter,
         S.ta_jack_serial_number, S.ta_required_pressure,
-        S.ta_project_id, S.ta_pour_id,
+        S.ta_project_id, S.ta_pour_id, S.ta_stress_number,
     };
     for (size_t i = 0; i < sizeof(tas)/sizeof(tas[0]); ++i) {
         lv_obj_add_event_cb(tas[i], ta_focused_cb, LV_EVENT_FOCUSED, NULL);
@@ -396,19 +415,36 @@ void tb_metadata_screen_apply(const pump_metadata_t *m) {
     lv_textarea_set_text(S.ta_required_pressure,  m->required_pressure);
     lv_textarea_set_text(S.ta_project_id,         m->project_id);
     lv_textarea_set_text(S.ta_pour_id,            m->pour_id);
-    lv_spinbox_set_value(S.sb_stress_number,      m->stress_number);
-
+	char sn_buf[16];
+	snprintf(sn_buf, sizeof(sn_buf), "%s", m->stress_number);
+	lv_textarea_set_text(S.ta_stress_number, sn_buf);
     S.original = *m;
     S.original_loaded = true;
     tb_metadata_screen_set_status("Ready");
 }
 
 void tb_metadata_screen_set_status(const char *text) {
-    if (S.status && text) lv_label_set_text(S.status, text);
+        // S.root — главный объект экрана. Если он NULL, значит экрана нет
+    if (S.root && S.status && text) {
+        lv_label_set_text(S.status, text);
+    }
 }
 
 void tb_metadata_screen_close(lv_obj_t *return_screen) {
     (void)return_screen;
     if (S.root) lv_obj_del(S.root);
     memset(&S, 0, sizeof(S));
+}
+
+static void read_fields_from_screen(pump_metadata_t *m) {
+    snprintf(m->email, sizeof(m->email), "%s", lv_textarea_get_text(S.ta_email));
+    snprintf(m->project_name, sizeof(m->project_name), "%s", lv_textarea_get_text(S.ta_project_name));
+    snprintf(m->strand_diameter, sizeof(m->strand_diameter), "%s", lv_textarea_get_text(S.ta_strand_diameter));
+    snprintf(m->jack_serial_number, sizeof(m->jack_serial_number), "%s", lv_textarea_get_text(S.ta_jack_serial_number));
+    snprintf(m->required_pressure, sizeof(m->required_pressure), "%s", lv_textarea_get_text(S.ta_required_pressure));
+    snprintf(m->project_id, sizeof(m->project_id), "%s", lv_textarea_get_text(S.ta_project_id));
+    snprintf(m->pour_id, sizeof(m->pour_id), "%s", lv_textarea_get_text(S.ta_pour_id));
+    
+    // Для stress_number (так как это массив char в структуре)
+    snprintf(m->stress_number, sizeof(m->stress_number), "%s", lv_textarea_get_text(S.ta_stress_number));
 }

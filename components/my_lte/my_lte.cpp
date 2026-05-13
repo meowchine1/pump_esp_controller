@@ -672,7 +672,8 @@ extern "C" int lte_http_perform(int method,
 
     WalterModemRsp *rsp = new WalterModemRsp();
     if (!rsp) return NET_HTTP_ERR_INTERNAL;
-
+	modem.httpClose(profile); 
+	vTaskDelay(pdMS_TO_TICKS(50));
     bool ok;
 	if (method == NET_POST) {
 	    size_t actual_len = (body_len == 0 && body != nullptr) ? strlen(body) : body_len;
@@ -709,22 +710,32 @@ extern "C" int lte_http_perform(int method,
     // We pass the user's resp buffer if any, else the project's static respBuf.
     uint8_t *rb = (resp && resp_size > 0) ? (uint8_t *)resp : (uint8_t *)respBuf;
     size_t   rs = (resp && resp_size > 0) ? resp_size : (size_t)RESP_BUF_LEN;
-    while (attempts--) {
-        if (modem.httpDidRing(profile, rb, rs, rsp)) {
-            int status = rsp->data.httpResponse.httpStatus;
-            // Ensure NUL termination for the caller.
-            if (rs > 0) {
-                size_t len = strnlen((char *)rb, rs);
-                rb[len < rs ? len : rs - 1] = '\0';
-            }
-            ESP_LOGI(TAG, "lte: status=%d, body=\"%.64s%s\"",
-                     status, (const char *)rb,
-                     strlen((const char *)rb) > 64 ? "..." : "");
-            delete rsp;
-            return status;
-        }
-        vTaskDelay(pdMS_TO_TICKS(50));
-    }
+
+	while (attempts--) {
+	    if (modem.httpDidRing(profile, rb, rs, rsp)) {
+	        int status = rsp->data.httpResponse.httpStatus;
+	        ESP_LOGI(TAG, "LTE: status code: %d", status);
+	
+	        if (status >= 200 && status < 300) {
+	            // Для GET запроса важно убедиться, что данные терминированы нулем
+	            if (method == NET_GET && resp && resp_size > 0) {
+	                // httpDidRing уже записал данные в rb (он же resp)
+	                // Но нам нужно гарантировать 0-терминатор в конце строки
+	                size_t len = rsp->data.httpResponse.contentLength;
+	                if (len < resp_size) resp[len] = '\0';
+	                else resp[resp_size - 1] = '\0';
+	            }
+	            
+	            delete rsp;
+	            return 0; 
+	        } else {
+	            ESP_LOGE(TAG, "LTE: Server returned error status: %d", status);
+	            delete rsp;
+	            return (status > 0) ? status : NET_HTTP_ERR_INTERNAL; 
+	        }
+	    }
+	    vTaskDelay(pdMS_TO_TICKS(50));
+	}
 
     ESP_LOGW(TAG, "lte: response timeout");
     delete rsp;

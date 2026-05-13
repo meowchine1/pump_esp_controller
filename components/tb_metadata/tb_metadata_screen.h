@@ -17,13 +17,8 @@ extern "C" {
 #endif
 
 typedef struct {
-    void (*on_back)(void);                           // back button pressed
-    void (*on_update)(const char *changed_json);     // update pressed; JSON of
-                                                     // changed editable fields.
-                                                     // String is freed right
-                                                     // after callback returns —
-                                                     // copy it if you need it
-                                                     // longer (e.g. strdup).
+    void (*on_back)(void);
+    void (*on_update)(const pump_metadata_t *m); 
 } tb_metadata_screen_callbacks_t;
 
 // Create the screen and activate it. All header and editable fields show
