@@ -43,9 +43,9 @@ static void read_apply_async(void *arg) {
     tb_metadata_screen_apply((const pump_metadata_t *)arg);
 }
 
-static void read_status_async(void *arg) {
+/*static void read_status_async(void *arg) {
     tb_metadata_screen_set_status((const char *)arg);
-}
+}*/
 
 static void read_task(void *arg) {
     (void)arg;
@@ -103,7 +103,7 @@ static void write_task(void *arg) {
     
     ESP_LOGI(TAG, "Write result code: %d", res);
 
-    if (res == 0) { // ESP_OK
+    if (res == 200) { // ESP_OK
         memcpy(&confirmed_metadata, &w->local_copy, sizeof(pump_metadata_t));
         lv_async_call(write_status_async, (void *)"Update OK");
     } else if (res == -4) { // Обычно это код таймаута в вашем net_http
@@ -123,53 +123,9 @@ static void on_metadata_back(void) {
     tb_metadata_screen_close(return_screen);
 }
 
-static void on_metadata_update_(const char *changed_json) {
-    // changed_json is freed right after we return — copy it before queueing.
-    write_args_t *w = malloc(sizeof(*w));
-    if (!w) {
-        tb_metadata_screen_set_status("Out of memory");
-        return;
-    }
-    w->json = strdup(changed_json);
-    if (!w->json) {
-        free(w);
-        tb_metadata_screen_set_status("Out of memory");
-        return;
-    }
-    BaseType_t ok = xTaskCreate(write_task, "tb_md_write", 6144,
-                                w, tskIDLE_PRIORITY + 3, NULL);
-    if (ok != pdPASS) {
-        free(w->json);
-        free(w);
-        tb_metadata_screen_set_status("Task spawn failed");
-    }
-}
 
-/*static void on_metadata_update_(const pump_metadata_t *m) {
-    // 1. Формируем JSON (ваша существующая логика)
-    char *changed_json = make_update_json(m, &confirmed_metadata); 
-    if (!changed_json) {
-		ESP_LOGI(TAG, "No changes");
-		return;
-	}
 
-    // 2. Создаем контекст для задачи
-    write_context_t *ctx = malloc(sizeof(write_context_t));
-    if (!ctx) {
-        free(changed_json);
-        return;
-    }
 
-    ctx->json = changed_json;
-    memcpy(&ctx->local_copy, m, sizeof(pump_metadata_t)); // Запоминаем, ЧТО отправляем
-
-    // 3. Запускаем задачу
-    if (xTaskCreate(write_task, "tb_md_write", 6144,
-                    ctx, tskIDLE_PRIORITY + 3, NULL) != pdPASS) {
-        free(ctx->json);
-        free(ctx);
-    }
-}*/
 
 // Аргумент m должен быть (const pump_metadata_t *)
 static void on_metadata_update(const pump_metadata_t *m) {

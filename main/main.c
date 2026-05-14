@@ -156,6 +156,7 @@ void app_main() {
 	esp_log_level_set("tb_screen", ESP_LOG_DEBUG);
 	esp_log_level_set("tb_metadata", ESP_LOG_DEBUG);
 	esp_log_level_set("net_http", ESP_LOG_DEBUG);
+	esp_log_level_set("WalterModem", ESP_LOG_DEBUG);
 
 	// Memory usage debug
 	// ESP_LOGI("MEM", "Heap before CALIB init: %d", esp_get_free_heap_size());

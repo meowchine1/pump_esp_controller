@@ -73,6 +73,9 @@ extern EXT_RAM_BSS_ATTR char pump_data[256];
 bool lte_send_pump_telemetry(void);
 extern "C" void utc_update(uint32_t UnixTime);
 
+// Константа типа события RING для Walter Modem
+#define WALTER_HTTP_EVENT_RING 75
+
 /**
  * @brief Cellular APN for SIM card. Leave empty to autodetect APN.
  */
@@ -711,31 +714,65 @@ extern "C" int lte_http_perform(int method,
     uint8_t *rb = (resp && resp_size > 0) ? (uint8_t *)resp : (uint8_t *)respBuf;
     size_t   rs = (resp && resp_size > 0) ? resp_size : (size_t)RESP_BUF_LEN;
 
-	while (attempts--) {
-	    if (modem.httpDidRing(profile, rb, rs, rsp)) {
-	        int status = rsp->data.httpResponse.httpStatus;
-	        ESP_LOGI(TAG, "LTE: status code: %d", status);
-	
-	        if (status >= 200 && status < 300) {
-	            // Для GET запроса важно убедиться, что данные терминированы нулем
-	            if (method == NET_GET && resp && resp_size > 0) {
-	                // httpDidRing уже записал данные в rb (он же resp)
-	                // Но нам нужно гарантировать 0-терминатор в конце строки
-	                size_t len = rsp->data.httpResponse.contentLength;
-	                if (len < resp_size) resp[len] = '\0';
-	                else resp[resp_size - 1] = '\0';
-	            }
-	            
-	            delete rsp;
-	            return 0; 
-	        } else {
-	            ESP_LOGE(TAG, "LTE: Server returned error status: %d", status);
-	            delete rsp;
-	            return (status > 0) ? status : NET_HTTP_ERR_INTERNAL; 
-	        }
-	    }
-	    vTaskDelay(pdMS_TO_TICKS(50));
-	}
+// 1. ПЕРЕД ЦИКЛОМ обнуляем статус обязательно!
+memset(&rsp->data, 0, sizeof(rsp->data));
+
+while (attempts--) {
+    // 1. Даем библиотеке обработать входящий UART
+    bool ring_completed = modem.httpDidRing(profile, rb, rs, rsp);
+    
+    // 2. Смотрим, что библиотека записала в поле статуса/события
+    int current_status = rsp->data.httpResponse.httpStatus;
+
+    // Лог для отладки (вы уже видели здесь 75)
+    if (current_status != 0) {
+        ESP_LOGD(TAG, "LTE: current_status=%d, method=%d", current_status, method);
+    }
+
+    // 3. ХАК ДЛЯ POST: Если мы поймали событие RING (75)
+    if (method == NET_POST && current_status == WALTER_HTTP_EVENT_RING) {
+        ESP_LOGI(TAG, "LTE: POST Success detected via RING event (75). Fast exit.");
+        
+        // ОБЯЗАТЕЛЬНО закрываем сессию, чтобы остановить фоновые AT+SQNHTTPRCV
+        modem.httpClose(profile); 
+        
+        delete rsp;
+        return 200; // Возвращаем честный HTTP 200
+    }
+
+    // 4. СТАНДАРТНАЯ ЛОГИКА (для GET и других случаев)
+    if (current_status >= 200 && current_status < 300) {
+        
+        if (method == NET_GET) {
+            // Для GET нам мало просто увидеть RING, нам нужно, чтобы DidRing 
+            // подтвердил вычитку данных (true) или подтвердил пустое тело.
+            if (ring_completed || rsp->data.httpResponse.contentLength == 0) {
+                ESP_LOGI(TAG, "LTE: GET Success, status %d", current_status);
+                if (ring_completed) {
+                    size_t clen = rsp->data.httpResponse.contentLength;
+                    if (clen < rs) rb[clen] = '\0'; else rb[rs-1] = '\0';
+                } else if (rs > 0) {
+                    rb[0] = '\0';
+                }
+                delete rsp;
+                return current_status;
+            }
+        } else {
+            // Для других методов (если статус вдруг сразу стал 200)
+            delete rsp;
+            return current_status;
+        }
+    }
+
+    // 5. Обработка явных ошибок (4xx, 5xx)
+    if (current_status >= 400) {
+        ESP_LOGE(TAG, "LTE: HTTP Error %d", current_status);
+        delete rsp;
+        return current_status;
+    }
+
+    vTaskDelay(pdMS_TO_TICKS(100));
+}
 
     ESP_LOGW(TAG, "lte: response timeout");
     delete rsp;

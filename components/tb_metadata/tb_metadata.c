@@ -37,13 +37,15 @@ static void json_copy_str(char *dst, size_t dst_size,
     }
 
     if (cJSON_IsString(item) && item->valuestring) {
-        // Если это строка — копируем как обычно
         snprintf(dst, dst_size, "%s", item->valuestring);
     } 
     else if (cJSON_IsNumber(item)) {
-        // Если ThingsBoard прислал число — конвертируем в строку
-        // %g уберет лишние нули после запятой, если они есть
-        snprintf(dst, dst_size, "%g", item->valuedouble);
+        // Если пришло число, конвертируем его в строку
+        if (item->valuedouble == (double)item->valueint) {
+            snprintf(dst, dst_size, "%d", item->valueint);
+        } else {
+            snprintf(dst, dst_size, "%g", item->valuedouble);
+        }
     } 
     else {
         dst[0] = '\0';
@@ -147,11 +149,11 @@ esp_err_t read_metadata(pump_metadata_t *m) {
     memset(m, 0, sizeof(*m));
 
     char url[256];
-    //snprintf(url, sizeof(url),TB_HOST "/api/v1/%s/attributes?sharedKeys=" SHARED_KEYS,token);
     int base = (int)token_base_len(token);
-	snprintf(url, sizeof(url), TB_HOST "%.*s/attributes?sharedKeys=" SHARED_KEYS, base, token);
-	ESP_LOGD(TAG, "read URL %s", url);
-    // 1024 bytes is enough for the full 10-key response (~500 bytes typical).
+    snprintf(url, sizeof(url), TB_HOST "%.*s/attributes?sharedKeys=" SHARED_KEYS, base, token);
+    
+    ESP_LOGD(TAG, "read URL %s", url);
+    
     const size_t RESP_CAP = 1024;
     char *resp = psram_alloc(RESP_CAP);
     if (!resp) return ESP_ERR_NO_MEM;
@@ -160,60 +162,56 @@ esp_err_t read_metadata(pump_metadata_t *m) {
     net_http_req_t req = {
         .method     = NET_GET,
         .url        = url,
-        .body       = NULL,
-        .body_len   = 0,
         .resp       = resp,
         .resp_size  = RESP_CAP,
         .timeout_ms = 20000,
     };
 
     int status = net_http_perform(&req);
+    
     if (status != 200) {
-        ESP_LOGW(TAG, "read_metadata: status=%d", status);
+        ESP_LOGW(TAG, "read_metadata: network status=%d", status);
         free(resp);
         return ESP_FAIL;
     }
+
+    // КРИТИЧЕСКОЕ ИЗМЕНЕНИЕ: 
+    // Если буфер пуст, хотя статус 200 — это провал транспорта (LTE/Modem), а не успех.
     if (resp[0] == '\0') {
-        // Server has no shared attributes for this device yet — not an error.
+        ESP_LOGE(TAG, "read_metadata: status 200 but EMPTY response");
         free(resp);
-        return ESP_OK;
+        return ESP_FAIL; // Ретрай в glue сработает правильно
     }
 
     cJSON *root = cJSON_Parse(resp);
-    free(resp);
     if (!root) {
-        ESP_LOGW(TAG, "read_metadata: JSON parse failed");
+        ESP_LOGW(TAG, "read_metadata: JSON parse failed. Raw: %s", resp);
+        free(resp);
         return ESP_FAIL;
     }
+    free(resp); // Освобождаем сырой буфер сразу после парсинга
 
     const cJSON *shared = cJSON_GetObjectItemCaseSensitive(root, "shared");
-    if (cJSON_IsObject(shared)) {
-        json_copy_str(m->email,              sizeof(m->email),              shared, "email");
-        json_copy_str(m->project_name,       sizeof(m->project_name),       shared, "projectName");
-        json_copy_str(m->strand_diameter,    sizeof(m->strand_diameter),    shared, "strandDiameter");
-        json_copy_str(m->jack_serial_number, sizeof(m->jack_serial_number), shared, "jackSerialNumber");
-        json_copy_str(m->required_pressure,  sizeof(m->required_pressure),  shared, "requiredPressure");
-        json_copy_str(m->project_id,         sizeof(m->project_id),         shared, "projectId");
-        json_copy_str(m->pour_id,            sizeof(m->pour_id),            shared, "pourId");
-
-        const cJSON *sn = cJSON_GetObjectItemCaseSensitive(shared, "stressNumber");
-        //if (cJSON_IsNumber(sn)) m->stress_number = sn->valueint;
-
-		if (cJSON_IsNumber(sn)) {
-			snprintf(m->stress_number, sizeof(m->stress_number), "%d",
-					 sn->valueint);
-		} else if (cJSON_IsString(sn) && sn->valuestring) {
-			// На случай, если ThingsBoard вернет это поле как строку
-			snprintf(m->stress_number, sizeof(m->stress_number), "%s",
-					 sn->valuestring);
-		}
-
-		json_copy_str(m->device_name,  sizeof(m->device_name),  shared, "deviceName");
-        json_copy_str(m->company_name, sizeof(m->company_name), shared, "companyName");
+    if (!cJSON_IsObject(shared)) {
+        ESP_LOGE(TAG, "read_metadata: 'shared' object not found in JSON");
+        cJSON_Delete(root);
+        return ESP_FAIL; // Сообщаем об ошибке структуры данных
     }
 
+    // Используем обновленную json_copy_str (которая поддерживает Numbers)
+    json_copy_str(m->email,              sizeof(m->email),              shared, "email");
+    json_copy_str(m->project_name,       sizeof(m->project_name),       shared, "projectName");
+    json_copy_str(m->strand_diameter,    sizeof(m->strand_diameter),    shared, "strandDiameter");
+    json_copy_str(m->jack_serial_number, sizeof(m->jack_serial_number), shared, "jackSerialNumber");
+    json_copy_str(m->required_pressure,  sizeof(m->required_pressure),  shared, "requiredPressure");
+    json_copy_str(m->project_id,         sizeof(m->project_id),         shared, "projectId");
+    json_copy_str(m->pour_id,            sizeof(m->pour_id),            shared, "pourId");
+    json_copy_str(m->stress_number,      sizeof(m->stress_number),      shared, "stressNumber");
+    json_copy_str(m->device_name,        sizeof(m->device_name),        shared, "deviceName");
+    json_copy_str(m->company_name,       sizeof(m->company_name),       shared, "companyName");
+
     cJSON_Delete(root);
-    return ESP_OK;
+    return ESP_OK; // Вот теперь это честный успех с данными
 }
 
 // Функция сравнивает два набора данных и создает JSON только с измененными полями.
