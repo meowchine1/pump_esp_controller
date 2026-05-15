@@ -266,11 +266,14 @@ void create_beacon(void) {
 
 void create_ping(void) {
 	// Флаг — следующий запрос будет FW_NAME
-    Requested.fw_name_pending = true;  
-	//Requested.type            = REGISTERS;
+    //Requested.fw_name_pending = true;  
+	Requested.type            = REGISTERS;
 	Requested.status          = PREPARED;
 	Requested.command_pending = false;  // отложенные команды теряем —
                                         // соединение было разорвано
+	Requested.command         = 0;
+    mc_reg_name               = 0;  
+                                          
 	aspep_packet.tx_data_type = PING;
  	aspep_packet.tx_data_length = 4;
 	  /*union {
@@ -392,7 +395,15 @@ void mcp_transaction_task(void *arg) {
     static TickType_t last_tx_time = 0;
 	static uint8_t timeout_count = 0;
     ESP_LOGI(LOG_TAG, "Transaction task started");
-
+	Requested.type            = REGISTERS;
+    Requested.status          = PREPARED;
+    Requested.command         = 0;
+    Requested.command_pending = false;
+    Requested.fw_name_pending = false;
+    mc_reg_name               = 0;
+    aspep_packet.state        = ASPEP_IDLE;
+    create_beacon();
+  
     while (1) {
         if (wait_response) {
             mcp_stm_loop();
@@ -447,6 +458,9 @@ if (!wait_response && (xTaskGetTickCount() - last_tx_time > pdMS_TO_TICKS(750)))
         ESP_LOGW(LOG_TAG, "Too many timeouts, resetting to IDLE");
         aspep_packet.state = ASPEP_IDLE;
         timeout_count = 0;
+        Requested.command_pending = false;  
+	    Requested.command         = 0;
+    	mc_reg_name               = 0;
         create_beacon();  // сразу готовим beacon
     }
 
@@ -503,6 +517,7 @@ uint8_t mcp_stm_loop(void) {
         ESP_LOGD(LOG_TAG, "CONFIGURED %s", hexstring);
         create_ping();
       } else {
+        ESP_LOGD(LOG_TAG, "Beacon back to beacon %s", hexstring);
         create_beacon();
       }
     } else if (PING == rx_type) {
@@ -511,7 +526,7 @@ uint8_t mcp_stm_loop(void) {
       if (cc == 0x03) {
         aspep_packet.state = ASPEP_CONNECTED;
         create_data();
-        ESP_LOGD(LOG_TAG, "CONNECTED %s", hexstring);
+        ESP_LOGD(LOG_TAG, "Connected %s", hexstring);
       }
     } else {
       create_beacon();
@@ -524,12 +539,12 @@ uint8_t mcp_stm_loop(void) {
       //                nn = aspep_packet.rx_data[0] >> 6;
       if (cc == 0x03) {
         aspep_packet.state = ASPEP_CONNECTED;
-        ESP_LOGD(LOG_TAG, "CONFIGUREDED %s", hexstring);
+        ESP_LOGD(LOG_TAG, "CONNECTED %s", hexstring);
         create_data();
       }
     } else {
       create_ping();
-      ESP_LOGD(LOG_TAG, "after create_ping()");
+      ESP_LOGD(LOG_TAG, "Ping again");
     }
     break;
   }
@@ -539,7 +554,7 @@ uint8_t mcp_stm_loop(void) {
       //               nn = aspep_packet.rx_data[0] >> 6;
       if (cc == 0x03) {
         aspep_packet.state = ASPEP_CONNECTED;
-        ESP_LOGD(LOG_TAG, "CONNECTED %s", hexstring);
+        ESP_LOGD(LOG_TAG, "ASPEP_CONNECTED %s", hexstring);
       }
     } else if (NACK == rx_type) {
       ESP_LOGD(LOG_TAG, "NACK %s", hexstring);

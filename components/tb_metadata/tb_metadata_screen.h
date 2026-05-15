@@ -1,17 +1,15 @@
 // tb_metadata_screen.h
 // LVGL screen for viewing/editing pump metadata.
 //
-// Network is intentionally decoupled: the screen does not call read_metadata()
-// or send_metadata() itself. Instead:
-//   - on entry, the caller starts a read task and later calls
-//     tb_metadata_screen_apply() with the result
-//   - on Update, the screen builds a JSON payload of changed fields only
-//     and passes it to the on_update callback; the caller submits it to
-//     the existing HTTP task queue.
+// All 10 fields come from read_metadata() on the server. The screen is
+// created in a "Loading…" state, and is filled later by tb_metadata_screen_apply().
+//
+// Network is decoupled: the screen does not call any HTTP function itself.
+// The owner is responsible for queueing read/write tasks and feeding results
+// back via tb_metadata_screen_apply() / tb_metadata_screen_set_status().
 
 #pragma once
-#include <stdbool.h>
-#include "tb_metadata.h"   // pump_metadata_t
+#include "tb_metadata.h"
 #include "lvgl.h"
 
 #ifdef __cplusplus
@@ -19,25 +17,19 @@ extern "C" {
 #endif
 
 typedef struct {
-    void (*on_back)(void);                           // back button pressed
-    void (*on_update)(const char *changed_json);     // update button pressed,
-                                                     // changed_json owned by
-                                                     // the screen, copy if
-                                                     // you keep it past callback
+    void (*on_back)(void);
+    void (*on_update)(const pump_metadata_t *m); 
 } tb_metadata_screen_callbacks_t;
 
-// Create the screen and activate it (lv_scr_load).
-// Editable fields start empty (loading state). Read-only header values
-// (serial / company) are displayed as passed.
-void tb_metadata_screen_create(const char *serial_number,
-                               const char *company,
-                               const tb_metadata_screen_callbacks_t *cb);
+// Create the screen and activate it. All header and editable fields show
+// "Loading…" / blank until apply() is called.
+void tb_metadata_screen_create(const tb_metadata_screen_callbacks_t *cb);
 
-// Fill editable fields after a successful read_metadata().
+// Fill all 10 fields from a successful read_metadata().
 // Saves a snapshot used to compute the diff on Update.
 void tb_metadata_screen_apply(const pump_metadata_t *m);
 
-// Display a short status string at the top (e.g. "Loading…", "Read failed").
+// Display a short status string at the top (e.g. "Read failed", "Saved").
 void tb_metadata_screen_set_status(const char *text);
 
 // Close the screen and load `return_screen` (typically the main screen).
