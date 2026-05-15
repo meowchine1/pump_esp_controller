@@ -510,7 +510,7 @@ bool lte_check_server_updates(bool *ota_state) {
 	WalterModemRsp rsp;
 	char ct_dummy = 0; // content type буфер на 1 байт
 
-	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_WALTER, mac_value);
+	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_WALTER, mac_value, (char*)"esp");
 
 	int retries = 50; // ждем до 5 секунд
 	while (retries-- > 0) {

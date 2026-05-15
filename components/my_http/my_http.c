@@ -316,7 +316,7 @@ bool http_send_pump_telemetry(void) {
 
 bool esp_wifi_check_server_updates(bool *ota_state) {
 	// char url[URL_BUF_LEN] = {0};
-	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_ORBIC, mac_value, "esp");
+	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_ORBIC, mac_value, (char*)"esp");
 
 	esp_http_client_config_t config = {
 		.url = url,
@@ -357,7 +357,7 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 bool download_firmware_to_spiffs(void) {
-	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value, "esp");
+	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value,  (char*)"esp");
 	ESP_LOGI("OTA", " url = %s", url);
 	ESP_LOGI("OTA", "Free heap before OTA: %d bytes",
 			 heap_caps_get_free_size(MALLOC_CAP_8BIT));
