@@ -500,7 +500,7 @@ bool lte_send_pump_telemetry(void) {
 	delete rsp;
 	return true;
 }
-
+// #define GET_OTA_STATUS_WALTER "/api?mac=%s&type=OTA&firmware_type=%s"
 bool lte_check_server_updates(bool *ota_state) {
 
 	bool ret = false;
