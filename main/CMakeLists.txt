@@ -11,6 +11,7 @@ set(requires
 	#esp_stubs 
     esp_event 
     esp-tls
+    esp_system
     my_lte
     logger
     #esp_http_client 
