@@ -21,10 +21,6 @@
 
 #include "dap_config.h"
 
-extern int DAP_CONFIG_SWCLK_PIN;
-extern int DAP_CONFIG_SWDIO_PIN;
-extern int DAP_CONFIG_nRESET_PIN;
-
 dap_pin_ctx_t dap_swclk_pin;
 dap_pin_ctx_t dap_swdio_pin;
 dap_pin_ctx_t dap_nreset_pin;

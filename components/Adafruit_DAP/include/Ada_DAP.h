@@ -32,20 +32,16 @@
 
 #ifndef LIB_ADAFRUIT_DAP_H
 #define LIB_ADAFRUIT_DAP_H
-/*
-#if (ARDUINO >= 100)
-#include "Arduino.h"
-#else
-#include "WProgram.h"
-#endif
-*/
-//#include "Adafruit_DAP_STM32.h"
-//#include "dap.h"
 
 #include <stdlib.h>
 #include <stdbool.h>
 #include <string.h>
-#include "wifi_types.h"
+#include "dap.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /*- DAP Types
  * -------------------------------------------------------------------*/
 #define DAP_FREQ 24000000 // Hz
@@ -310,5 +306,9 @@ struct Adafruit_DAP {
 
 //#include "Adafruit_DAP_SAM.h"
 //#include "Adafruit_DAP_nRF5x.h"
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

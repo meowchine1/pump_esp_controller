@@ -15,10 +15,20 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-
+#include "wifi_types.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+#define motor_swclk  4
+#define motor_swdio  5
+#define cross_swclk 15
+#define cross_swdio 16
+
+extern int DAP_CONFIG_SWCLK_PIN;
+extern int DAP_CONFIG_SWDIO_PIN;
+extern int DAP_CONFIG_nRESET_PIN;
+
 
 /* ------------------------------------------------------------------ */
 /*  Feature selection                                                  */

@@ -34,10 +34,8 @@
 
 #include <stdio.h>
 #include <stdbool.h>
-#include "dap.h"
-#include "dap_config.h"
 #include "include/DAP_STM32.h"
-
+#include "esp_log.h"
 //#include "dap_config.h"
 
 #define min(a,b) ((a) < (b) ? (a) : (b))
@@ -47,6 +45,7 @@
 // For Serial when selecting TinyUSB
 #include <Adafruit_TinyUSB.h>
 #endif
+static const char *TAG = "DAP";
 
 static uint8_t hid_buffer[DAP_CONFIG_PACKET_SIZE];
 
@@ -569,9 +568,27 @@ return DAP_TYPEID_STM32;
     return crc;
   }
 
+void DAP_CONFIG_TARGET(stm32_target_module_t target){
+	switch(target){
+		case cross:
+			DAP_CONFIG_SWCLK_PIN = cross_swclk;
+			DAP_CONFIG_SWDIO_PIN = cross_swdio;
+			break;
+		case motor:
+			DAP_CONFIG_SWCLK_PIN = motor_swclk;
+			DAP_CONFIG_SWDIO_PIN = motor_swdio;
+			break;
+		default:
+			ESP_LOGE(TAG, "Unexpected target");
+			break;
+	}
+	DAP_CONFIG_nRESET_PIN = -1;
+}
 
 uint8_t stm_fw_update(stm32_target_module_t target) {
+	DAP_CONFIG_TARGET(target);
+	ESP_LOGI(TAG, "Configured target");
+
 	
-	
-	return target;
+	return 1;
 }
