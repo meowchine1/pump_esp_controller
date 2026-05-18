@@ -73,6 +73,9 @@ extern EXT_RAM_BSS_ATTR char pump_data[256];
 bool lte_send_pump_telemetry(void);
 extern "C" void utc_update(uint32_t UnixTime);
 
+// Константа типа события RING для Walter Modem
+#define WALTER_HTTP_EVENT_RING 75
+
 /**
  * @brief Cellular APN for SIM card. Leave empty to autodetect APN.
  */
@@ -500,14 +503,14 @@ bool lte_send_pump_telemetry(void) {
 	delete rsp;
 	return true;
 }
-
+// #define GET_OTA_STATUS_WALTER "/api?mac=%s&type=OTA&firmware_type=%s"
 bool lte_check_server_updates(bool *ota_state) {
 
 	bool ret = false;
 	WalterModemRsp rsp;
 	char ct_dummy = 0; // content type буфер на 1 байт
 
-	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_WALTER, mac_value);
+	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_WALTER, mac_value, (char*)"esp");
 
 	int retries = 50; // ждем до 5 секунд
 	while (retries-- > 0) {
@@ -618,4 +621,160 @@ extern "C" bool lte_init() {
 	lte_get_all_server_data();
 */
 	return true;
+}
+// =============================================================================
+// Add this block at the END of components/my_lte/my_lte.cpp
+// (after existing functions, before the final closing braces if any).
+//
+// It exposes lte_http_perform() to C-side code (net_http.c uses it).
+// =============================================================================
+
+#include "net_http.h"   // for NET_HTTP_ERR_* constants and NET_GET/NET_POST
+
+// Pick the modem HTTP profile based on the host portion of the URL.
+// Falls back to PYTHON_SERVER_PROFILE for unknown hosts.
+static uint8_t pick_profile_for_url(const char *url) {
+    if (!url) return PYTHON_SERVER_PROFILE;
+    if (strstr(url, "thingsboard.cloud")) return THINGSBOARD_PROFILE;
+    return PYTHON_SERVER_PROFILE;
+}
+
+// Extract the path portion of a URL: everything from the first '/' after
+// "://host" to the end. Returns "/" if no path is present.
+// `out` is filled with a NUL-terminated copy.
+static void extract_path(const char *url, char *out, size_t out_size) {
+    if (out_size == 0) return;
+    out[0] = '/';
+    out[1] = '\0';
+    if (!url) return;
+
+    const char *p = strstr(url, "://");
+    p = p ? p + 3 : url;
+    const char *slash = strchr(p, '/');
+    if (!slash) return;
+
+    size_t n = strlen(slash);
+    if (n >= out_size) n = out_size - 1;
+    memcpy(out, slash, n);
+    out[n] = '\0';
+}
+
+extern "C" int lte_http_perform(int method,
+                                const char *url,
+                                const char *body, size_t body_len,
+                                char *resp, size_t resp_size,
+                                int timeout_ms) {
+    if (!url || !*url) return NET_HTTP_ERR_INTERNAL;
+
+    uint8_t profile = pick_profile_for_url(url);
+    char ct_dummy = 0;
+    
+    // ВСЕГДА извлекаем только путь, так как хост уже в профиле
+    char path[URL_BUF_LEN];
+    extract_path(url, path, sizeof(path));
+
+    WalterModemRsp *rsp = new WalterModemRsp();
+    if (!rsp) return NET_HTTP_ERR_INTERNAL;
+	modem.httpClose(profile); 
+	vTaskDelay(pdMS_TO_TICKS(50));
+    bool ok;
+	if (method == NET_POST) {
+	    size_t actual_len = (body_len == 0 && body != nullptr) ? strlen(body) : body_len;
+	    ESP_LOGI(TAG, "LTE POST path: %s, len: %d", path, (int)actual_len);
+		ESP_LOGI(TAG, "LTE POST body: %s", body);
+
+	    ok = modem.httpSend(profile,
+	                        path,
+	                        (uint8_t *)body, 
+	                        actual_len, // Передаем реальную длину
+	                        WALTER_MODEM_HTTP_SEND_CMD_POST,
+	                        WALTER_MODEM_HTTP_POST_PARAM_JSON,
+	                        &ct_dummy, 1,
+	                        rsp,
+	                        nullptr, nullptr);
+	} else {
+        ok = modem.httpQuery(profile,
+                             path, // ИЗМЕНЕНО: Используем path вместо полного url
+                             WALTER_MODEM_HTTP_QUERY_CMD_GET,
+                             &ct_dummy, 1);
+    }
+    // ... остальной код опроса (polling) без изменений
+    if (!ok) {
+        ESP_LOGE(TAG, "lte: %s failed at submit",
+                 method == NET_POST ? "POST" : "GET");
+        delete rsp;
+        return NET_HTTP_ERR_TRANSPORT;
+    }
+
+    // Poll for the response. Each tick is ~50 ms; convert timeout_ms to ticks.
+    int attempts = (timeout_ms > 0 ? timeout_ms : 20000) / 50;
+    if (attempts < 1) attempts = 1;
+
+    // We pass the user's resp buffer if any, else the project's static respBuf.
+    uint8_t *rb = (resp && resp_size > 0) ? (uint8_t *)resp : (uint8_t *)respBuf;
+    size_t   rs = (resp && resp_size > 0) ? resp_size : (size_t)RESP_BUF_LEN;
+
+// 1. ПЕРЕД ЦИКЛОМ обнуляем статус обязательно!
+memset(&rsp->data, 0, sizeof(rsp->data));
+
+while (attempts--) {
+    // 1. Даем библиотеке обработать входящий UART
+    bool ring_completed = modem.httpDidRing(profile, rb, rs, rsp);
+    
+    // 2. Смотрим, что библиотека записала в поле статуса/события
+    int current_status = rsp->data.httpResponse.httpStatus;
+
+    // Лог для отладки (вы уже видели здесь 75)
+    if (current_status != 0) {
+        ESP_LOGD(TAG, "LTE: current_status=%d, method=%d", current_status, method);
+    }
+
+    // 3. ХАК ДЛЯ POST: Если мы поймали событие RING (75)
+    if (method == NET_POST && current_status == WALTER_HTTP_EVENT_RING) {
+        ESP_LOGI(TAG, "LTE: POST Success detected via RING event (75). Fast exit.");
+        
+        // ОБЯЗАТЕЛЬНО закрываем сессию, чтобы остановить фоновые AT+SQNHTTPRCV
+        modem.httpClose(profile); 
+        
+        delete rsp;
+        return 200; // Возвращаем честный HTTP 200
+    }
+
+    // 4. СТАНДАРТНАЯ ЛОГИКА (для GET и других случаев)
+    if (current_status >= 200 && current_status < 300) {
+        
+        if (method == NET_GET) {
+            // Для GET нам мало просто увидеть RING, нам нужно, чтобы DidRing 
+            // подтвердил вычитку данных (true) или подтвердил пустое тело.
+            if (ring_completed || rsp->data.httpResponse.contentLength == 0) {
+                ESP_LOGI(TAG, "LTE: GET Success, status %d", current_status);
+                if (ring_completed) {
+                    size_t clen = rsp->data.httpResponse.contentLength;
+                    if (clen < rs) rb[clen] = '\0'; else rb[rs-1] = '\0';
+                } else if (rs > 0) {
+                    rb[0] = '\0';
+                }
+                delete rsp;
+                return current_status;
+            }
+        } else {
+            // Для других методов (если статус вдруг сразу стал 200)
+            delete rsp;
+            return current_status;
+        }
+    }
+
+    // 5. Обработка явных ошибок (4xx, 5xx)
+    if (current_status >= 400) {
+        ESP_LOGE(TAG, "LTE: HTTP Error %d", current_status);
+        delete rsp;
+        return current_status;
+    }
+
+    vTaskDelay(pdMS_TO_TICKS(100));
+}
+
+    ESP_LOGW(TAG, "lte: response timeout");
+    delete rsp;
+    return NET_HTTP_ERR_TIMEOUT;
 }

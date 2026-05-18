@@ -19,7 +19,7 @@ extern "C" {
 extern uint32_t dallas_key;
 
 #define MAX_SSID_LEN 32
-// #define MAX_PASSWORD_LEN 256
+#define MAX_PASSWORD_LEN 16
 #define MAX_WIFI 3
 #define URL_BUF_LEN 256
 #define PATH_BUF_LEN 256
@@ -27,29 +27,41 @@ extern uint32_t dallas_key;
 #define CTBUF_LEN 32
 
 #define MAX_HTTP_OUTPUT_BUFFER 2048
-#define BASE_URL_NOT_HTTPS "http://pump.iotex.biz"
-#define BASE_URL "https://pump.iotex.biz"
- 
-#define GET_OTA_STATUS_WALTER "/api?mac=%s&type=OTA"
+
+// =========================
+// BASE
+// =========================
+#define BASE_HOST "pump.iotex.biz"
+#define BASE_URL_NOT_HTTPS "http://" BASE_HOST
+#define BASE_URL "https://" BASE_HOST
+
+// =========================
+// PATHS (убрали дубли домена)
+// =========================
+#define GET_OTA_STATUS_WALTER "/api?mac=%s&type=OTA&firmware_type=%s"
 #define GET_COMMON_INFO_WALTER "/api?mac=%s&type=INIT&memory_type=%d&dallas_key=%08lX"
 
-#define GET_OTA_STATUS_ORBIC "https://pump.iotex.biz/api?mac=%s&type=OTA"
-#define GET_COMMON_INFO_ORBIC "https://pump.iotex.biz/api?mac=%s&type=INIT&memory_type=%d&dallas_key=%08lX"
-#define DOWNLOAD_FIRMWARE_ORBIC "https://pump.iotex.biz/download_firmware?mac=%s"
-#define POST_PUMP_THINGSBOARD "https://thingsboard.cloud%s"
+// =========================
+// ORBIC (теперь через BASE_URL)
+// =========================
+#define GET_OTA_STATUS_ORBIC BASE_URL GET_OTA_STATUS_WALTER
+#define GET_COMMON_INFO_ORBIC BASE_URL GET_COMMON_INFO_WALTER
+#define DOWNLOAD_FIRMWARE_ORBIC BASE_URL "/download_firmware?mac=%s&firmware_type=%s"
 
-// for walter configuration
-#define PYTHON_HOST "pump.iotex.biz"
-#define PYTHON_PORT 8000
+// =========================
+// THINGSBOARD (убрали хардкод домена в строке)
+// =========================
 #define THINGSBOARD_HOST "thingsboard.cloud"
+#define POST_PUMP_THINGSBOARD "https://" THINGSBOARD_HOST "%s"
+
+// =========================
+// CONFIG
+// =========================
+#define PYTHON_HOST BASE_HOST
+#define PYTHON_PORT 8000
 #define THINGSBOARD_PORT 80
 
 #define PUMP_DATA_LEN 256
-
-#define MAX_SSID_LEN 32
-#define MAX_PASSWORD_LEN 16
-#define MAX_WIFI 3
-
 #define TELEMETRY_RECORD_SIZE 256
 
 extern int16_t MaxPressure, MaxSpeed, MaxBatU, To, Tm, Tb;

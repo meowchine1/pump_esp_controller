@@ -15,6 +15,8 @@ REGISTERS
 // #include "lvgl.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "esp_debug_helpers.h"
+
 #include "screens/ui_AccessSetting.h"
 #include "screens/ui_screenCalib.h"
 #include "screens/ui_screenPump.h"
@@ -67,7 +69,8 @@ extern volatile bool lte_connected_flag;
 
 // Инициализация: первым делом запрашиваем FW_NAME
 request_status_t Requested = {
-    .type            = FW_NAME,
+    //.type            = FW_NAME,
+    .type            = REGISTERS,
     .status          = PREPARED,
     .command         = 0,
     .command_pending = false,
@@ -801,9 +804,36 @@ void create_data(void) {
     Requested.status = WAS_SENT;
 }
 
-void send_command(uint16_t mc_reg, uint32_t cmd_value) {
+void send_command_(uint16_t mc_reg, uint32_t cmd_value) {
     if (Requested.command_pending) {
         ESP_LOGW(LOG_TAG, "Previous command not yet sent, overwriting");
+    }
+    mc_reg_name               = mc_reg;
+    Requested.command         = cmd_value;
+    Requested.command_pending = true;
+}
+
+void send_command(uint16_t mc_reg, uint32_t cmd_value) {
+    // Лог с маркером — увидим, КТО и КОГДА ставит команду
+    ESP_LOGW(LOG_TAG, "send_command: reg=0x%04X val=%lu state=%d pending=%d",
+             mc_reg, (unsigned long)cmd_value,
+             aspep_packet.state, Requested.command_pending);
+
+    // Бэктрейс — увидим стек вызовов в самой первой постановке
+    if (mc_reg == MC_REG_CROSS_STATE) {
+        esp_backtrace_print(10);
+    }
+
+    // До коннекта команды не принимаем
+    if (aspep_packet.state != ASPEP_CONNECTED) {
+        ESP_LOGW(LOG_TAG, "Drop pre-connect cmd reg=0x%04X val=%lu",
+                 mc_reg, (unsigned long)cmd_value);
+        return;
+    }
+
+    if (Requested.command_pending) {
+        ESP_LOGW(LOG_TAG, "Overwriting pending cmd 0x%04X with 0x%04X",
+                 mc_reg_name, mc_reg);
     }
     mc_reg_name               = mc_reg;
     Requested.command         = cmd_value;

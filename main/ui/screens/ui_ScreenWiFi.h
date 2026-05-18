@@ -18,6 +18,8 @@ extern void ui_event_btnScreenMain2(lv_event_t * e);
 extern lv_obj_t * ui_btnScreenMain2;
 extern lv_obj_t * ui_LabelWiFiList;
 extern lv_obj_t * ui_btnScrollWiFi;
+extern lv_obj_t * ui_Keyboard2;
+extern lv_obj_t * ui_TextArea2;
 // CUSTOM VARIABLES
 
 #ifdef __cplusplus

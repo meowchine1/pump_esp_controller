@@ -124,6 +124,9 @@ void ui_event_ImgButton2(lv_event_t * e)
     if(event_code == LV_EVENT_CLICKED) {
         _ui_screen_change(&ui_AccessSetting, LV_SCR_LOAD_ANIM_NONE, 500, 0, &ui_AccessSetting_screen_init);
     }
+    if(event_code == LV_EVENT_LONG_PRESSED) {
+        tb_metadata_screen(e);
+    }
 }
 
 void ui_event_ImgButtonCharts(lv_event_t * e)
@@ -774,6 +777,8 @@ void ui_screenPump_screen_init(void)
     lv_obj_set_x(ui_ImgButton2, 252);
     lv_obj_set_y(ui_ImgButton2, 3);
     lv_obj_set_align(ui_ImgButton2, LV_ALIGN_CENTER);
+    lv_obj_clear_flag(ui_ImgButton2, LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_CLICK_FOCUSABLE | LV_OBJ_FLAG_GESTURE_BUBBLE |
+                      LV_OBJ_FLAG_SNAPPABLE);     /// Flags
     lv_obj_set_style_bg_color(ui_ImgButton2, lv_color_hex(0xFF004A), LV_PART_MAIN | LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(ui_ImgButton2, 255, LV_PART_MAIN | LV_STATE_PRESSED);
 

@@ -25,6 +25,7 @@
 #include "bleprph.h"
 #include "data_proc.h"
 //#include "disp_proc.h"
+#include "net_http.h"
 #include "esp_log.h"
 #include "esp_psram.h"
 #include "esp_timer.h"
@@ -71,7 +72,9 @@ extern void setup_cjson_psram(void);
 bool walter_mode = true;
 
 #else // плата ORBIC с OPI PSRAM
+
 bool walter_mode = false;
+
 #endif
 
 
@@ -125,17 +128,17 @@ void app_main() {
 	ESP_LOGI(TAG, "START MAIN");
 	/*meowchine1 allowed log*/
 	esp_log_level_set("*", ESP_LOG_ERROR); // По умолчанию только ошибки
-	esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG);
-	esp_log_level_set("LTE", ESP_LOG_DEBUG);
-	esp_log_level_set("HTTP", ESP_LOG_DEBUG);
+	//esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG);
+	//esp_log_level_set("LTE", ESP_LOG_DEBUG);
+	//esp_log_level_set("HTTP", ESP_LOG_DEBUG);
 	esp_log_level_set("MAIN", ESP_LOG_DEBUG);
 	esp_log_level_set("DISP", ESP_LOG_DEBUG);
 	//	esp_log_level_set("GATT", ESP_LOG_DEBUG);
 	/*dimerm logs*/
 	//	esp_log_level_set("ble_cent", ESP_LOG_DEBUG);
-	esp_log_level_set("OTA", ESP_LOG_INFO);
-	 //esp_log_level_set("aspep", ESP_LOG_INFO);
-	 esp_log_level_set("Charts", ESP_LOG_DEBUG);
+	//esp_log_level_set("OTA", ESP_LOG_INFO);
+	 esp_log_level_set("aspep", ESP_LOG_DEBUG);
+	 //esp_log_level_set("Charts", ESP_LOG_DEBUG);
 	 esp_log_level_set("DATA", ESP_LOG_DEBUG);
 	 //esp_log_level_set("LOGGER", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
@@ -143,7 +146,7 @@ void app_main() {
 	//	esp_log_level_set("MEM", ESP_LOG_INFO);
 	//	esp_log_level_set("UnixTime", ESP_LOG_DEBUG);
 	//	esp_log_level_set("TIME", ESP_LOG_DEBUG);
-	esp_log_level_set("CALIB", ESP_LOG_DEBUG);
+	//esp_log_level_set("CALIB", ESP_LOG_DEBUG);
 	esp_log_level_set("BTN_EVNT", ESP_LOG_DEBUG);
 	// esp_log_level_set("MAXDATA", ESP_LOG_DEBUG);
 	// esp_log_level_set("esp_netif_handlers", ESP_LOG_WARN);
@@ -151,6 +154,11 @@ void app_main() {
 	// esp_log_level_set("wifi", ESP_LOG_WARN);
 	// esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
 	// esp_log_level_set("event", ESP_LOG_WARN);
+	//esp_log_level_set("tb_glue", ESP_LOG_DEBUG);
+	//esp_log_level_set("tb_screen", ESP_LOG_DEBUG);
+	//esp_log_level_set("tb_metadata", ESP_LOG_DEBUG);
+	//esp_log_level_set("net_http", ESP_LOG_DEBUG);
+	//esp_log_level_set("WalterModem", ESP_LOG_DEBUG);
 
 	// Memory usage debug
 	// ESP_LOGI("MEM", "Heap before CALIB init: %d", esp_get_free_heap_size());
@@ -172,6 +180,7 @@ void app_main() {
 	my_gpio_init();
 	calib_init();
 	setup_cjson_psram();
+	net_http_init();
 	// response_sem = xSemaphoreCreateBinary();
 #if show_usage_memory
 	ESP_LOGI(TAG, "before ble Free HEAP: %u", esp_get_free_heap_size());

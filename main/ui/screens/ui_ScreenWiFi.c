@@ -9,6 +9,8 @@ lv_obj_t * ui_ScreenWiFi = NULL;
 lv_obj_t * ui_btnScreenMain2 = NULL;
 lv_obj_t * ui_LabelWiFiList = NULL;
 lv_obj_t * ui_btnScrollWiFi = NULL;
+lv_obj_t * ui_Keyboard2 = NULL;
+lv_obj_t * ui_TextArea2 = NULL;
 // event funtions
 void ui_event_btnScreenMain2(lv_event_t * e)
 {
@@ -54,6 +56,27 @@ void ui_ScreenWiFi_screen_init(void)
     lv_obj_add_flag(ui_btnScrollWiFi, LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
     lv_obj_clear_flag(ui_btnScrollWiFi, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
 
+    ui_Keyboard2 = lv_keyboard_create(ui_ScreenWiFi);
+    lv_obj_set_width(ui_Keyboard2, 794);
+    lv_obj_set_height(ui_Keyboard2, 216);
+    lv_obj_set_x(ui_Keyboard2, 0);
+    lv_obj_set_y(ui_Keyboard2, 119);
+    lv_obj_set_align(ui_Keyboard2, LV_ALIGN_CENTER);
+    lv_obj_clear_flag(ui_Keyboard2, LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_CLICK_FOCUSABLE | LV_OBJ_FLAG_GESTURE_BUBBLE |
+                      LV_OBJ_FLAG_SNAPPABLE | LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_SCROLL_ELASTIC | LV_OBJ_FLAG_SCROLL_MOMENTUM |
+                      LV_OBJ_FLAG_SCROLL_CHAIN);     /// Flags
+
+    lv_obj_set_style_bg_color(ui_Keyboard2, lv_color_hex(0xC6E1EC), LV_PART_ITEMS | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(ui_Keyboard2, 255, LV_PART_ITEMS | LV_STATE_DEFAULT);
+
+    ui_TextArea2 = lv_textarea_create(ui_ScreenWiFi);
+    lv_obj_set_width(ui_TextArea2, 236);
+    lv_obj_set_height(ui_TextArea2, 62);
+    lv_obj_set_x(ui_TextArea2, -250);
+    lv_obj_set_y(ui_TextArea2, -136);
+    lv_obj_set_align(ui_TextArea2, LV_ALIGN_CENTER);
+    lv_textarea_set_placeholder_text(ui_TextArea2, "Placeholder...");
+
     lv_obj_add_event_cb(ui_btnScreenMain2, ui_event_btnScreenMain2, LV_EVENT_ALL, NULL);
 
 }
@@ -67,5 +90,7 @@ void ui_ScreenWiFi_screen_destroy(void)
     ui_btnScreenMain2 = NULL;
     ui_LabelWiFiList = NULL;
     ui_btnScrollWiFi = NULL;
+    ui_Keyboard2 = NULL;
+    ui_TextArea2 = NULL;
 
 }
