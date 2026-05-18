@@ -314,9 +314,9 @@ bool http_send_pump_telemetry(void) {
 	return ret;
 }
 
-bool esp_wifi_check_server_updates(bool *ota_state) {
+bool esp_wifi_check_server_updates(bool *ota_state, char* firmware_type) {
 	// char url[URL_BUF_LEN] = {0};
-	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_ORBIC, mac_value, (char*)"esp");
+	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_ORBIC, mac_value, firmware_type); //(char*)"esp");
 
 	esp_http_client_config_t config = {
 		.url = url,
@@ -356,15 +356,22 @@ bool esp_wifi_check_server_updates(bool *ota_state) {
 }
 #include "esp_heap_caps.h"
 #include "esp_log.h"
-bool download_firmware_to_spiffs(void) {
-	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value,  (char*)"esp");
+bool download_firmware(char* firmware_type) {
+	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value, firmware_type); //(char*)"esp");
 	ESP_LOGI("OTA", " url = %s", url);
 	ESP_LOGI("OTA", "Free heap before OTA: %d bytes",
 			 heap_caps_get_free_size(MALLOC_CAP_8BIT));
 	ESP_LOGI("OTA", "Minimum free heap ever: %d bytes",
 			 heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT));
 
-	esp_http_client_config_t http_cfg = {
+	 
+
+	//esp_err_t ret = esp_https_ota(&ota_cfg);
+	//progress details
+	
+	if (strcmp(firmware_type, "esp") == 0){
+		
+		esp_http_client_config_t http_cfg = {
 		.url = url,
 		// BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
 	
@@ -375,23 +382,39 @@ bool download_firmware_to_spiffs(void) {
 		//.cert_len = ca_pem_end - ca_pem_start,
 		.timeout_ms = 8000};
 
-	esp_https_ota_config_t ota_cfg = {
-		.http_config = &http_cfg, .partial_http_download = true,
-		//.max_http_request_size = 4096
-
-	};
-
-	//esp_err_t ret = esp_https_ota(&ota_cfg);
-	//progress details
-	esp_err_t ret = ota_update_with_progress(&ota_cfg);
-
-	if (ret == ESP_OK) {
-		ESP_LOGI("OTA", "OTA update successful, restarting...");
-		esp_restart();
+		esp_https_ota_config_t ota_cfg = {
+			.http_config = &http_cfg, .partial_http_download = true,
+			//.max_http_request_size = 4096
+	
+		};
+		
+		esp_err_t ret = ota_update_with_progress(&ota_cfg);
+	
+		if (ret == ESP_OK) {
+			ESP_LOGI("OTA", "OTA esp update successful, restarting...");
+			esp_restart();
+			} else {
+			ESP_LOGE("OTA", "OTA esp update failed: %s", esp_err_to_name(ret));
+		}
+		return false;
+			
 	} else {
-		ESP_LOGE("OTA", "OTA update failed: %s", esp_err_to_name(ret));
+		
+		esp_http_client_config_t http_cfg = {
+		.url = url,
+		// BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
+	
+		//.timeout_ms = 8000,
+		.method = HTTP_METHOD_GET,
+		.keep_alive_enable = true,
+		.cert_pem = ca_pem_start,
+		//.cert_len = ca_pem_end - ca_pem_start,
+		.timeout_ms = 8000
+		}; 
+		// download to flash
+		
 	}
-
+	 
 	// ESP_LOGI(TAG, "Firmware downloaded OK");
 
 	return false;

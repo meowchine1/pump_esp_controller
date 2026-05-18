@@ -504,13 +504,13 @@ bool lte_send_pump_telemetry(void) {
 	return true;
 }
 // #define GET_OTA_STATUS_WALTER "/api?mac=%s&type=OTA&firmware_type=%s"
-bool lte_check_server_updates(bool *ota_state) {
+bool lte_check_server_updates(bool *ota_state, char* firmware_type) {
 
 	bool ret = false;
 	WalterModemRsp rsp;
 	char ct_dummy = 0; // content type буфер на 1 байт
 
-	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_WALTER, mac_value, (char*)"esp");
+	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_WALTER, mac_value, firmware_type);// (char*)"esp");
 
 	int retries = 50; // ждем до 5 секунд
 	while (retries-- > 0) {
