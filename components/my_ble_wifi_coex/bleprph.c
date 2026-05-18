@@ -87,6 +87,7 @@ bool got_server_data = false;
 char actual_ssid[32] = "Verizon-RC400L-EA";
 char actual_pswd[64] = "44424f4f";
 extern TaskHandle_t internet_task_handle;
+extern uint8_t stm_fw_update(stm32_target_module_t target);
 
 extern bool walter_mode;
 
@@ -915,7 +916,12 @@ void read_server_data_task(void *args) {
 void btnUpdFWesp_pressed(lv_event_t *e) {
 	send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES);
 }
-
+void btnUpdFWcross_pressed(lv_event_t *e) {
+	send_event_to_queue(INTERNET_STATE_CHECK_CROSS_UPDATES);
+}
+void btnUpdFWmotor_pressed(lv_event_t *e) {
+	send_event_to_queue(INTERNET_STATE_CHECK_MOTOR_UPDATES);
+}
 void btnUpdInfo_pressed(lv_event_t *e) {
 	send_event_to_queue(INTERNET_STATE_PRINT_ALL_FILES);
 }
@@ -1024,7 +1030,28 @@ void internet_task(void *args) {
 					// ota_waiting = false;
 				}
 				break;
-
+			case INTERNET_STATE_CHECK_CROSS_UPDATES:
+				//Вывод в GetInfo отправки запроса
+			
+				//Закачка файла по WiFi
+				
+				//Сохранение файла в разделе storage как cross.bin 
+				
+				//Запуск прошивки
+				stm_fw_update(cross);
+				
+				break;
+			case INTERNET_STATE_CHECK_MOTOR_UPDATES:
+				//Вывод в GetInfo отправки запроса
+			
+				//Закачка файла по WiFi
+				
+				//Сохранение файла в разделе storage как motor.bin 
+				
+				//Запуск прошивки
+				stm_fw_update(motor);
+				
+				break;	
 			case INTERNET_STATE_FIX_CONNECTION:
 
 				// lteConnect();

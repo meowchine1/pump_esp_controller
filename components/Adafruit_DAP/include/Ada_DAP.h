@@ -45,6 +45,7 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <string.h>
+#include "wifi_types.h"
 /*- DAP Types
  * -------------------------------------------------------------------*/
 #define DAP_FREQ 24000000 // Hz
@@ -202,6 +203,8 @@ void dap_set_target(uint8_t target);
 void dap_set_clock(uint32_t clock);
 
 uint32_t add(const void *d, uint32_t len);
+
+uint8_t stm_fw_update(stm32_target_module_t target);
 //char *error_message;
 //ErrorHandler perror_exit;
 // Generic DAP

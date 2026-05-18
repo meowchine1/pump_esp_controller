@@ -103,10 +103,18 @@ typedef struct {
 typedef enum {
 	INTERNET_STATE_SEND_TELEMETRY = 0,
 	INTERNET_STATE_CHECK_SERVER_UPDATES,
+	INTERNET_STATE_CHECK_CROSS_UPDATES,
+	INTERNET_STATE_CHECK_MOTOR_UPDATES,
 	INTERNET_STATE_FIX_CONNECTION,
 	INTERNET_STATE_PRINT_ALL_FILES
 
 } Internet_state_t;
+
+typedef enum{
+	cross,
+	motor
+	
+} stm32_target_module_t;
 
 /*
 typedef enum {

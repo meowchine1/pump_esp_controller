@@ -569,3 +569,9 @@ return DAP_TYPEID_STM32;
     return crc;
   }
 
+
+uint8_t stm_fw_update(stm32_target_module_t target) {
+	
+	
+	return target;
+}

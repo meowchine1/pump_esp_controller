@@ -182,7 +182,7 @@ __weak void btnUpdFWcross_pressed(lv_event_t * e)
 	// Your code here
 }
 
-__weak void btnUpdFWmorot_pressed(lv_event_t * e)
+__weak void btnUpdFWmotor_pressed(lv_event_t * e)
 {
 	// Your code here
 }
