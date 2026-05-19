@@ -8,6 +8,216 @@
 
 static const char *TAG = "OTA";
 
+static EXT_RAM_BSS_ATTR uint8_t fw_buffer[4096];
+esp_err_t download_file_to_partition(
+    esp_http_client_config_t http_config
+)
+{
+    esp_err_t err;
+
+    const esp_partition_t* partition =
+        esp_partition_find_first(
+            ESP_PARTITION_TYPE_DATA,
+            (esp_partition_subtype_t)0x40,
+            "extfw"
+        );
+
+    if (!partition) {
+        ESP_LOGE("OTA", "extfw partition not found");
+        return ESP_FAIL;
+    }
+
+    ESP_LOGI("OTA",
+             "Partition addr: 0x%08X size: %d KB",
+             partition->address,
+             partition->size / 1024);
+
+    err = esp_partition_erase_range(
+        partition,
+        0,
+        partition->size
+    );
+
+    if (err != ESP_OK) {
+
+        ESP_LOGE("OTA",
+                 "Partition erase failed");
+
+        return err;
+    }
+
+    esp_http_client_handle_t client =
+        esp_http_client_init(&http_config);
+
+    if (!client) {
+
+        ESP_LOGE("OTA",
+                 "HTTP client init failed");
+
+        return ESP_FAIL;
+    }
+
+    err = esp_http_client_open(client, 0);
+
+    if (err != ESP_OK) {
+
+        ESP_LOGE("OTA",
+                 "HTTP open failed: %s",
+                 esp_err_to_name(err));
+
+        esp_http_client_cleanup(client);
+
+        return err;
+    }
+
+    int total_size =
+        esp_http_client_fetch_headers(client);
+        
+     if (total_size <= 0) {
+	    ESP_LOGW("OTA", "unknown content length");
+	    esp_http_client_cleanup(client);
+
+        return err;
+	}
+
+    ESP_LOGI("OTA",
+             "Firmware size: %d KB",
+             total_size / 1024);
+
+    if (total_size > partition->size) {
+
+        ESP_LOGE("OTA",
+                 "Firmware too large");
+
+        esp_http_client_close(client);
+        esp_http_client_cleanup(client);
+
+        return ESP_FAIL;
+    }
+ 
+    int offset = 0;
+
+    int last_pct = -1;
+
+    int64_t t_start =
+        esp_timer_get_time();
+
+    while (true) {
+
+        int read_bytes =
+            esp_http_client_read(
+                client,
+                (char*)fw_buffer,
+                sizeof(fw_buffer)
+            );
+
+        if (read_bytes < 0) {
+
+            ESP_LOGE("OTA",
+                     "HTTP read failed");
+
+            err = ESP_FAIL;
+
+            break;
+        }
+
+        if (read_bytes == 0) {
+
+            err = ESP_OK;
+
+            break;
+        }
+        
+        if (offset + read_bytes > partition->size) {
+		    ESP_LOGE("OTA", "overflow");
+		    break;
+		}
+         
+
+        err = esp_partition_write(
+            partition,
+            offset,
+            fw_buffer,
+            read_bytes
+        );
+
+        if (err != ESP_OK) {
+
+            ESP_LOGE("OTA",
+                     "Partition write failed");
+
+            break;
+        }
+
+        offset += read_bytes;
+
+        int pct =
+            (total_size > 0)
+            ? (offset * 100 / total_size)
+            : -1;
+
+        if (pct != last_pct &&
+            pct % 5 == 0) {
+
+            last_pct = pct;
+
+            int64_t elapsed_us =
+                esp_timer_get_time() - t_start;
+
+            float elapsed_s =
+                elapsed_us / 1e6f;
+
+            float speed_kbps =
+                (elapsed_s > 0)
+                ? (offset / 1024.0f / elapsed_s)
+                : 0;
+
+            int eta_s =
+                (speed_kbps > 0)
+                ? (int)((total_size - offset)
+                         / 1024.0f
+                         / speed_kbps)
+                : -1;
+
+            ESP_LOGI("OTA",
+                     "Progress: %3d%%  "
+                     "%6d / %d KB  "
+                     "%.1f KB/s  ETA: %ds",
+                     pct,
+                     offset / 1024,
+                     total_size / 1024,
+                     speed_kbps,
+                     eta_s);
+
+            lv_label_set_text_fmt(
+                ui_GeneralInfo,
+                "Progress: %3d%%\n"
+                "%6d / %d KB\n"
+                "%.1f KB/s\n"
+                "ETA: %ds",
+                pct,
+                offset / 1024,
+                total_size / 1024,
+                speed_kbps,
+                eta_s
+            );
+        }
+    }
+
+    esp_http_client_close(client);
+
+    esp_http_client_cleanup(client);
+
+    if (err == ESP_OK) {
+
+        ESP_LOGI("OTA",
+                 "Download complete: %d KB",
+                 offset / 1024);
+    }
+
+    return err;
+}
+
 // ── вызывается из вашего кода вместо esp_https_ota() ──────────────────────
 esp_err_t ota_update_with_progress(esp_https_ota_config_t *ota_cfg)
 {

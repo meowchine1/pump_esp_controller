@@ -32,6 +32,7 @@ extern void utc_update(uint32_t unix_time);
 extern const char ca_pem_start[] asm("_binary_ca_pem_start");
 extern const char ca_pem_end[] asm("_binary_ca_pem_end");
 EXT_RAM_BSS_ATTR static char response[RESP_BUF_LEN];
+ 
 EXT_RAM_BSS_ATTR static char url[URL_BUF_LEN];
 // EXT_RAM_BSS_ATTR static char path[PATH_BUF_LEN];
 
@@ -68,6 +69,7 @@ static esp_err_t _http_event_handler(esp_http_client_event_t *evt) {
 
 	return ESP_OK;
 }
+
 #include "lwip/netdb.h" // ------- test
 
 bool http_get_all_server_data(server_data_t *server_data) {
@@ -354,8 +356,14 @@ bool esp_wifi_check_server_updates(bool *ota_state, char* firmware_type) {
 	cJSON_Delete(root);
 	return true;
 }
+
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+
+
+ 
+
+
 bool download_firmware(char* firmware_type) {
 	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value, firmware_type); //(char*)"esp");
 	ESP_LOGI("OTA", " url = %s", url);
@@ -400,6 +408,8 @@ bool download_firmware(char* firmware_type) {
 			
 	} else {
 		
+		// spiffs or data partition
+		
 		esp_http_client_config_t http_cfg = {
 		.url = url,
 		// BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
@@ -411,7 +421,10 @@ bool download_firmware(char* firmware_type) {
 		//.cert_len = ca_pem_end - ca_pem_start,
 		.timeout_ms = 8000
 		}; 
-		// download to flash
+		// download to partition
+		
+		
+		
 		
 	}
 	 
