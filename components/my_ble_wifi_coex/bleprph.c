@@ -996,14 +996,14 @@ void internet_task(void *args) {
 				// check_server_updates_flag = false;
 				ESP_LOGI(TAG, "btnUpdFWesp_pressed");
 				if (walter_mode && lteConnected()) {
-					lte_check_server_updates(&ota_state);
+					lte_check_server_updates(&ota_state, "esp");
 				} else if (wifi_connection()) {
-					esp_wifi_check_server_updates(&ota_state);
+					esp_wifi_check_server_updates(&ota_state, "esp");
 				}
 
 				if (ota_state) {
 					// ota_waiting = true;
-					ESP_LOGI(TAG, "Start OTA");
+					ESP_LOGI(TAG, "Start esp OTA");
 
 					if (walter_mode && !wifi_connected_flag) {
 						wifi_init_sta();
@@ -1018,9 +1018,9 @@ void internet_task(void *args) {
 						// ota_state = false;
 
 					} else {
-						if (!download_firmware_to_spiffs()) {
+						if (!download_firmware("esp")) {
 							ESP_LOGE(TAG,
-									 "Firmware downloading to spiffs failed");
+									 "Esp firmware downloading to spiffs failed");
 						} else {
 							ESP_LOGI(TAG, "Finish OTA");
 						}
@@ -1032,6 +1032,41 @@ void internet_task(void *args) {
 				break;
 			case INTERNET_STATE_CHECK_CROSS_UPDATES:
 				//Вывод в GetInfo отправки запроса
+				
+				if (walter_mode && lteConnected()) {
+					lte_check_server_updates(&ota_state, "crossboard");
+				} else if (wifi_connection()) {
+					esp_wifi_check_server_updates(&ota_state, "crossboard");
+				}
+
+				if (ota_state) {
+					// ota_waiting = true;
+					ESP_LOGI(TAG, "Start crossboard OTA");
+
+					if (walter_mode && !wifi_connected_flag) {
+						wifi_init_sta();
+						timeout = 100;
+						while (!wifi_connected_flag && timeout-- > 0) {
+							vTaskDelay(pdMS_TO_TICKS(500));
+						}
+					}
+
+					if (!wifi_connected_flag) {
+						ESP_LOGE(TAG, "Wifi init failed");
+						// ota_state = false;
+
+					} else {
+						if (!download_firmware("crossboard")) {
+							ESP_LOGE(TAG,
+									 "Crossboard firmware downloading failed");
+						} else {
+							ESP_LOGI(TAG, "Finish OTA");
+						}
+					}
+
+					ota_state = false;
+					// ota_waiting = false;
+				}
 			
 				//Закачка файла по WiFi
 				
@@ -1043,6 +1078,41 @@ void internet_task(void *args) {
 				break;
 			case INTERNET_STATE_CHECK_MOTOR_UPDATES:
 				//Вывод в GetInfo отправки запроса
+				
+				if (walter_mode && lteConnected()) {
+					lte_check_server_updates(&ota_state, "mc");
+				} else if (wifi_connection()) {
+					esp_wifi_check_server_updates(&ota_state, "mc");
+				}
+
+				if (ota_state) {
+					// ota_waiting = true;
+					ESP_LOGI(TAG, "Start mc OTA");
+
+					if (walter_mode && !wifi_connected_flag) {
+						wifi_init_sta();
+						timeout = 100;
+						while (!wifi_connected_flag && timeout-- > 0) {
+							vTaskDelay(pdMS_TO_TICKS(500));
+						}
+					}
+
+					if (!wifi_connected_flag) {
+						ESP_LOGE(TAG, "Wifi init failed");
+						// ota_state = false;
+
+					} else {
+						if (!download_firmware("mc")) {
+							ESP_LOGE(TAG,
+									 "Mc firmware downloading failed");
+						} else {
+							ESP_LOGI(TAG, "Finish OTA");
+						}
+					}
+
+					ota_state = false;
+					// ota_waiting = false;
+				}
 			
 				//Закачка файла по WiFi
 				
