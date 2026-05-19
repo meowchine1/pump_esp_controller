@@ -6,6 +6,7 @@ idf_component_register(
 						"Ada_DAP.c"
 						"dap_config.c"
 						"DAP_STM32.c"
+						"DAP_STM32G4_flash.c"
 #					SRC_DIRS "."
                     INCLUDE_DIRS 
                     	"include"

@@ -29,6 +29,9 @@ extern int DAP_CONFIG_SWCLK_PIN;
 extern int DAP_CONFIG_SWDIO_PIN;
 extern int DAP_CONFIG_nRESET_PIN;
 
+// Определение точки монтирования
+#define MOUNT_BASE "/extfw"
+#define min(a,b) ((a) < (b) ? (a) : (b))
 
 /* ------------------------------------------------------------------ */
 /*  Feature selection                                                  */

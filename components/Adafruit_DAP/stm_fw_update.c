@@ -44,7 +44,8 @@
 extern device_t target_device;          /* из Adafruit_DAP_STM32.c */
 extern const char *TAG;                 /* объявлен в Ada_DAP.c    */
 extern const char *TAG_FS;              /* объявлен в Ada_DAP.c    */
-
+extern uint32_t stm_program_start(uint32_t addr, uint32_t size);
+extern bool check_extfw_files(stm32_target_module_t target);
 /* ------------------------------------------------------------ */
 /*  CRC32 — bitwise, IEEE 802.3 / zlib совместимый              */
 /* ------------------------------------------------------------ */

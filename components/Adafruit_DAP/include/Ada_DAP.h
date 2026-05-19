@@ -199,7 +199,7 @@ void dap_set_target(uint8_t target);
 void dap_set_clock(uint32_t clock);
 
 uint32_t add(const void *d, uint32_t len);
-
+void DAP_CONFIG_TARGET(stm32_target_module_t target);
 uint8_t stm_fw_update(stm32_target_module_t target);
 //char *error_message;
 //ErrorHandler perror_exit;

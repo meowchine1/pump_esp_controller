@@ -43,14 +43,13 @@
 #include "esp_err.h"
 #include "esp_log.h"
 #include "esp_vfs_fat.h"
-// Определение точки монтирования
-#define MOUNT_BASE "/extfw"
-#define min(a,b) ((a) < (b) ? (a) : (b))
 
-static const char *TAG = "DAP";
-static const char *TAG_FS = "EXTFW_CHECK";
+const char *TAG = "DAP";
+const char *TAG_FS = "EXTFW_CHECK";
 
 static uint8_t hid_buffer[DAP_CONFIG_PACKET_SIZE];
+
+bool check_extfw_files(stm32_target_module_t target);
 
 bool ada_begin(int swclk, int swdio, int nreset){ //, ErrorHandler perr) {
 //  perror_exit = perr;
