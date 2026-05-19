@@ -12,7 +12,7 @@ extern "C" {
 
 esp_err_t ota_update_with_progress(esp_https_ota_config_t *ota_cfg);
 
-
+esp_err_t  download_file_to_partition( esp_http_client_config_t http_config);
 #ifdef __cplusplus
 }
 #endif
