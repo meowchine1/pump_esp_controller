@@ -361,10 +361,8 @@ bool esp_wifi_check_server_updates(bool *ota_state, char* firmware_type) {
 #include "esp_log.h"
 
 
- 
 
-
-bool download_firmware(char* firmware_type) {
+bool download_firmware(const char* firmware_type) {
 	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value, firmware_type); //(char*)"esp");
 	ESP_LOGI("OTA", " url = %s", url);
 	ESP_LOGI("OTA", "Free heap before OTA: %d bytes",
@@ -409,11 +407,9 @@ bool download_firmware(char* firmware_type) {
 	} else {
 		
 		// spiffs or data partition
-		
 		esp_http_client_config_t http_cfg = {
 		.url = url,
 		// BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
-	
 		//.timeout_ms = 8000,
 		.method = HTTP_METHOD_GET,
 		.keep_alive_enable = true,
@@ -422,9 +418,14 @@ bool download_firmware(char* firmware_type) {
 		.timeout_ms = 8000
 		}; 
 		// download to partition
-		
-		
-		
+		esp_err_t ret = download_file_to_partition(http_cfg);
+		if (ret == ESP_OK) {
+			ESP_LOGI("OTA", "%s OTA  update successful downloaded to the partition...", firmware_type);
+			return true;
+			} else {
+			ESP_LOGE("OTA", "%s OTA esp update failed: %s",  firmware_type, esp_err_to_name(ret));
+		}
+		return false; 
 		
 	}
 	 
