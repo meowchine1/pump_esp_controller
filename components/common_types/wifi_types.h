@@ -113,7 +113,6 @@ typedef enum {
 typedef enum{
 	cross,
 	motor
-	
 } stm32_target_module_t;
 
 /*

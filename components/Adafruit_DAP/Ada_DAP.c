@@ -36,16 +36,19 @@
 #include <stdbool.h>
 #include "include/DAP_STM32.h"
 #include "esp_log.h"
-//#include "dap_config.h"
-
+#include "wifi_types.h"
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include "esp_err.h"
+#include "esp_log.h"
+#include "esp_vfs_fat.h"
+// Определение точки монтирования
+#define MOUNT_BASE "/extfw"
 #define min(a,b) ((a) < (b) ? (a) : (b))
 
-
-#ifdef USE_TINYUSB
-// For Serial when selecting TinyUSB
-#include <Adafruit_TinyUSB.h>
-#endif
 static const char *TAG = "DAP";
+static const char *TAG_FS = "EXTFW_CHECK";
 
 static uint8_t hid_buffer[DAP_CONFIG_PACKET_SIZE];
 
@@ -585,10 +588,50 @@ void DAP_CONFIG_TARGET(stm32_target_module_t target){
 	DAP_CONFIG_nRESET_PIN = -1;
 }
 
-uint8_t stm_fw_update(stm32_target_module_t target) {
-	DAP_CONFIG_TARGET(target);
-	ESP_LOGI(TAG, "Configured target");
+bool check_extfw_files(stm32_target_module_t target) {
+    bool file_exists = false;
+    const char *file_path = NULL;
 
-	
-	return 1;
+    // 1. Определяем путь к файлу в зависимости от параметра
+    switch (target) {
+        case cross:
+            file_path = MOUNT_BASE "/cross.bin";
+            break;
+        case motor:
+            file_path = MOUNT_BASE "/motor.bin";
+            break;
+        default:
+            ESP_LOGE(TAG_FS, "Unknown target file type");
+            return false;
+    }
+
+    // 2. Настройка параметров монтирования FATFS
+    const esp_vfs_fat_mount_config_t mount_config = {
+        .max_files = 1,
+        .format_if_mount_failed = false, // Важно: не форматировать при ошибке
+        .allocation_unit_size = CONFIG_WL_SECTOR_SIZE
+    };
+    
+    wl_handle_t s_wl_handle = WL_INVALID_HANDLE;
+    
+    // 3. Монтируем раздел "extfw"
+    esp_err_t err = esp_vfs_fat_spiflash_mount_rw_wl(MOUNT_BASE, "extfw", &mount_config, &s_wl_handle);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG_FS, "Error mounting extfw (0x%X)", err);
+        return false;
+    }
+    
+    // 4. Проверяем наличие конкретного файла
+    struct stat st;
+    if (stat(file_path, &st) == 0) {
+        ESP_LOGI(TAG_FS, "File %s exist. Size: %ld bytes", file_path, st.st_size);
+        file_exists = true;
+    } else {
+        ESP_LOGW(TAG_FS, "File %s not found", file_path);
+    }
+    
+    // 5. Освобождаем ресурсы и размонтируем раздел
+    esp_vfs_fat_spiflash_unmount_rw_wl(MOUNT_BASE, s_wl_handle);
+    
+    return file_exists;
 }
