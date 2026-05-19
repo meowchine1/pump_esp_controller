@@ -1,8 +1,10 @@
 idf_component_register(
 					SRCS
 						"dual_stm32_flash.c"
+						"stm_fw_update.c"
 						"dap.c" 
 						"Ada_DAP.c"
+						"dap_config.c"
 						"DAP_STM32.c"
 #					SRC_DIRS "."
                     INCLUDE_DIRS 
@@ -11,5 +13,6 @@ idf_component_register(
                     	"driver"
                     	"esp_timer"
                     	"common_types"
+                    	"fatfs"
                     )
 
