@@ -96,6 +96,14 @@ uint32_t get_stm32_crc(stm32_target_module_t target) {
         ESP_LOGE(TAG, "get_stm32_crc: ada_targetConnect failed");
         return 0;
     }
+	uint32_t idcode = 0;
+	if (!dap_read_idcode(&idcode) || idcode == 0 || idcode == 0xFFFFFFFF) {
+	    ESP_LOGE(TAG, "SWD: no IDCODE response (got 0x%08x) — target offline",
+	             (unsigned)idcode);
+	    dap_disconnect();
+	    return 0;
+	}
+	ESP_LOGI(TAG, "SWD: IDCODE = 0x%08x", (unsigned)idcode);
     dap_transfer_configure(8, 1024, 1024);
 
     uint32_t did = 0;
@@ -106,14 +114,25 @@ uint32_t get_stm32_crc(stm32_target_module_t target) {
         return 0;
     }
 
-    const uint32_t chunk = 4096;
-    uint8_t *buf = (uint8_t *)malloc(chunk);
-    if (!buf) {
-        ESP_LOGE(TAG, "get_stm32_crc: OOM (chunk=%u)", (unsigned)chunk);
-        stm_deselect();
-        dap_disconnect();
-        return 0;
-    }
+	ESP_LOGI(TAG, "get_stm32_crc: DID=0x%03x  name=%s  flash_size=%u",
+	         (unsigned)did,
+	         target_device.name ? target_device.name : "(null)",
+	         (unsigned)target_device.flash_size);
+	
+	if (target_device.flash_size == 0) {
+	    ESP_LOGE(TAG, "flash_size=0 — DID not in _stm32_devices table");
+	    stm_deselect();
+	    dap_disconnect();
+	    return 0;
+	}
+	    const uint32_t chunk = 4096;
+	    uint8_t *buf = (uint8_t *)malloc(chunk);
+	    if (!buf) {
+	        ESP_LOGE(TAG, "get_stm32_crc: OOM (chunk=%u)", (unsigned)chunk);
+	        stm_deselect();
+	        dap_disconnect();
+	        return 0;
+	    }
 
     uint32_t crc       = 0xFFFFFFFFu;       /* init value          */
     uint32_t addr      = 0x08000000u;       /* STM32 flash base    */
@@ -124,9 +143,14 @@ uint32_t get_stm32_crc(stm32_target_module_t target) {
 
     while (remaining > 0) {
         uint32_t n = (remaining > chunk) ? chunk : remaining;
+	    if (addr + n > 0x08000000u + target_device.flash_size) {
+	        n = (0x08000000u + target_device.flash_size) - addr;
+	    }
+        if (n == 0) break;        
         if (!dap_read_block(addr, buf, n)) {
             ESP_LOGE(TAG, "get_stm32_crc: read failed at 0x%08x",
                      (unsigned)addr);
+            dap_clear_sticky();         
             ok = false;
             break;
         }
@@ -218,10 +242,38 @@ static bool load_fw_image(const char *file_path,
     return ok;
 }
 
+/* Сбросить sticky-биты в DP. Вызывать после получения FAULT,
+ * иначе все последующие транзакции тоже будут FAULT. */
+void dap_clear_sticky(void) {
+    dap_write_reg(SWD_DP_W_ABORT, 0x0000001E);
+}
+
+static void pin_dance(int pin) {
+    gpio_reset_pin(pin);
+    gpio_set_direction(pin, GPIO_MODE_OUTPUT);
+    for (int i = 0; i < 20; i++) {
+        gpio_set_level(pin, 1);
+        esp_rom_delay_us(500);
+        gpio_set_level(pin, 0);
+        esp_rom_delay_us(500);
+    }
+}
+
+void pin_test(void) {
+    ESP_LOGI(TAG, "Pin dance: GPIO4 (motor SWCLK)");
+    pin_dance(4);
+    ESP_LOGI(TAG, "Pin dance: GPIO5 (motor SWDIO)");
+    pin_dance(5);
+    ESP_LOGI(TAG, "Pin dance: GPIO15 (cross SWCLK)");
+    pin_dance(15);
+    ESP_LOGI(TAG, "Pin dance: GPIO16 (cross SWDIO)");
+    pin_dance(16);
+}
 /* ------------------------------------------------------------ */
 /*  stm_fw_update — основная процедура                          */
 /* ------------------------------------------------------------ */
 uint8_t stm_fw_update(stm32_target_module_t target) {
+	pin_test();
     DAP_CONFIG_TARGET(target);
     ESP_LOGI(TAG, "stm_fw_update: target=%s, SWCLK=%d SWDIO=%d",
              target_to_name(target),

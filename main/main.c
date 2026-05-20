@@ -139,7 +139,7 @@ void app_main() {
 	//esp_log_level_set("OTA", ESP_LOG_INFO);
 	 //esp_log_level_set("aspep", ESP_LOG_DEBUG);
 	 //esp_log_level_set("Charts", ESP_LOG_DEBUG);
-	 esp_log_level_set("DATA", ESP_LOG_DEBUG);
+	 //esp_log_level_set("DATA", ESP_LOG_DEBUG);
 	 //esp_log_level_set("LOGGER", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
 		esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
@@ -160,6 +160,7 @@ void app_main() {
 	//esp_log_level_set("net_http", ESP_LOG_DEBUG);
 	//esp_log_level_set("WalterModem", ESP_LOG_DEBUG);
 	esp_log_level_set("DAP", ESP_LOG_DEBUG);
+	esp_log_level_set("STM", ESP_LOG_DEBUG);
 	esp_log_level_set("EXTFW_CHECK", ESP_LOG_DEBUG);
 
 	// Memory usage debug

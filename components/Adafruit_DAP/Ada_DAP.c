@@ -41,10 +41,11 @@
 #include <string.h>
 #include <sys/stat.h>
 #include "esp_err.h"
-#include "esp_log.h"
 #include "esp_vfs_fat.h"
+#include "esp_rom_sys.h" 
 
 const char *TAG = "DAP";
+const char *TAG_STM = "STM";
 const char *TAG_FS = "EXTFW_CHECK";
 
 static uint8_t hid_buffer[DAP_CONFIG_PACKET_SIZE];
@@ -399,80 +400,85 @@ bool dap_write_word(uint32_t addr, uint32_t data) {
 
 //-----------------------------------------------------------------------------
 bool dap_read_block(uint32_t addr, uint8_t *data, int size) {
-  int max_size = (DAP_CONFIG_PACKET_SIZE - 5) & ~3;
-  int offs = 0;
+    int max_size = (DAP_CONFIG_PACKET_SIZE - 5) & ~3;
+    int offs = 0;
 
-  while (size) {
-    int align, sz;
-    uint8_t buf[DAP_CONFIG_PACKET_SIZE];
+    while (size) {
+        int align, sz;
+        uint8_t buf[DAP_CONFIG_PACKET_SIZE];
 
-    align = 0x400 - (addr - (addr & ~0x3ff));
-    sz = (size > max_size) ? max_size : size;
-    sz = (sz > align) ? align : sz;
+        align = 0x400 - (addr - (addr & ~0x3ff));
+        sz = (size > max_size) ? max_size : size;
+        sz = (sz > align) ? align : sz;
 
-    dap_write_reg(SWD_AP_TAR, addr);
+        if (!dap_write_reg(SWD_AP_TAR, addr)) {
+            ESP_LOGW("DAP", "read_block: TAR write failed @0x%08x",
+                     (unsigned)addr);
+            dap_clear_sticky();
+            return false;
+        }
 
-    buf[0] = ID_DAP_TRANSFER_BLOCK;
-    buf[1] = 0x00; // DAP index
-    buf[2] = (sz / 4) & 0xff;
-    buf[3] = ((sz / 4) >> 8) & 0xff;
-    buf[4] = SWD_AP_DRW | DAP_TRANSFER_RnW | DAP_TRANSFER_APnDP;
-    dbg_dap_cmd(buf, sizeof(buf), 5);
+        buf[0] = ID_DAP_TRANSFER_BLOCK;
+        buf[1] = 0x00;
+        buf[2] = (sz / 4) & 0xff;
+        buf[3] = ((sz / 4) >> 8) & 0xff;
+        buf[4] = SWD_AP_DRW | DAP_TRANSFER_RnW | DAP_TRANSFER_APnDP;
+        dbg_dap_cmd(buf, sizeof(buf), 5);
 
-    if (DAP_TRANSFER_OK != buf[2]) {
-      // error_exit("invalid response while reading the block at 0x%08x (value =
-      // %d)",
-      //    addr, buf[2]);
-      printf("invalid response while reading the block \r\n");
-      printf("%d\r\n", buf[2]);
+        if (DAP_TRANSFER_OK != buf[2]) {
+            ESP_LOGW("DAP", "read_block: ACK=%d @0x%08x (asked %d words)",
+                     buf[2], (unsigned)addr, sz / 4);
+            dap_clear_sticky();
+            return false;                /* <-- ВЫХОДИМ, не memcpy'им мусор */
+        }
+
+        memcpy(&data[offs], &buf[3], sz);
+
+        size -= sz;
+        addr += sz;
+        offs += sz;
     }
-
-    memcpy(&data[offs], &buf[3], sz);
-
-    size -= sz;
-    addr += sz;
-    offs += sz;
-  }
-  return true;
+    return true;
 }
-
 //-----------------------------------------------------------------------------
-bool dap_write_block(uint32_t addr, const uint8_t *data,
-                                   int size) {
-  int max_size = (DAP_CONFIG_PACKET_SIZE - 5) & ~3;
-  int offs = 0;
+bool dap_write_block(uint32_t addr, const uint8_t *data, int size) {
+    int max_size = (DAP_CONFIG_PACKET_SIZE - 5) & ~3;
+    int offs = 0;
 
-  while (size) {
-    int align, sz;
-    uint8_t buf[DAP_CONFIG_PACKET_SIZE];
+    while (size) {
+        int align, sz;
+        uint8_t buf[DAP_CONFIG_PACKET_SIZE];
 
-    align = 0x400 - (addr - (addr & ~0x3ff));
-    sz = (size > max_size) ? max_size : size;
-    sz = (sz > align) ? align : sz;
+        align = 0x400 - (addr - (addr & ~0x3ff));
+        sz = (size > max_size) ? max_size : size;
+        sz = (sz > align) ? align : sz;
 
-    dap_write_reg(SWD_AP_TAR, addr);
+        if (!dap_write_reg(SWD_AP_TAR, addr)) {
+            ESP_LOGW("DAP", "write_block: TAR write failed @0x%08x",
+                     (unsigned)addr);
+            dap_clear_sticky();
+            return false;
+        }
 
-    buf[0] = ID_DAP_TRANSFER_BLOCK;
-    buf[1] = 0x00; // DAP index
-    buf[2] = (sz / 4) & 0xff;
-    buf[3] = ((sz / 4) >> 8) & 0xff;
-    buf[4] = SWD_AP_DRW | DAP_TRANSFER_APnDP;
-    memcpy(&buf[5], &data[offs], sz);
-    dbg_dap_cmd(buf, 5 + sz, 0);
+        buf[0] = ID_DAP_TRANSFER_BLOCK;
+        buf[1] = 0x00;
+        buf[2] = (sz / 4) & 0xff;
+        buf[3] = ((sz / 4) >> 8) & 0xff;
+        buf[4] = SWD_AP_DRW | DAP_TRANSFER_APnDP;
+        memcpy(&buf[5], &data[offs], sz);
+        dbg_dap_cmd(buf, sizeof(buf), 5 + sz);
 
-    if (DAP_TRANSFER_OK != buf[2]) {
-      // error_exit("invalid response while writing the block at 0x%08x (value =
-      // %d)",
-      //    addr, buf[2]);
-      printf("invalid response while writing the block \r\n");
-      printf("%d\r\n", buf[2]);
+        if (DAP_TRANSFER_OK != buf[2]) {
+            ESP_LOGW("DAP", "write_block: ACK=%d @0x%08x", buf[2], (unsigned)addr);
+            dap_clear_sticky();
+            return false;
+        }
+
+        size -= sz;
+        addr += sz;
+        offs += sz;
     }
-
-    size -= sz;
-    addr += sz;
-    offs += sz;
-  }
-  return true;
+    return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -521,13 +527,53 @@ bool dap_read_idcode(uint32_t *v) {
 
 //-----------------------------------------------------------------------------
 bool dap_target_prepare(void) {
-  dap_write_reg(SWD_DP_W_ABORT, 0x00000016); // DP_ABORT_STKCMPCLR  = 2| DP_ABORT_STKERRCLR = 4 | DP_ABORT_ORUNERRCLR = 0x10
-  dap_write_reg(SWD_DP_W_SELECT, 0x00000000); // DP_SELECT_APBANKSEL(0) = 0 | DP_SELECT_APSEL(0) = 0
-  dap_write_reg(SWD_DP_W_CTRL_STAT, 0x50000f00); // DP_CST_CDBGPWRUPREQ = 0x10000000 | DP_CST_CSYSPWRUPREQ = 0x40000000| DP_CST_MASKLANE(0xf) = 0x0F00
-  dap_write_reg(SWD_AP_CSW, 0x23000052); // AP_CSW_ADDRINC_SINGLE = 0x10 | AP_CSW_DEVICEEN = 0x40 | AP_CSW_PROT(0x23) = 0x23000000 | AP_CSW_SIZE_WORD = 0x02
-  return true;
-}
+    /* 1. Сбросить sticky-биты от предыдущей сессии или ошибки.
+     * DAPABORT(1) | STKCMPCLR(2) | STKERRCLR(4) | WDERRCLR(8) | ORUNERRCLR(0x10) */
+    dap_write_reg(SWD_DP_W_ABORT, 0x0000001E);
 
+    /* 2. Выбрать AP0, банк 0. */
+    dap_write_reg(SWD_DP_W_SELECT, 0x00000000);
+
+    /* 3. Запросить power-up домена дебага и системы. */
+    dap_write_reg(SWD_DP_W_CTRL_STAT, 0x50000F00);
+
+    /* 4. ОБЯЗАТЕЛЬНО дождаться CDBGPWRUPACK (bit 29) и CSYSPWRUPACK (bit 31).
+     * Без этого следующий доступ к AP идёт в полумёртвый AP -> FAULT. */
+	for (int i = 0; i < 100; i++) {
+	    uint32_t stat = dap_read_reg(SWD_DP_R_CTRL_STAT);
+	    if ((stat & 0xA0000000) == 0xA0000000) {
+	        ESP_LOGI(TAG, "PWRUPACK ok in %d ms, CTRL/STAT=0x%08x",
+	                 i, (unsigned)stat);
+	        uint32_t dhcsr = dap_read_word(0xE000EDF0);    /* Core Debug DHCSR  */
+			uint32_t cpuid = dap_read_word(0xE000ED00);    /* SCB CPUID         */
+			uint32_t optr  = dap_read_word(0x40022020);    /* FLASH_OPTR        */
+			ESP_LOGI(TAG_STM, "DHCSR=0x%08x CPUID=0x%08x FLASH_OPTR=0x%08x RDP=0x%02x",
+         (unsigned)dhcsr, (unsigned)cpuid, (unsigned)optr,
+         (unsigned)(optr & 0xFFu));
+	        break;
+	    }
+	    if (i == 99) {
+	        ESP_LOGE(TAG, "PWRUPACK timeout, CTRL/STAT=0x%08x", (unsigned)stat);
+	        return false;
+	    }
+	    esp_rom_delay_us(100);
+	}
+
+    /* 5. Если на CTRL/STAT висят sticky-ошибки — снова чистим. */
+    {
+        uint32_t stat = dap_read_reg(SWD_DP_R_CTRL_STAT);
+        if (stat & 0x000000B2) {     /* STICKYERR|STICKYCMP|STICKYORUN|WDATAERR */
+            ESP_LOGW(TAG, "DP sticky on connect, CTRL/STAT=0x%08x — clearing",
+                     (unsigned)stat);
+            dap_write_reg(SWD_DP_W_ABORT, 0x0000001E);
+        }
+    }
+
+    /* 6. Настроить AP CSW: 32-bit word, auto-increment single, DeviceEn, prot=0x23. */
+    dap_write_reg(SWD_AP_CSW, 0x23000052);
+
+    return true;
+}
 void dap_set_clock(uint32_t clock) { dap_setup_clock(clock); }
 
 //uint32_t computeFlashCRC32(uint32_t addr, uint32_t size) {

@@ -39,6 +39,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "include/Ada_DAP.h"
+#include "esp_log.h"
 
 //#include "Arduino.h"
 #define min(a,b) ((a) < (b) ? (a) : (b))
@@ -265,29 +266,58 @@ enum {
 }*/
 
 bool stm_select(uint32_t *found_id) {
-	uint32_t mcuid;
+    *found_id = 0;
+    target_device.name       = NULL;
+    target_device.flash_size = 0;
 
-	dap_target_prepare();
+    if (!dap_target_prepare()) {
+        ESP_LOGE("STM", "dap_target_prepare failed");
+        return false;
+    }
 
-	// Stop the core
-	dap_write_word(DHCSR, 0xa05f0003);
-	dap_write_word(DEMCR, 0x00000001);
-	dap_write_word(AIRCR, 0x05fa0004);
-
-	target_device.flash_size = (dap_read_word(STM32_FLASHSIZE) >> 16) * 1024;
-
-	*found_id = mcuid = (dap_read_word(DAP_DBGMCU_IDCODE) & 0xFFFUL);
-	for (int i = 0; i < STM32_DEVICES_COUNT; i++) {
-		if (mcuid == _stm32_devices[i].mcuid) {
-			target_device.name = _stm32_devices[i].name;
-			break;
-		}
+    /* Halt the core */
+    dap_write_word(DHCSR, 0xA05F0003);
+    dap_write_word(DEMCR, 0x00000001);
+    /* несколько попыток halt'а */
+	for (int i = 0; i < 10; i++) {
+	    dap_write_word(DHCSR, 0xA05F0003);   /* halt request */
+	    uint32_t dhcsr = dap_read_word(DHCSR);
+	    if (dhcsr & (1 << 17)) {              /* S_HALT bit */
+	        ESP_LOGI("STM", "core halted (DHCSR=0x%08x, tries=%d)",
+	                 (unsigned)dhcsr, i + 1);
+	        break;
+	    }
+	    if (i == 9) {
+	        ESP_LOGE("STM", "halt failed, DHCSR=0x%08x", (unsigned)dhcsr);
+	    }
+	    vTaskDelay(1);
 	}
+    dap_write_word(AIRCR, 0x05FA0004);
 
-	if (target_device.name == NULL)
-		return false;
+    /* FLASH_SIZE: 16-bit, value in KB. High half is undefined memory. */
+    uint32_t flash_kb = dap_read_word(STM32_FLASHSIZE) & 0xFFFFu;
+    if (flash_kb == 0 || flash_kb > 4096) {
+        ESP_LOGE("STM", "FLASH_SIZE looks invalid: 0x%04x", (unsigned)flash_kb);
+        return false;
+    }
+    target_device.flash_size = flash_kb * 1024;
 
-	return true;
+    uint32_t mcuid = dap_read_word(DAP_DBGMCU_IDCODE) & 0xFFFu;
+    *found_id = mcuid;
+
+    for (int i = 0; i < STM32_DEVICES_COUNT; i++) {
+        if (mcuid == _stm32_devices[i].mcuid) {
+            target_device.name = _stm32_devices[i].name;
+            break;
+        }
+    }
+
+    if (target_device.name == NULL) {
+        ESP_LOGW("STM", "DID 0x%03x not in device table", (unsigned)mcuid);
+        return false;
+    }
+
+    return true;
 }
 
 void stm_flash_unlock(void) {

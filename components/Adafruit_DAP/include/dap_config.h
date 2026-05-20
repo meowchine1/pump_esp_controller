@@ -20,8 +20,8 @@
 extern "C" {
 #endif
 
-#define motor_swclk  4
-#define motor_swdio  5
+#define motor_swclk  5
+#define motor_swdio  4
 #define cross_swclk 15
 #define cross_swdio 16
 

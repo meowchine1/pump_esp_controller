@@ -1073,6 +1073,7 @@ void internet_task(void *args) {
 				//Сохранение файла в разделе storage как cross.bin 
 				
 				//Запуск прошивки
+				
 				stm_fw_update(cross);
 				
 				break;
