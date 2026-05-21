@@ -44,6 +44,8 @@
 #include "pump_data.h"
 #include "esp_heap_caps.h"
 
+static const char *TAG = "ASPEP";
+
 #define LOG_TASK_RESOURCE_USAGE() do { \
     TaskHandle_t handle = xTaskGetCurrentTaskHandle(); \
     const char *task_name = pcTaskGetName(handle); \
@@ -51,7 +53,7 @@
     size_t min_heap = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL); \
     size_t largest_block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL); \
     UBaseType_t stack_hw = uxTaskGetStackHighWaterMark(handle); \
-    ESP_LOGI("RES_MON", "[%s] Heap: %d free / %d min / %d largest block, Stack left: %d words (%d bytes)", \
+    ESP_LOGI(TAG, "[%s] Heap: %d free / %d min / %d largest block, Stack left: %d words (%d bytes)", \
         task_name, free_heap, min_heap, largest_block, stack_hw, stack_hw * sizeof(StackType_t)); \
 } while(0)
 
@@ -100,7 +102,7 @@ void mcp_uart_init(void) {
     gpio_set_pull_mode(RXD_PIN, GPIO_PULLUP_DISABLE);
     gpio_set_pull_mode(TXD_PIN, GPIO_PULLUP_DISABLE);
 
-    ESP_LOGI("UART", "UART initialized");
+    ESP_LOGI(TAG, "UART initialized");
 }
 
 

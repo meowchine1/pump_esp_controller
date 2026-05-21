@@ -161,12 +161,14 @@ void app_main() {
 	//esp_log_level_set("WalterModem", ESP_LOG_DEBUG);
 	esp_log_level_set("DAP", ESP_LOG_DEBUG);
 	esp_log_level_set("STM", ESP_LOG_DEBUG);
+	esp_log_level_set("CUR", ESP_LOG_DEBUG);
 	esp_log_level_set("EXTFW_CHECK", ESP_LOG_DEBUG);
+	esp_log_level_set("OB", ESP_LOG_DEBUG);
 
 	// Memory usage debug
-	// ESP_LOGI("MEM", "Heap before CALIB init: %d", esp_get_free_heap_size());
-	// ESP_LOGI("MEM", "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
-	// ESP_LOGI("MEM", "Largest DMA block: %d",
+	// ESP_LOGI(TAG, "Heap before CALIB init: %d", esp_get_free_heap_size());
+	// ESP_LOGI(TAG, "DMA heap: %d", heap_caps_get_free_size(MALLOC_CAP_DMA));
+	// ESP_LOGI(TAG, "Largest DMA block: %d",
 	// heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
 #if show_usage_memory
 	ESP_LOGI(TAG, "PSRAM: %u", esp_psram_get_size());

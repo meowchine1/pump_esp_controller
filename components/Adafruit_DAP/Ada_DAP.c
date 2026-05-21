@@ -44,9 +44,7 @@
 #include "esp_vfs_fat.h"
 #include "esp_rom_sys.h" 
 
-const char *TAG = "DAP";
-const char *TAG_STM = "STM";
-const char *TAG_FS = "EXTFW_CHECK";
+static const char *TAG = "DAP";
 
 static uint8_t hid_buffer[DAP_CONFIG_PACKET_SIZE];
 
@@ -412,7 +410,7 @@ bool dap_read_block(uint32_t addr, uint8_t *data, int size) {
         sz = (sz > align) ? align : sz;
 
         if (!dap_write_reg(SWD_AP_TAR, addr)) {
-            ESP_LOGW("DAP", "read_block: TAR write failed @0x%08x",
+            ESP_LOGW(TAG, "read_block: TAR write failed @0x%08x",
                      (unsigned)addr);
             dap_clear_sticky();
             return false;
@@ -426,7 +424,7 @@ bool dap_read_block(uint32_t addr, uint8_t *data, int size) {
         dbg_dap_cmd(buf, sizeof(buf), 5);
 
         if (DAP_TRANSFER_OK != buf[2]) {
-            ESP_LOGW("DAP", "read_block: ACK=%d @0x%08x (asked %d words)",
+            ESP_LOGW(TAG, "read_block: ACK=%d @0x%08x (asked %d words)",
                      buf[2], (unsigned)addr, sz / 4);
             dap_clear_sticky();
             return false;                /* <-- ВЫХОДИМ, не memcpy'им мусор */
@@ -454,7 +452,7 @@ bool dap_write_block(uint32_t addr, const uint8_t *data, int size) {
         sz = (sz > align) ? align : sz;
 
         if (!dap_write_reg(SWD_AP_TAR, addr)) {
-            ESP_LOGW("DAP", "write_block: TAR write failed @0x%08x",
+            ESP_LOGW(TAG, "write_block: TAR write failed @0x%08x",
                      (unsigned)addr);
             dap_clear_sticky();
             return false;
@@ -469,7 +467,7 @@ bool dap_write_block(uint32_t addr, const uint8_t *data, int size) {
         dbg_dap_cmd(buf, sizeof(buf), 5 + sz);
 
         if (DAP_TRANSFER_OK != buf[2]) {
-            ESP_LOGW("DAP", "write_block: ACK=%d @0x%08x", buf[2], (unsigned)addr);
+            ESP_LOGW(TAG, "write_block: ACK=%d @0x%08x", buf[2], (unsigned)addr);
             dap_clear_sticky();
             return false;
         }
@@ -547,7 +545,7 @@ bool dap_target_prepare(void) {
 	        uint32_t dhcsr = dap_read_word(0xE000EDF0);    /* Core Debug DHCSR  */
 			uint32_t cpuid = dap_read_word(0xE000ED00);    /* SCB CPUID         */
 			uint32_t optr  = dap_read_word(0x40022020);    /* FLASH_OPTR        */
-			ESP_LOGI(TAG_STM, "DHCSR=0x%08x CPUID=0x%08x FLASH_OPTR=0x%08x RDP=0x%02x",
+			ESP_LOGI(TAG, "DHCSR=0x%08x CPUID=0x%08x FLASH_OPTR=0x%08x RDP=0x%02x",
          (unsigned)dhcsr, (unsigned)cpuid, (unsigned)optr,
          (unsigned)(optr & 0xFFu));
 	        break;
@@ -646,7 +644,7 @@ bool check_extfw_files(stm32_target_module_t target) {
             file_path = MOUNT_BASE "/motor.bin";
             break;
         default:
-            ESP_LOGE(TAG_FS, "Unknown target file type");
+            ESP_LOGE(TAG, "Unknown target file type");
             return false;
     }
 
@@ -662,17 +660,17 @@ bool check_extfw_files(stm32_target_module_t target) {
     // 3. Монтируем раздел "extfw"
     esp_err_t err = esp_vfs_fat_spiflash_mount_rw_wl(MOUNT_BASE, "extfw", &mount_config, &s_wl_handle);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG_FS, "Error mounting extfw (0x%X)", err);
+        ESP_LOGE(TAG, "Error mounting extfw (0x%X)", err);
         return false;
     }
     
     // 4. Проверяем наличие конкретного файла
     struct stat st;
     if (stat(file_path, &st) == 0) {
-        ESP_LOGI(TAG_FS, "File %s exist. Size: %ld bytes", file_path, st.st_size);
+        ESP_LOGI(TAG, "File %s exist. Size: %ld bytes", file_path, st.st_size);
         file_exists = true;
     } else {
-        ESP_LOGW(TAG_FS, "File %s not found", file_path);
+        ESP_LOGW(TAG, "File %s not found", file_path);
     }
     
     // 5. Освобождаем ресурсы и размонтируем раздел

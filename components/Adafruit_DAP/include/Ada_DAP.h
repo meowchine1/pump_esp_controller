@@ -176,6 +176,7 @@ bool ada_begin(int swclk, int swdio, int nreset); //, ErrorHandler perror);
 // High level methods
 bool ada_targetConnect(uint32_t swj_clock); // = 50);
 
+
 // Low level methods
 bool dap_led(int index, int state);
 bool dap_connect(void);
@@ -202,6 +203,7 @@ uint32_t add(const void *d, uint32_t len);
 void DAP_CONFIG_TARGET(stm32_target_module_t target);
 uint8_t stm_fw_update(stm32_target_module_t target);
 void dap_clear_sticky(void);
+bool stm_connect_under_reset(void);
 
 
 #ifdef __cplusplus

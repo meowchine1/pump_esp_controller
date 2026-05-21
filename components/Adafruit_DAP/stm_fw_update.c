@@ -8,7 +8,7 @@
  *    - stm_program_start, stm_programFlash    (из flash.c — G4 модуль)
  *    - DAP_CONFIG_TARGET, check_extfw_files   (уже в Ada_DAP.c)
  *    - target_device                          (глобал из Adafruit_DAP_STM32.c)
- *    - MOUNT_BASE, TAG, TAG_FS                (определены выше в Ada_DAP.c)
+ *    - MOUNT_BASE, TAG, TAG                (определены выше в Ada_DAP.c)
  *
  *  Поведение:
  *    get_stm32_crc(target):
@@ -42,10 +42,11 @@
 #include "dap_config.h"
 
 extern device_t target_device;          /* из Adafruit_DAP_STM32.c */
-extern const char *TAG;                 /* объявлен в Ada_DAP.c    */
-extern const char *TAG_FS;              /* объявлен в Ada_DAP.c    */
+static const char *TAG = "STM";
+
 extern uint32_t stm_program_start(uint32_t addr, uint32_t size);
 extern bool check_extfw_files(stm32_target_module_t target);
+extern void dap_dump_option_bytes(const char *label);
 /* ------------------------------------------------------------ */
 /*  CRC32 — bitwise, IEEE 802.3 / zlib совместимый              */
 /* ------------------------------------------------------------ */
@@ -113,7 +114,7 @@ uint32_t get_stm32_crc(stm32_target_module_t target) {
         dap_disconnect();
         return 0;
     }
-
+	dap_dump_option_bytes("profiled target");
 	ESP_LOGI(TAG, "get_stm32_crc: DID=0x%03x  name=%s  flash_size=%u",
 	         (unsigned)did,
 	         target_device.name ? target_device.name : "(null)",
@@ -193,7 +194,7 @@ static bool load_fw_image(const char *file_path,
     esp_err_t err = esp_vfs_fat_spiflash_mount_rw_wl(MOUNT_BASE, "extfw",
                                                      &mount_config, &wl);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG_FS, "load_fw: mount failed (0x%X)", err);
+        ESP_LOGE(TAG, "load_fw: mount failed (0x%X)", err);
         return false;
     }
 
@@ -201,7 +202,7 @@ static bool load_fw_image(const char *file_path,
     do {
         struct stat st;
         if (stat(file_path, &st) != 0) {
-            ESP_LOGE(TAG_FS, "load_fw: stat(%s) failed", file_path);
+            ESP_LOGE(TAG, "load_fw: stat(%s) failed", file_path);
             break;
         }
         uint32_t size   = (uint32_t)st.st_size;
@@ -215,7 +216,7 @@ static bool load_fw_image(const char *file_path,
 
         FILE *f = fopen(file_path, "rb");
         if (!f) {
-            ESP_LOGE(TAG_FS, "load_fw: fopen failed");
+            ESP_LOGE(TAG, "load_fw: fopen failed");
             free(buf);
             break;
         }
@@ -272,7 +273,10 @@ void pin_test(void) {
 /* ------------------------------------------------------------ */
 /*  stm_fw_update — основная процедура                          */
 /* ------------------------------------------------------------ */
+extern void test_motor_unlock(void);
 uint8_t stm_fw_update(stm32_target_module_t target) {
+	test_motor_unlock();
+	return true;
 	pin_test();
     DAP_CONFIG_TARGET(target);
     ESP_LOGI(TAG, "stm_fw_update: target=%s, SWCLK=%d SWDIO=%d",
@@ -281,7 +285,7 @@ uint8_t stm_fw_update(stm32_target_module_t target) {
 
     /* --- нет файла прошивки: только сообщаем текущий CRC --- */
     if (!check_extfw_files(target)) {
-        ESP_LOGE(TAG_FS, "Target FW file absent");
+        ESP_LOGE(TAG, "Target FW file absent");
         uint32_t crc = get_stm32_crc(target);
         ESP_LOGI(TAG, "Current STM32 (%s) firmware CRC32 = 0x%08x",
                  target_to_name(target), (unsigned)crc);

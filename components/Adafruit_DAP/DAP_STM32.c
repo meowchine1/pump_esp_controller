@@ -48,6 +48,7 @@ extern void delay(uint32_t millis);
 device_t target_device;
 extern uint32_t stm_program_start(uint32_t addr, uint32_t size);
 extern bool     stm_programBlock (uint32_t addr, const uint8_t *buf, uint32_t size);
+static const char *TAG = "STM";
 
 //--------------------------------------------------------------------+
 // MACRO TYPEDEF CONSTANT ENUM DECLARATION
@@ -271,7 +272,7 @@ bool stm_select(uint32_t *found_id) {
     target_device.flash_size = 0;
 
     if (!dap_target_prepare()) {
-        ESP_LOGE("STM", "dap_target_prepare failed");
+        ESP_LOGE(TAG, "dap_target_prepare failed");
         return false;
     }
 
@@ -283,12 +284,12 @@ bool stm_select(uint32_t *found_id) {
 	    dap_write_word(DHCSR, 0xA05F0003);   /* halt request */
 	    uint32_t dhcsr = dap_read_word(DHCSR);
 	    if (dhcsr & (1 << 17)) {              /* S_HALT bit */
-	        ESP_LOGI("STM", "core halted (DHCSR=0x%08x, tries=%d)",
+	        ESP_LOGI(TAG, "core halted (DHCSR=0x%08x, tries=%d)",
 	                 (unsigned)dhcsr, i + 1);
 	        break;
 	    }
 	    if (i == 9) {
-	        ESP_LOGE("STM", "halt failed, DHCSR=0x%08x", (unsigned)dhcsr);
+	        ESP_LOGE(TAG, "halt failed, DHCSR=0x%08x", (unsigned)dhcsr);
 	    }
 	    vTaskDelay(1);
 	}
@@ -297,7 +298,7 @@ bool stm_select(uint32_t *found_id) {
     /* FLASH_SIZE: 16-bit, value in KB. High half is undefined memory. */
     uint32_t flash_kb = dap_read_word(STM32_FLASHSIZE) & 0xFFFFu;
     if (flash_kb == 0 || flash_kb > 4096) {
-        ESP_LOGE("STM", "FLASH_SIZE looks invalid: 0x%04x", (unsigned)flash_kb);
+        ESP_LOGE(TAG, "FLASH_SIZE looks invalid: 0x%04x", (unsigned)flash_kb);
         return false;
     }
     target_device.flash_size = flash_kb * 1024;
@@ -313,7 +314,7 @@ bool stm_select(uint32_t *found_id) {
     }
 
     if (target_device.name == NULL) {
-        ESP_LOGW("STM", "DID 0x%03x not in device table", (unsigned)mcuid);
+        ESP_LOGW(TAG, "DID 0x%03x not in device table", (unsigned)mcuid);
         return false;
     }
 
