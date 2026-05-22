@@ -251,7 +251,7 @@ void app_main() {
  * you should lock on the very same semaphore! */
 SemaphoreHandle_t xGuiSemaphore;
 
-static void guiTask(void *pvParameter) {
+static void guiTask_(void *pvParameter) {
 
 	(void)pvParameter;
 	xGuiSemaphore = xSemaphoreCreateMutex();
@@ -415,3 +415,5 @@ static void lv_tick_task(void *arg) {
 
 	lv_tick_inc(LV_TICK_PERIOD_MS);
 }
+
+

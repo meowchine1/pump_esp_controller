@@ -23,11 +23,12 @@ set(requires
     esp_psram
     spiffs
     lvgl__lvgl
-    espressif__esp_lvgl_port 
-    vitoralho__lvgl_esp32_drivers
+    #espressif__esp_lvgl_port 
+    #vitoralho__lvgl_esp32_drivers
     Adafruit_DAP
     tb_metadata
     net_http
+	lovyan03__lovyangfx
 )
 
 idf_build_get_property(target IDF_TARGET)
