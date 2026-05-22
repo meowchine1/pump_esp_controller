@@ -854,38 +854,38 @@ float NTC_calc(uint16_t adc_ntc) {
 	MotorTemp_temp += adc_ntc;
 	MotorTemp_temp /= (uint32_t)LowPassFilterBW;
 	AvMotorTemperature = (uint16_t)MotorTemp_temp;
-	// ESP_LOGD("MotorHeat", "Temperature %d", AvMotorTemperature);
+	// ESP_LOGD(TAG, "Temperature %d", AvMotorTemperature);
 	switch (num) {
 	case (0):
 		temp = ((float)(10000.0 * AvMotorTemperature) /
 				(float)(65535 - AvMotorTemperature));
 		num = 1;
-		// ESP_LOGD("MotorHeat", "0 %.3f", temp);
+		// ESP_LOGD(TAG, "0 %.3f", temp);
 		break;
 	case (1):
 		temp = temp / 4700.0;
 		num = 2;
-		// ESP_LOGD("MotorHeat", "1 %.3f", temp);
+		// ESP_LOGD(TAG, "1 %.3f", temp);
 		break;
 	case (2):
 		temp = logf(temp);
 		num = 3;
-		// ESP_LOGD("MotorHeat", "2 %.3f", temp);
+		// ESP_LOGD(TAG, "2 %.3f", temp);
 		break;
 	case (3):
 		temp = temp * 0.00029193706719922;
 		num = 4;
-		// ESP_LOGD("MotorHeat", "3 %.3f", temp);
+		// ESP_LOGD(TAG, "3 %.3f", temp);
 		break;
 	case (4):
 		temp = 0.00335401643468053 + temp;
 		num = 5;
-		// ESP_LOGD("MotorHeat", "4 %.3f", temp);
+		// ESP_LOGD(TAG, "4 %.3f", temp);
 		break;
 	case (5):
 		num = 0;
 		out = (1 / temp - 273.15);
-		// ESP_LOGD("MotorHeat", "5 %.3f", out);
+		// ESP_LOGD(TAG, "5 %.3f", out);
 		break;
 	default:
 		num = 0;

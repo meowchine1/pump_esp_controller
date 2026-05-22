@@ -184,7 +184,11 @@ bool stm_erase_range(uint32_t addr, uint32_t size) {
     /* Dual-bank only for parts with >= 256 KB total flash that actually
      * have DBANK enabled. For G431 (128 KB) this branch is never taken. */
     uint32_t pages_per_bank = 0;
-    bool dual_bank = (target_device.flash_size >= 256 * 1024);
+    uint32_t optr = dap_read_word(0x40022020);
+	bool dual_bank = (optr >> 22) & 1u;        /* DBANK */
+	if (dual_bank)
+	    pages_per_bank = (target_device.flash_size / 2) / G4_PAGE_SIZE;
+    
     if (dual_bank) {
         pages_per_bank = target_device.flash_size / 2 / G4_PAGE_SIZE;
     }
@@ -275,14 +279,18 @@ void stm_erase(void) {
     if (!g4_flash_unlock()) return;
     if (!g4_wait_bsy(100))  { g4_flash_lock(); return; }
 
+    /* MER2 нужен только при наличии ВТОРОГО ФИЗИЧЕСКОГО банка
+     * (G473/G474/G48x, >=256 КБ). У G431 один банк даже при DBANK=1 —
+     * MER1 стирает его целиком. */
+    bool has_bank2 = (target_device.flash_size > 128 * 1024);
+
     uint32_t cr = g_cr_shadow & ~(CR_PNB_MSK | CR_BKER | CR_PG |
-                                   CR_PER | CR_STRT);
+                                   CR_PER | CR_STRT | CR_MER1 | CR_MER2);
     cr |= CR_MER1;
-    if (target_device.flash_size >= 256 * 1024) cr |= CR_MER2;
+    if (has_bank2) cr |= CR_MER2;
     g4_cr_write(cr);
     g4_cr_write(cr | CR_STRT);
 
-    /* Mass erase on G4 is fast (~25 ms for 128 KB), but give it room. */
     g4_wait_bsy(10000);
     g4_check_sr();
 
