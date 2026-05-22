@@ -123,6 +123,7 @@ void uart_write(const char *data) {
 /**********************
  *   APPLICATION MAIN
  **********************/
+ 
 
 void app_main() {
 	ESP_LOGI(TAG, "START MAIN");
@@ -257,9 +258,20 @@ static void guiTask(void *pvParameter) {
 
 	/* Initialize SPI or I2C bus used by the drivers */
 	lvgl_driver_init();
+	
+	
+	ESP_LOGI(TAG, "before lvgl heap_caps_malloc Free HEAP: %u", esp_get_free_heap_size());
+	ESP_LOGI(TAG, "Largest free block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
+	ESP_LOGI(TAG, "Largest DMA block: %u",
+			 heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+	ESP_LOGI(TAG, "PSRAM total: %d free: %d\n",
+			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
+			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+			 
 	// Инициируем один непрерывный сегмент под два буфера
 	lv_color_t *buf = heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
-									   MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+									  MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
 	assert(buf);
 
 	lv_color_t *buf1 = buf;
