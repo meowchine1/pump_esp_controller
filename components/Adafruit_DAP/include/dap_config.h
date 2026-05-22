@@ -43,7 +43,7 @@ extern int DAP_CONFIG_nRESET_PIN;
 #define DAP_CONFIG_DEFAULT_PORT     1   /* DAP_PORT_SWD */
 
 /* dap_swj_clock() raw value — see note in source.  0 = fast (no NOPs). */
-#define DAP_CONFIG_DEFAULT_CLOCK    0
+#define DAP_CONFIG_DEFAULT_CLOCK    4
 
 #define DAP_CONFIG_PACKET_COUNT     1
 #define DAP_CONFIG_PACKET_SIZE      512   /* keep in sync with hid_buffer */

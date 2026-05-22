@@ -49,7 +49,7 @@
 #define G4_UID2              0x1FFF7598u
 #define G4_FLASH_BASE        0x08000000u
 
-const char *TAG = "OB";
+static const char *TAG = "OB";
 
 static const char *rdp_name(uint8_t rdp) {
     switch (rdp) {

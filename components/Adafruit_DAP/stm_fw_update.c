@@ -93,19 +93,14 @@ uint32_t get_stm32_crc(stm32_target_module_t target) {
         ESP_LOGE(TAG, "get_stm32_crc: ada_begin failed");
         return 0;
     }
-    if (!ada_targetConnect(DAP_CONFIG_DEFAULT_CLOCK)) {
-        ESP_LOGE(TAG, "get_stm32_crc: ada_targetConnect failed");
+    dap_connect();
+    dap_setup_clock(DAP_CONFIG_DEFAULT_CLOCK);
+    dap_transfer_configure(8, 1024, 1024);
+    if (!stm_connect_under_reset()) {
+        ESP_LOGE(TAG, "get_stm32_crc: stm_connect_under_reset failed");
+        dap_disconnect();
         return 0;
     }
-	uint32_t idcode = 0;
-	if (!dap_read_idcode(&idcode) || idcode == 0 || idcode == 0xFFFFFFFF) {
-	    ESP_LOGE(TAG, "SWD: no IDCODE response (got 0x%08x) — target offline",
-	             (unsigned)idcode);
-	    dap_disconnect();
-	    return 0;
-	}
-	ESP_LOGI(TAG, "SWD: IDCODE = 0x%08x", (unsigned)idcode);
-    dap_transfer_configure(8, 1024, 1024);
 
     uint32_t did = 0;
     if (!stm_select(&did)) {
@@ -275,9 +270,6 @@ void pin_test(void) {
 /* ------------------------------------------------------------ */
 extern void test_motor_unlock(void);
 uint8_t stm_fw_update(stm32_target_module_t target) {
-	test_motor_unlock();
-	return true;
-	pin_test();
     DAP_CONFIG_TARGET(target);
     ESP_LOGI(TAG, "stm_fw_update: target=%s, SWCLK=%d SWDIO=%d",
              target_to_name(target),
@@ -314,10 +306,12 @@ uint8_t stm_fw_update(stm32_target_module_t target) {
                        DAP_CONFIG_nRESET_PIN)) {
             ESP_LOGE(TAG, "ada_begin failed"); break;
         }
-        if (!ada_targetConnect(DAP_CONFIG_DEFAULT_CLOCK)) {
-            ESP_LOGE(TAG, "ada_targetConnect failed"); break;
-        }
+        dap_connect();
+        dap_setup_clock(DAP_CONFIG_DEFAULT_CLOCK);
         dap_transfer_configure(8, 1024, 1024);
+        if (!stm_connect_under_reset()) {
+            ESP_LOGE(TAG, "stm_connect_under_reset failed"); dap_disconnect(); break;
+        }
 
         uint32_t did = 0;
         if (!stm_select(&did)) {
