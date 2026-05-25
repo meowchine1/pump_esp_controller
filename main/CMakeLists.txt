@@ -4,7 +4,6 @@
 #file(GLOB_RECURSE SRC_UI ${CMAKE_SOURCE_DIR} "ui/*.c")
 file(GLOB_RECURSE SRC_UI "ui/*.c")
 
-
 set(requires
 	my_ble_wifi_coex
 	my_http
@@ -28,7 +27,7 @@ set(requires
     Adafruit_DAP
     tb_metadata
     net_http
-	lovyan03__lovyangfx
+    LovyanGFX
 )
 
 idf_build_get_property(target IDF_TARGET)
@@ -38,7 +37,7 @@ idf_build_get_property(target IDF_TARGET)
 #endif()
 
 idf_component_register(
-    SRCS   "main.c" "aspep.c" "my_gpio.c" "disp_proc.c" "data_proc.c" "charts.c" ${SRC_UI}   # 
+    SRCS   "main.c" "aspep.c" "my_gpio.c" "disp_proc.c" "data_proc.c" "charts.c" "LGFX.cpp" ${SRC_UI}   # 
     #	       list the source files of this component      
     INCLUDE_DIRS   "."   "ui"   # optional, add here public include directories    
     PRIV_INCLUDE_DIRS   # optional, add here private include directories
