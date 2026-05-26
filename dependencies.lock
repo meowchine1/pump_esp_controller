@@ -9,6 +9,14 @@ dependencies:
     source:
       type: idf
     version: 5.5.1
+  lovyan03/lovyangfx:
+    component_hash: 30ce8e05cd23e78d11743e4d3ee73eb6174577cedce856d7f2ad3480d50526e0
+    dependencies: []
+    source:
+      git: https://github.com/lovyan03/LovyanGFX.git
+      path: .
+      type: git
+    version: c14105d8a0f8b431e4fdb0b7d0757d5100ca2159
   lvgl/lvgl:
     component_hash: d7c1ac037ae6e85d94897f807d6e7ba0946a83e720074fc95a4f6241da9f9f53
     dependencies: []
@@ -25,8 +33,9 @@ dependencies:
 direct_dependencies:
 - dptechnics/walter-modem
 - idf
+- lovyan03/lovyangfx
 - lvgl/lvgl
 - protocol_examples_common
-manifest_hash: af7fee96f186735fbebaff897087cfcd64861aba7f9291823d090198509ddfd3
+manifest_hash: 36d46ca3ad0fe3f29c59178e6c62a69b323cbe9e2655b8914d3722f6bf48cca5
 target: esp32s3
 version: 2.0.0

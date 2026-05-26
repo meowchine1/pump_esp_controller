@@ -27,7 +27,6 @@ set(requires
     Adafruit_DAP
     tb_metadata
     net_http
-    LovyanGFX
 )
 
 idf_build_get_property(target IDF_TARGET)
@@ -37,10 +36,10 @@ idf_build_get_property(target IDF_TARGET)
 #endif()
 
 idf_component_register(
-    SRCS   "main.c" "aspep.c" "my_gpio.c" "disp_proc.c" "data_proc.c" "charts.c" "LGFX.cpp" ${SRC_UI}   # 
+    SRCS   "main.cpp" "aspep.c" "my_gpio.c" "disp_proc.c" "data_proc.c" "charts.c" "LGFX.cpp" ${SRC_UI}   # 
     #	       list the source files of this component      
     INCLUDE_DIRS   "."   "ui"   # optional, add here public include directories    
     PRIV_INCLUDE_DIRS   # optional, add here private include directories
     REQUIRES   ${requires}         # optional, list the public requirements (component names)
-    PRIV_REQUIRES    "esp_wifi" "bt"  # optional, list the private requirements
+    PRIV_REQUIRES    "esp_wifi" "bt" "lovyan03__lovyangfx" # optional, list the private requirements
 )

@@ -1,33 +1,20 @@
-/*
-
-
-
-*/
 #include <lvgl.h>
 #include "hal/spi_types.h"
 #include "esp_heap_caps.h"
-#define LGFX_USE_V1
-
-
-#ifndef LV_VERSION_CHECK
-#define LV_VERSION_CHECK(x,y,z) (0)
-#endif
-#define LVGL_H // Предотвращает повторную загрузку внутреннего lvgl.h из LovyanGFX
 
 #include "LGFX_config.h"
 
 static LGFX_ESP32S3_EVE lcd; // Глобальный объект дисплея
-
-/* Creates a semaphore to handle concurrent call to lvgl stuff
- * If you wish to call *any* lvgl function from other threads/tasks
- * you should lock on the very same semaphore! */
 SemaphoreHandle_t xGuiSemaphore;
+
+static void lvgl_tick_task(void *arg) {
+    lv_tick_inc(5);
+}
 
 void my_disp_flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_p) {
     uint32_t w = (area->x2 - area->x1 + 1);
     uint32_t h = (area->y2 - area->y1 + 1);
 
-    // Для EVE используем startWrite/endWrite, так как контроллер требует правильной сессии команд
     lcd.startWrite();
     lcd.setAddrWindow(area->x1, area->y1, w, h);
     lcd.writePixels((uint16_t *)color_p, w * h);
@@ -35,7 +22,6 @@ void my_disp_flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_
 
     lv_disp_flush_ready(drv);
 }
-
 
 void my_touch_read(lv_indev_drv_t *indev_driver, lv_indev_data_t *data) {
     uint16_t touchX, touchY;
@@ -51,36 +37,53 @@ void my_touch_read(lv_indev_drv_t *indev_driver, lv_indev_data_t *data) {
 }
 
 extern "C" void guiTask(void *pvParameter) {
-// Выделяем буфер в PSRAM (теперь это будет работать!)
-// Для 800x480 рекомендую хотя бы 1/10 экрана (38400 пикселей)
-#define DISP_BUF_SIZE (800 * 48) 
+    (void)pvParameter;
+    xGuiSemaphore = xSemaphoreCreateMutex();
+    
+    lv_init();
+    lcd.init(); 
+    
+    // ПРАВИЛЬНЫЙ ВЫЗОВ: Берем указатель на панель, приводим его к Panel_EVE3 и зажигаем подсветку
+    auto* panel = (lgfx::Panel_EVE3*)lcd.getPanel();
+    if (panel) {
+        panel->writeRegister8(0x3020D4, 128); // 128 — максимальная яркость
+    }
 
-lv_color_t *buf1 = (lv_color_t *)heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_SPIRAM);
-assert(buf1);
+    #define DISP_BUF_SIZE (800 * 48)
+    lv_color_t *buf1 = (lv_color_t *)heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_SPIRAM);
+    assert(buf1);
 
-// Инициализация железа через LovyanGFX
-lcd.init(); 
+    static lv_disp_draw_buf_t disp_buf;
+    lv_disp_draw_buf_init(&disp_buf, buf1, NULL, DISP_BUF_SIZE);
 
-// Настройка LVGL
-static lv_disp_draw_buf_t disp_buf;
-lv_disp_draw_buf_init(&disp_buf, buf1, NULL, DISP_BUF_SIZE);
+    static lv_disp_drv_t disp_drv;
+    lv_disp_drv_init(&disp_drv);
+    disp_drv.hor_res = 800;
+    disp_drv.ver_res = 480;
+    disp_drv.flush_cb = my_disp_flush;
+    disp_drv.draw_buf = &disp_buf;
+    lv_disp_drv_register(&disp_drv);
 
-static lv_disp_drv_t disp_drv;
-lv_disp_drv_init(&disp_drv);
-disp_drv.hor_res = 800;
-disp_drv.ver_res = 480;
-disp_drv.flush_cb = my_disp_flush; // См. ниже
-disp_drv.draw_buf = &disp_buf;
-lv_disp_drv_register(&disp_drv);
+    static lv_indev_drv_t indev_drv;
+    lv_indev_drv_init(&indev_drv);
+    indev_drv.type = LV_INDEV_TYPE_POINTER;
+    indev_drv.read_cb = my_touch_read;
+    lv_indev_drv_register(&indev_drv);
 
-// Настройка Тачскрина (LovyanGFX сам знает, что он на том же SPI)
-static lv_indev_drv_t indev_drv;
-lv_indev_drv_init(&indev_drv);
-indev_drv.type = LV_INDEV_TYPE_POINTER;
-indev_drv.read_cb = my_touch_read; // См. ниже
-lv_indev_drv_register(&indev_drv);
+    // Забиваем структуру нулями и инициализируем для подавления warnings в IDF 5.5
+    esp_timer_create_args_t periodic_timer_args = {};
+    periodic_timer_args.callback = &lvgl_tick_task;
+    periodic_timer_args.name = "lvgl_tick";
+    
+    esp_timer_handle_t periodic_timer;
+    ESP_ERROR_CHECK(esp_timer_create(&periodic_timer_args, &periodic_timer));
+    ESP_ERROR_CHECK(esp_timer_start_periodic(periodic_timer, 5 * 1000));
+
+    while (1) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+        if (xSemaphoreTake(xGuiSemaphore, pdMS_TO_TICKS(500)) == pdTRUE) {
+            lv_timer_handler();
+            xSemaphoreGive(xGuiSemaphore);
+        }
+    }
 }
-
-
-
-
