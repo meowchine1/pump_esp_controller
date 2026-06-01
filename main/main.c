@@ -122,6 +122,7 @@ void app_main() {
 	//esp_log_level_set("HTTP", ESP_LOG_DEBUG);
 	esp_log_level_set("MAIN", ESP_LOG_DEBUG);
 	esp_log_level_set("DISP", ESP_LOG_DEBUG);
+	esp_log_level_set("FT813_LVGL", ESP_LOG_DEBUG);
 	//	esp_log_level_set("GATT", ESP_LOG_DEBUG);
 	/*dimerm logs*/
 	//	esp_log_level_set("ble_cent", ESP_LOG_DEBUG);
@@ -250,7 +251,7 @@ SemaphoreHandle_t xGuiSemaphore;
 static void guiTask(void *pvParameter) {
     (void)pvParameter;
     xGuiSemaphore = xSemaphoreCreateMutex();
-
+	ESP_LOGE(TAG, "guiTask started");  // ESP_LOGE виден всегда, уровень ERROR
     // 1. Инициализация ядра графического движка
     lv_init();
 
