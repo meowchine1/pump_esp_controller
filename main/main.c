@@ -34,11 +34,12 @@
 #include "freertos/task.h"
 #include "logger.h"
 #include "lvgl.h"
-#include "lvgl_helpers.h"
 #include "my_gpio.h"
 #include "ui/ui.h"
 
 #include "my_lte.h"
+
+#include "ft813_lvgl.h"
 
 #ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
 #if defined CONFIG_LV_USE_DEMO_WIDGETS
@@ -86,9 +87,9 @@ extern void calib_init(void);
 /**********************
  *  STATIC PROTOTYPES
  **********************/
-static void lv_tick_task(void *arg);
-static void guiTask(void *pvParameter);
-static void create_demo_application(void);
+//static void lv_tick_task(void *arg);
+//static void guiTask(void *pvParameter);
+//static void create_demo_application(void);
 /**********************
  *   UART PREPARE
  **********************/
@@ -252,178 +253,3 @@ void app_main() {
  * you should lock on the very same semaphore! */
 SemaphoreHandle_t xGuiSemaphore;
 
-static void guiTask(void *pvParameter) {
-
-	(void)pvParameter;
-	xGuiSemaphore = xSemaphoreCreateMutex();
-
-	lv_init();
-
-	/* Initialize SPI or I2C bus used by the drivers */
-	lvgl_driver_init();
-	
-	
-	ESP_LOGI(TAG, "before lvgl heap_caps_malloc Free HEAP: %u", esp_get_free_heap_size());
-	ESP_LOGI(TAG, "Largest free block: %u",
-			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
-	ESP_LOGI(TAG, "Largest DMA block: %u",
-			 heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
-	ESP_LOGI(TAG, "PSRAM total: %d free: %d\n",
-			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
-			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
-			 
-	// Инициируем один непрерывный сегмент под два буфера
-	lv_color_t *buf = heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
-									  MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
-	assert(buf);
-
-	lv_color_t *buf1 = buf;
-	lv_color_t *buf2 = NULL;
-
-	/*	lv_color_t *buf1 =
-			heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
-	   MALLOC_CAP_DMA);
-
-		assert(buf1 != NULL);
-	*/
-	/* Use double buffered when not working with monochrome displays */
-	/*#ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
-		lv_color_t *buf2 =
-			heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t),
-	MALLOC_CAP_DMA); assert(buf2 != NULL); #else static lv_color_t *buf2 = NULL;
-	#endif
-	*/
-	static lv_disp_draw_buf_t disp_buf;
-
-	uint32_t size_in_px = DISP_BUF_SIZE;
-
-#if defined CONFIG_LV_TFT_DISPLAY_CONTROLLER_IL3820 ||                         \
-	defined CONFIG_LV_TFT_DISPLAY_CONTROLLER_JD79653A ||                       \
-	defined CONFIG_LV_TFT_DISPLAY_CONTROLLER_UC8151D ||                        \
-	defined CONFIG_LV_TFT_DISPLAY_CONTROLLER_SSD1306
-
-	/* Actual size in pixels, not bytes. */
-	size_in_px *= 8;
-#endif
-
-	/* Initialize the working buffer depending on the selected display.
-	 * NOTE: buf2 == NULL when using monochrome displays. */
-	lv_disp_draw_buf_init(&disp_buf, buf1, buf2, size_in_px);
-
-	lv_disp_drv_t disp_drv;
-	lv_disp_drv_init(&disp_drv);
-	disp_drv.flush_cb = disp_driver_flush;
-
-#if defined CONFIG_DISPLAY_ORIENTATION_PORTRAIT ||                             \
-	defined CONFIG_DISPLAY_ORIENTATION_PORTRAIT_INVERTED
-	// disp_drv.rotated = 1;
-#endif
-	// #mycode
-	disp_drv.hor_res = 800; // Set horizontal resolution (example)
-	disp_drv.ver_res = 480; // Set vertical resolution (example)
-
-	/* When using a monochrome display we need to register the callbacks:
-	 * - rounder_cb
-	 * - set_px_cb */
-#ifdef CONFIG_LV_TFT_DISPLAY_MONOCHROME
-	disp_drv.rounder_cb = disp_driver_rounder;
-	disp_drv.set_px_cb = disp_driver_set_px;
-#endif
-
-	disp_drv.draw_buf = &disp_buf;
-	lv_disp_drv_register(&disp_drv);
-
-	/* Register an input device when enabled on the menuconfig */
-#if CONFIG_LV_TOUCH_CONTROLLER != TOUCH_CONTROLLER_NONE
-	lv_indev_drv_t indev_drv;
-	lv_indev_drv_init(&indev_drv);
-	indev_drv.read_cb = touch_driver_read;
-	indev_drv.type = LV_INDEV_TYPE_POINTER;
-	lv_indev_drv_register(&indev_drv);
-#endif
-
-	/* Create and start a periodic timer interrupt to call lv_tick_inc */
-	const esp_timer_create_args_t periodic_timer_args = {
-		.callback = &lv_tick_task, .name = "periodic_gui"};
-	esp_timer_handle_t periodic_timer;
-	ESP_ERROR_CHECK(esp_timer_create(&periodic_timer_args, &periodic_timer));
-	ESP_ERROR_CHECK(
-		esp_timer_start_periodic(periodic_timer, LV_TICK_PERIOD_MS * 1000));
-
-	/* Create the demo application */
-	create_demo_application();
-
-    while (1) {
-        vTaskDelay(pdMS_TO_TICKS(20));
-        scrnum++;
-        if (pdTRUE == xSemaphoreTake(xGuiSemaphore, pdMS_TO_TICKS(500))) {
-	        if(ui_data_ready){
-	        ui_update_callback();
-	        }  
-	        lv_timer_handler();
-	        xSemaphoreGive(xGuiSemaphore);
-        }
-        /*if (pdTRUE == xSemaphoreTake(xGuiSemaphore, pdMS_TO_TICKS(500))) {
-	    if (ui_data_ready) {
-	        ESP_LOGI(TAG, ">>> ui_update_callback");
-	        ui_update_callback();
-	        ESP_LOGI(TAG, "<<< ui_update_callback OK");
-	    }
-	    ESP_LOGI(TAG, ">>> lv_timer_handler");
-	    lv_timer_handler();
-	    ESP_LOGI(TAG, "<<< lv_timer_handler OK");
-	    xSemaphoreGive(xGuiSemaphore);
-		}*/
-    }
-
-	/* A task should NEVER return */
-	free(buf1);
-#ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
-	free(buf2);
-#endif
-	vTaskDelete(NULL);
-}
-
-static void create_demo_application(void) {
-	/* When using a monochrome display we only show "Hello World" centered on
-	 * the screen */
-#if defined CONFIG_LV_TFT_DISPLAY_MONOCHROME ||                                \
-	defined CONFIG_LV_TFT_DISPLAY_CONTROLLER_ST7735S
-
-	/* use a pretty small demo for monochrome displays */
-	/* Get the current screen  */
-	lv_obj_t *scr = lv_disp_get_scr_act(NULL);
-
-	/*Create a Label on the currently active screen*/
-	lv_obj_t *label1 = lv_label_create(scr, NULL);
-
-	/*Modify the Label's text*/
-	lv_label_set_text(label1, "Hello\nworld");
-
-	/* Align the Label to the center
-	 * NULL means align on parent (which is the screen now)
-	 * 0, 0 at the end means an x, y offset after alignment*/
-	lv_obj_align(label1, NULL, LV_ALIGN_CENTER, 0, 0);
-#else
-	/* Otherwise we show the selected demo */
-
-#if defined CONFIG_LV_USE_DEMO_WIDGETS
-	lv_demo_widgets();
-#elif defined CONFIG_LV_USE_DEMO_KEYPAD_AND_ENCODER
-	lv_demo_keypad_encoder();
-#elif defined CONFIG_LV_USE_DEMO_BENCHMARK
-	lv_demo_benchmark();
-#elif defined CONFIG_LV_USE_DEMO_STRESS
-	lv_demo_stress();
-#else
-	// #error "No demo application selected."
-	ui_init();
-#endif
-#endif
-}
-
-static void lv_tick_task(void *arg) {
-	(void)arg;
-
-	lv_tick_inc(LV_TICK_PERIOD_MS);
-}

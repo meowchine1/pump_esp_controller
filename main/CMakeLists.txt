@@ -23,8 +23,7 @@ set(requires
     esp_psram
     spiffs
     lvgl__lvgl
-    espressif__esp_lvgl_port 
-    vitoralho__lvgl_esp32_drivers
+	ft813_lvgl
     Adafruit_DAP
     tb_metadata
     net_http
