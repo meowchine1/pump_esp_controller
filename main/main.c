@@ -36,25 +36,10 @@
 #include "lvgl.h"
 #include "my_gpio.h"
 #include "ui/ui.h"
-
+#include "ui.h"
 #include "my_lte.h"
 
 #include "ft813_lvgl.h"
-
-#ifndef CONFIG_LV_TFT_DISPLAY_MONOCHROME
-#if defined CONFIG_LV_USE_DEMO_WIDGETS
-#include "widgets/lv_demo_widgets.h"
-#elif defined CONFIG_LV_USE_DEMO_KEYPAD_AND_ENCODER
-#include "keypad_encoder/lv_demo_keypad_encoder.h"
-#elif defined CONFIG_LV_USE_DEMO_BENCHMARK
-#include "benchmark/lv_demo_benchmark.h"
-#elif defined CONFIG_LV_USE_DEMO_STRESS
-#include "stress/lv_demo_stress.h"
-#else
-// #error "No demo application selected."
-#include "ui.h"
-#endif
-#endif
 
 /*********************
  *      DEFINES
@@ -62,11 +47,11 @@
 #define TAG "MAIN"
 #define LV_TICK_PERIOD_MS 1
 #define portTICK_RATE_MS 30
-// #define fwef CONFIG_LV_HOR_RES_MAX
 #define TAG_LVGL "LVGL"
 #define show_usage_memory 0
 extern void setup_cjson_psram(void);
 // extern request_status_t Requested;
+#define CONFIG_PROJECT_USE_NHD_FT813 1
  
 #if CONFIG_SPIRAM_MODE_QUAD // плата WALTER с QSPI PSRAM
 
@@ -78,6 +63,8 @@ bool walter_mode = false;
 
 #endif
 
+static void guiTask(void *pvParameter);
+static void lv_tick_task(void *arg);
 
 uint32_t scrnum = 0;
 uint32_t *user_data;
@@ -252,4 +239,74 @@ void app_main() {
  * If you wish to call *any* lvgl function from other threads/tasks
  * you should lock on the very same semaphore! */
 SemaphoreHandle_t xGuiSemaphore;
+
+// Настройка через sdkconfig или заголовочный файл проекта
+#if CONFIG_PROJECT_USE_NHD_FT813
+    #include "ft813_lvgl.h"
+#else
+    // #include "st7789_lvgl.h" // Драйвер для другого вашего проекта
+#endif
+
+static void guiTask(void *pvParameter) {
+    (void)pvParameter;
+    xGuiSemaphore = xSemaphoreCreateMutex();
+
+    // 1. Инициализация ядра графического движка
+    lv_init();
+
+    // 2. Инициализация конкретного железа в зависимости от текущего проекта
+#if CONFIG_PROJECT_USE_NHD_FT813
+    /* Драйвер NHD внутри себя выделит маленький буфер на 20 строк (32 КБ),
+       настроит SPI шину и зарегистрирует дисплей + тачскрин в LVGL.
+       Вся остальная SRAM останется под Wi-Fi/BLE Coexist. */
+    ft813_lvgl_init();
+#else
+    /* Инициализация альтернативного дисплея для другого проекта */
+    // another_display_lvgl_init(); 
+#endif
+
+    // Логирование состояния памяти (полезно для отладки Coexist)
+    ESP_LOGI(TAG, "Free HEAP: %u", esp_get_free_heap_size());
+    ESP_LOGI(TAG, "PSRAM total: %d free: %d",
+             heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
+             heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+
+    // 3. Запуск системного таймера тиков LVGL
+    const esp_timer_create_args_t periodic_timer_args = {
+        .callback = &lv_tick_task, 
+        .name = "periodic_gui"
+    };
+    esp_timer_handle_t periodic_timer;
+    ESP_ERROR_CHECK(esp_timer_create(&periodic_timer_args, &periodic_timer));
+    ESP_ERROR_CHECK(esp_timer_start_periodic(periodic_timer, LV_TICK_PERIOD_MS * 1000));
+
+    // 4. ТОЧКА ВХОДА ДЛЯ ВАШЕГО ЕДИНОГО UI
+    // Вызываем ui_init() напрямую. Ему не важно, какое железо инициализировалось выше.
+    ui_init();
+
+    // 5. Бесконечный цикл обработки логики интерфейса
+    while (1) {
+        vTaskDelay(pdMS_TO_TICKS(20));
+        scrnum++;
+        
+        if (xSemaphoreTake(xGuiSemaphore, pdMS_TO_TICKS(500)) == pdTRUE) {
+            // Если пришли внешние данные для обновления интерфейса
+            if (ui_data_ready) {
+                ui_update_callback();
+            }  
+            
+            // Отрисовка активного в данном проекте дисплея
+            lv_timer_handler();
+            xSemaphoreGive(xGuiSemaphore);
+        }
+    }
+
+    vTaskDelete(NULL);
+}
+
+static void lv_tick_task(void *arg) {
+	(void)arg;
+
+	lv_tick_inc(LV_TICK_PERIOD_MS);
+}
 

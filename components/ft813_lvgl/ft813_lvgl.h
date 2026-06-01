@@ -18,8 +18,7 @@ extern "C" {
  * @brief Инициализация дисплея NHD-7.0 (FT813) и регистрация в LVGL
  * @return lv_disp_t* Указатель на зарегистрированный дисплей в LVGL
  */
-//lv_disp_t *ft813_lvgl_init(void);
-void guiTask(void *pvParameter);
+lv_disp_t *ft813_lvgl_init(void);
 
 #ifdef __cplusplus
 }

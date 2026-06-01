@@ -12,6 +12,8 @@
 
 static const char *TAG = "FT813_LVGL";
 
+#define CONFIG_PROJECT_USE_NHD_FT813 1
+
 // Конфигурация пинов (подставьте свои значения)
 #define PIN_NUM_MISO 12
 #define PIN_NUM_MOSI 11
@@ -22,6 +24,10 @@ static const char *TAG = "FT813_LVGL";
 // Размер буфера: 800 пикселей в ширину на 20 строк в высоту (Выделяем из внутренней RAM)
 #define DISP_BUF_LINES  20
 #define DISP_BUF_SIZE   (800 * DISP_BUF_LINES)
+
+// Адреса регистров FT813 для работы с тачскрином
+#define REG_TOUCH_SCREEN_XY  0x302114 
+#define REG_TOUCH_CONFIG     0x302108
 
 static spi_device_handle_t spi_handle;
 
@@ -38,6 +44,33 @@ static void ft813_start_mem_write(uint32_t address) {
         .flags = SPI_TRANS_CS_KEEP_ACTIVE // Оставляем CS активным для последующей передачи пикселей
     };
     spi_device_polling_transmit(spi_handle, &t);
+}
+
+// Функция чтения 32-битного регистра из FT813 по SPI
+static uint32_t ft813_mem_read32(uint32_t address) {
+    uint8_t cmd[4];
+    // Для чтения: первые два бита адреса должны быть 00
+    cmd[0] = (uint8_t)((address >> 16) & 0x3F);
+    cmd[1] = (uint8_t)(address >> 8);
+    cmd[2] = (uint8_t)(address);
+    cmd[3] = 0x00; // Ивент-байт (dummy byte для чтения)
+
+    uint8_t rx_buf[4] = {0};
+    
+    // Транзакция чтения
+    spi_transaction_t t = {
+        .length = 32,
+        .tx_buffer = cmd,
+        .rx_buffer = rx_buf,
+        .flags = 0
+    };
+    
+    // Перед чтением нужно кратковременно поднять и опустить CS, 
+    // поэтому используем стандартную транзакцию (не сохраняя CS активным)
+    spi_device_polling_transmit(spi_handle, &t);
+
+    // Данные возвращаются в формате Little Endian
+    return (rx_buf[3] << 24) | (rx_buf[2] << 16) | (rx_buf[1] << 8) | rx_buf[0];
 }
 
 // Функция отправки пикселей из LVGL в FT813
@@ -63,6 +96,27 @@ static void ft813_lvgl_flush_cb(lv_disp_drv_t *disp_drv, const lv_area_t *area, 
 
     // Сигнализируем LVGL, что буфер успешно сброшен на экран
     lv_disp_flush_ready(disp_drv);
+}
+
+// Коллбэк LVGL для опроса тачскрина
+static void ft813_touch_read_cb(lv_indev_drv_t *indev_drv, lv_indev_data_t *data) {
+    // Читаем упакованный регистр координат XY
+    uint32_t touch_xy = ft813_mem_read32(REG_TOUCH_SCREEN_XY);
+
+    // Проверяем, есть ли касание (если касания нет, старшие биты координат равны 1, результат 0x80008000)
+    if (touch_xy & 0x80000000) {
+        data->state = LV_INDEV_STATE_REL; // Точка отпущена
+    } else {
+        data->state = LV_INDEV_STATE_PR;  // Нажато
+        
+        // Извлекаем координаты (16 бит на координату)
+        int16_t x = (int16_t)((touch_xy >> 16) & 0xFFFF);
+        int16_t y = (int16_t)(touch_xy & 0xFFFF);
+
+        // Передаем координаты в LVGL
+        data->point.x = x;
+        data->point.y = y;
+    }
 }
 
 lv_disp_t *ft813_lvgl_init(void) {
@@ -110,42 +164,16 @@ lv_disp_t *ft813_lvgl_init(void) {
 
     // Регистрация этого дисплея в системе мульти-дисплеев LVGL
     return lv_disp_drv_register(&disp_drv);
-}
-
-//#include "lvgl.h"
-//#include "ft813_lvgl.h"
-// #include "my_other_spi_display.h" // Подключение заголовка второго дисплея
-
-void guiTask(void *pvParameter) {
-    // Инициализация ядра LVGL
-    lv_init();
-
-    // 1. Инициализация дисплея NHD-7.0 (FT813)
-    lv_disp_t *nhd_display = ft813_lvgl_init();
-
-    // 2. Инициализация второго дисплея (например, маленького служебного OLED/SPI)
-    // lv_disp_t *small_display = small_display_init();
-
-    // === КАК РАБОТАТЬ С МУЛЬТИ-ДИСПЛЕЯМИ В LVGL ===
     
-    // Создаем интерфейс для 7-дюймового экрана NHD
-    lv_disp_set_default(nhd_display); // Переключаем контекст на NHD
-    lv_obj_t *scr1 = lv_obj_create(NULL); // Создает экран для nhd_display
-    lv_obj_t *label1 = lv_label_create(scr1);
-    lv_label_set_text(label1, "Hello on 7-inch NHD Screen!");
-    lv_scr_load(scr1);
-
-    // Создаем интерфейс для второго экрана (если нужно)
-    // lv_disp_set_default(small_display); 
-    // lv_obj_t *scr2 = lv_obj_create(NULL); // Создает экран для small_display
-    // ...
-
-    // Бесконечный цикл обработки LVGL и задач Wi-Fi/BLE
-    while (1) {
-        vTaskDelay(pdMS_TO_TICKS(10));
-        lv_timer_handler(); // Обрабатывает отрисовку всех дисплеев
-    }
+        // 4. Регистрация Тачскрина в LVGL
+    static lv_indev_drv_t indev_drv;
+    lv_indev_drv_init(&indev_drv);
+    indev_drv.type = LV_INDEV_TYPE_POINTER;       // Тип устройства — указатель (тачскрин/мышь)
+    indev_drv.read_cb = ft813_touch_read_cb;       // Привязываем наш коллбэк чтения
+    lv_indev_drv_register(&indev_drv);
 }
+
+
 
 
 
