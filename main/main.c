@@ -123,6 +123,7 @@ void app_main() {
 	esp_log_level_set("MAIN", ESP_LOG_DEBUG);
 	esp_log_level_set("DISP", ESP_LOG_DEBUG);
 	esp_log_level_set("FT813_LVGL", ESP_LOG_DEBUG);
+	esp_log_level_set("LVGL", ESP_LOG_DEBUG);
 	//	esp_log_level_set("GATT", ESP_LOG_DEBUG);
 	/*dimerm logs*/
 	//	esp_log_level_set("ble_cent", ESP_LOG_DEBUG);
@@ -260,15 +261,20 @@ static void guiTask(void *pvParameter) {
     /* Драйвер NHD внутри себя выделит маленький буфер на 20 строк (32 КБ),
        настроит SPI шину и зарегистрирует дисплей + тачскрин в LVGL.
        Вся остальная SRAM останется под Wi-Fi/BLE Coexist. */
-    ft813_lvgl_init();
+   //ft813_lvgl_init();
+    lv_disp_t *disp = ft813_lvgl_init();
+	ESP_LOGE(TAG, "disp=%p", disp);
+	if (disp == NULL) {
+	    ESP_LOGE(TAG, "DISPLAY REGISTRATION FAILED!");
+	}
 #else
     /* Инициализация альтернативного дисплея для другого проекта */
     // another_display_lvgl_init(); 
 #endif
 
     // Логирование состояния памяти (полезно для отладки Coexist)
-    ESP_LOGI(TAG, "Free HEAP: %u", esp_get_free_heap_size());
-    ESP_LOGI(TAG, "PSRAM total: %d free: %d",
+    ESP_LOGI(TAG_LVGL, "Free HEAP: %u", esp_get_free_heap_size());
+    ESP_LOGI(TAG_LVGL, "PSRAM total: %d free: %d",
              heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
              heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 
@@ -280,27 +286,25 @@ static void guiTask(void *pvParameter) {
     esp_timer_handle_t periodic_timer;
     ESP_ERROR_CHECK(esp_timer_create(&periodic_timer_args, &periodic_timer));
     ESP_ERROR_CHECK(esp_timer_start_periodic(periodic_timer, LV_TICK_PERIOD_MS * 1000));
-
+	ESP_LOGE(TAG, "init done, starting ui_init");
     // 4. ТОЧКА ВХОДА ДЛЯ ВАШЕГО ЕДИНОГО UI
     // Вызываем ui_init() напрямую. Ему не важно, какое железо инициализировалось выше.
     ui_init();
+	lv_obj_invalidate(lv_scr_act()); // принудительно пометить весь экран как грязный
+	ESP_LOGE(TAG, "ui_init done, entering loop");
 
     // 5. Бесконечный цикл обработки логики интерфейса
-    while (1) {
-        vTaskDelay(pdMS_TO_TICKS(20));
-        scrnum++;
-        
-        if (xSemaphoreTake(xGuiSemaphore, pdMS_TO_TICKS(500)) == pdTRUE) {
-            // Если пришли внешние данные для обновления интерфейса
-            if (ui_data_ready) {
-                ui_update_callback();
-            }  
-            
-            // Отрисовка активного в данном проекте дисплея
-            lv_timer_handler();
-            xSemaphoreGive(xGuiSemaphore);
-        }
-    }
+	while (1) {
+	    vTaskDelay(pdMS_TO_TICKS(20));
+	    //ESP_LOGE(TAG, "tick"); // временно
+	    if (xSemaphoreTake(xGuiSemaphore, pdMS_TO_TICKS(500)) == pdTRUE) {
+	        //ESP_LOGE(TAG, "in semaphore");
+	        lv_timer_handler();
+	        xSemaphoreGive(xGuiSemaphore);
+	    } else {
+	        //ESP_LOGE(TAG, "semaphore timeout!");
+	    }
+	}
 
     vTaskDelete(NULL);
 }
