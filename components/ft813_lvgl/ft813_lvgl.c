@@ -24,6 +24,7 @@ static const char *TAG = "FT813_LVGL";
 #define DISP_BUF_SIZE   (800 * DISP_BUF_LINES)
 
 static spi_device_handle_t spi_handle;
+static uint16_t cmd_offset = 0; // позиция записи в RAM_CMD (кольцевой буфер 4096 байт)
 
 // ============================================================
 // SPI-примитивы БЕЗ acquire/release внутри —
@@ -133,23 +134,30 @@ static void ft813_lvgl_flush_cb(lv_disp_drv_t *disp_drv, const lv_area_t *area, 
     // Шаг 1: пиксели в RAM_G
     _spi_write(ram_g_addr, (const uint8_t *)color_p, byte_len);
 
-    // Шаг 2: Display List — только на последнем flush кадра
+    // Шаг 2: Display List напрямую в RAM_DL — только на последнем flush.
+    // Без coprocessor: прямая запись + REG_DLSWAP. Надёжно, без зависаний.
+    // BITMAP_LAYOUT_H (cmd 0x28) и BITMAP_SIZE_H (cmd 0x29) — обязательны
+    // для stride=1600 (>1023) и width=800 (>511).
     if (lv_disp_flush_is_last(disp_drv)) {
-        uint32_t dl = 0x300000UL;
-        _spi_write(dl, (uint8_t[]){0x00,0x00,0x00,0x02}, 4); dl += 4; // CLEAR_COLOR_RGB(0,0,0)
-        _spi_write(dl, (uint8_t[]){0x07,0x00,0x00,0x26}, 4); dl += 4; // CLEAR(1,1,1)
-        _spi_write(dl, (uint8_t[]){0x00,0x00,0x00,0x05}, 4); dl += 4; // BITMAP_HANDLE(0)
-        _spi_write(dl, (uint8_t[]){0x00,0x00,0x00,0x01}, 4); dl += 4; // BITMAP_SOURCE(0)
-        _spi_write(dl, (uint8_t[]){0xE0,0x81,0x3C,0x07}, 4); dl += 4; // BITMAP_LAYOUT(RGB565,1600,480)
-        _spi_write(dl, (uint8_t[]){0x04,0x00,0x00,0x28}, 4); dl += 4; // BITMAP_LAYOUT_H
-        _spi_write(dl, (uint8_t[]){0xE0,0x41,0x02,0x08}, 4); dl += 4; // BITMAP_SIZE(800,480)
-        _spi_write(dl, (uint8_t[]){0x04,0x00,0x00,0x29}, 4); dl += 4; // BITMAP_SIZE_H
-        _spi_write(dl, (uint8_t[]){0x01,0x00,0x00,0x1F}, 4); dl += 4; // BEGIN(BITMAPS)
-        _spi_write(dl, (uint8_t[]){0x00,0x00,0x00,0x80}, 4); dl += 4; // VERTEX2II(0,0,0,0)
-        _spi_write(dl, (uint8_t[]){0x00,0x00,0x00,0x21}, 4); dl += 4; // END
-        _spi_write(dl, (uint8_t[]){0x00,0x00,0x00,0x00}, 4);          // DISPLAY
-        // REG_DLSWAP = DLSWAP_FRAME(2)
-        _spi_write(REG_DLSWAP, (uint8_t[]){0x02,0x00,0x00,0x00}, 4);
+        static const uint8_t dl_buf[] = {
+            0x00,0x00,0x00,0x02,  // CLEAR_COLOR_RGB(0,0,0)
+            0x07,0x00,0x00,0x26,  // CLEAR(1,1,1)
+            0x00,0x00,0x00,0x05,  // BITMAP_HANDLE(0)
+            0x00,0x00,0x00,0x01,  // BITMAP_SOURCE(0)
+            0xE0,0x81,0x3C,0x07,  // BITMAP_LAYOUT(RGB565, stride=1600, h=480)
+            0x04,0x00,0x00,0x28,  // BITMAP_LAYOUT_H(stride_hi=1, h_hi=0)
+            0xE0,0x41,0x02,0x08,  // BITMAP_SIZE(NEAREST,BORDER,BORDER, w=800, h=480)
+            0x04,0x00,0x00,0x29,  // BITMAP_SIZE_H(w_hi=1, h_hi=0)
+            0x01,0x00,0x00,0x1F,  // BEGIN(BITMAPS)
+            0x00,0x00,0x00,0x80,  // VERTEX2II(0,0,0,0)
+            0x00,0x00,0x00,0x21,  // END
+            0x00,0x00,0x00,0x00,  // DISPLAY
+        };
+        // Весь DL одной транзакцией в RAM_DL
+        _spi_write(0x300000UL, dl_buf, sizeof(dl_buf));
+        // Переключаем кадр
+        uint8_t swap[4] = {0x02,0x00,0x00,0x00};
+        _spi_write(REG_DLSWAP, swap, 4);
     }
 
     spi_device_release_bus(spi_handle);
@@ -160,13 +168,24 @@ static void ft813_lvgl_flush_cb(lv_disp_drv_t *disp_drv, const lv_area_t *area, 
 // Touch callback
 // ============================================================
 static void ft813_touch_read_cb(lv_indev_drv_t *indev_drv, lv_indev_data_t *data) {
+    static int16_t last_x = 0;
+    static int16_t last_y = 0;
+
     uint32_t touch_xy = ft813_mem_read32(REG_TOUCH_SCREEN_XY);
-    if (touch_xy & 0x80000000) {
-        data->state = LV_INDEV_STATE_REL;
+    uint16_t x = (uint16_t)(touch_xy >> 16);
+    uint16_t y = (uint16_t)(touch_xy & 0xFFFF);
+
+    // Нет касания: координаты = 0x8000 (точно как в оригинальном FT81x_read)
+    if (x == 0x8000 || y == 0x8000) {
+        data->state   = LV_INDEV_STATE_REL;
+        data->point.x = last_x;
+        data->point.y = last_y;
     } else {
+        last_x = (int16_t)x;
+        last_y = (int16_t)y;
         data->state   = LV_INDEV_STATE_PR;
-        data->point.x = (int16_t)((touch_xy >> 16) & 0x7FFF);
-        data->point.y = (int16_t)(touch_xy & 0x7FFF);
+        data->point.x = last_x;
+        data->point.y = last_y;
     }
 }
 
@@ -275,6 +294,8 @@ lv_disp_t *ft813_lvgl_init(void) {
     ft813_mem_write8(REG_TOUCH_MODE, 3);
     ft813_mem_write16(REG_TOUCH_RZTHRESH, 1200);
 
+
+
     // Аудио: заглушить
     ft813_mem_write8(REG_VOL_PB,    0x00);
     ft813_mem_write8(REG_VOL_SOUND, 0x00);
@@ -297,17 +318,8 @@ lv_disp_t *ft813_lvgl_init(void) {
 
     ESP_LOGI(TAG, "Display configured, backlight ON");
 
-    // Тачскрин
-    static lv_indev_drv_t indev_drv;
-    lv_indev_drv_init(&indev_drv);
-    indev_drv.type    = LV_INDEV_TYPE_POINTER;
-    indev_drv.read_cb = ft813_touch_read_cb;
-    lv_indev_drv_register(&indev_drv);
-
     // Буфер полосами по 20 строк (32 КБ) в PSRAM.
     // ESP32-S3 OPI PSRAM поддерживает SPI DMA напрямую — экономим внутреннюю RAM.
-    // Двойная буферизация через RAM_G FT813: пиксели пишутся полосами по правильным
-    // адресам, FT813 переключает кадр только после последней полосы (lv_disp_flush_is_last).
     lv_color_t *buf1 = heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_SPIRAM);
     lv_color_t *buf2 = heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_SPIRAM);
     assert(buf1 != NULL && buf2 != NULL);
@@ -324,5 +336,15 @@ lv_disp_t *ft813_lvgl_init(void) {
     disp_drv.flush_cb = ft813_lvgl_flush_cb;
     disp_drv.draw_buf = &draw_buf;
 
-    return lv_disp_drv_register(&disp_drv);
+    // Дисплей регистрируется ПЕРВЫМ — indev должен быть привязан к активному дисплею
+    lv_disp_t *disp = lv_disp_drv_register(&disp_drv);
+
+    // Тачскрин регистрируется ПОСЛЕ дисплея
+    static lv_indev_drv_t indev_drv;
+    lv_indev_drv_init(&indev_drv);
+    indev_drv.type    = LV_INDEV_TYPE_POINTER;
+    indev_drv.read_cb = ft813_touch_read_cb;
+    lv_indev_drv_register(&indev_drv);
+
+    return disp;
 }

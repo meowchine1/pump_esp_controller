@@ -296,13 +296,13 @@ static void guiTask(void *pvParameter) {
     // 5. Бесконечный цикл обработки логики интерфейса
 	while (1) {
 	    vTaskDelay(pdMS_TO_TICKS(20));
-	    //ESP_LOGE(TAG, "tick"); // временно
+	    ESP_LOGE(TAG, "tick"); // временно
 	    if (xSemaphoreTake(xGuiSemaphore, pdMS_TO_TICKS(500)) == pdTRUE) {
-	        //ESP_LOGE(TAG, "in semaphore");
+	        ESP_LOGE(TAG, "in semaphore");
 	        lv_timer_handler();
 	        xSemaphoreGive(xGuiSemaphore);
 	    } else {
-	        //ESP_LOGE(TAG, "semaphore timeout!");
+	        ESP_LOGE(TAG, "semaphore timeout!");
 	    }
 	}
 
