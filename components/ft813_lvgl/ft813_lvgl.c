@@ -24,7 +24,6 @@ static const char *TAG = "FT813_LVGL";
 #define DISP_BUF_SIZE   (800 * DISP_BUF_LINES)
 
 static spi_device_handle_t spi_handle;
-static uint16_t cmd_offset = 0; // позиция записи в RAM_CMD (кольцевой буфер 4096 байт)
 
 // ============================================================
 // SPI-примитивы БЕЗ acquire/release внутри —
@@ -126,18 +125,22 @@ static uint32_t ft813_mem_read32(uint32_t address) {
 static void ft813_lvgl_flush_cb(lv_disp_drv_t *disp_drv, const lv_area_t *area, lv_color_t *color_p) {
     int32_t  width      = lv_area_get_width(area);
     int32_t  height     = lv_area_get_height(area);
-    uint32_t byte_len   = (uint32_t)(width * height) * 2;
-    uint32_t ram_g_addr = ((area->y1 * 800) + area->x1) * 2;
-
+    
     spi_device_acquire_bus(spi_handle, portMAX_DELAY);
 
-    // Шаг 1: пиксели в RAM_G
-    _spi_write(ram_g_addr, (const uint8_t *)color_p, byte_len);
+    // ШАГ 1: Копируем пиксели в RAM_G ПОСТРОЧНО
+    // Это гарантирует, что шаг (stride) между строками в памяти RAM_G всегда равен 800 пикселям (1600 байт)
+    uint32_t bytes_per_line = width * 2;
+    for (int32_t y = 0; y < height; y++) {
+        // Вычисляем адрес начала конкретной строки на экране
+        uint32_t line_ram_g_addr = (((area->y1 + y) * 800) + area->x1) * 2;
+        // Указатель на начало этой строки в буфере LVGL
+        const uint8_t *line_src = (const uint8_t *)(color_p + (y * width));
+        
+        _spi_write(line_ram_g_addr, line_src, bytes_per_line);
+    }
 
-    // Шаг 2: Display List напрямую в RAM_DL — только на последнем flush.
-    // Без coprocessor: прямая запись + REG_DLSWAP. Надёжно, без зависаний.
-    // BITMAP_LAYOUT_H (cmd 0x28) и BITMAP_SIZE_H (cmd 0x29) — обязательны
-    // для stride=1600 (>1023) и width=800 (>511).
+    // Шаг 2: Ваш оригинальный неизмененный Display List напрямую в RAM_DL
     if (lv_disp_flush_is_last(disp_drv)) {
         static const uint8_t dl_buf[] = {
             0x00,0x00,0x00,0x02,  // CLEAR_COLOR_RGB(0,0,0)
@@ -153,9 +156,7 @@ static void ft813_lvgl_flush_cb(lv_disp_drv_t *disp_drv, const lv_area_t *area, 
             0x00,0x00,0x00,0x21,  // END
             0x00,0x00,0x00,0x00,  // DISPLAY
         };
-        // Весь DL одной транзакцией в RAM_DL
         _spi_write(0x300000UL, dl_buf, sizeof(dl_buf));
-        // Переключаем кадр
         uint8_t swap[4] = {0x02,0x00,0x00,0x00};
         _spi_write(REG_DLSWAP, swap, 4);
     }
@@ -164,30 +165,44 @@ static void ft813_lvgl_flush_cb(lv_disp_drv_t *disp_drv, const lv_area_t *area, 
     lv_disp_flush_ready(disp_drv);
 }
 
+
 // ============================================================
 // Touch callback
 // ============================================================
+// Замените адрес на емкостный регистр тача FT813
+#define REG_CTOUCH_TOUCH0_XY  0x302114UL
+
 static void ft813_touch_read_cb(lv_indev_drv_t *indev_drv, lv_indev_data_t *data) {
     static int16_t last_x = 0;
     static int16_t last_y = 0;
 
-    uint32_t touch_xy = ft813_mem_read32(REG_TOUCH_SCREEN_XY);
-    uint16_t x = (uint16_t)(touch_xy >> 16);
-    uint16_t y = (uint16_t)(touch_xy & 0xFFFF);
+    // Читаем 32-битное значение из регистра емкостного тачскрина
+    uint32_t touch_xy = ft813_mem_read32(REG_CTOUCH_TOUCH0_XY);
 
-    // Нет касания: координаты = 0x8000 (точно как в оригинальном FT81x_read)
-    if (x == 0x8000 || y == 0x8000) {
+    // Если касания нет, регистр возвращает ровно 0x80008000
+    if (touch_xy == 0x80008000UL) {
         data->state   = LV_INDEV_STATE_REL;
         data->point.x = last_x;
         data->point.y = last_y;
     } else {
-        last_x = (int16_t)x;
-        last_y = (int16_t)y;
+        // В емкостном регистре FT813: 
+        // Младшие 16 бит [15:0]  = X
+        // Старшие 16 бит [31:16] = Y
+        int16_t x = (int16_t)(touch_xy & 0xFFFF);
+        int16_t y = (int16_t)((touch_xy >> 16) & 0xFFFF);
+
+        // Защита от случайных вылетов за границы экрана 800х480
+        if (x >= 0 && x < 800 && y >= 0 && y < 480) {
+            last_x = x;
+            last_y = y;
+        }
+
         data->state   = LV_INDEV_STATE_PR;
         data->point.x = last_x;
         data->point.y = last_y;
     }
 }
+
 
 // ============================================================
 // Инициализация
@@ -291,8 +306,18 @@ lv_disp_t *ft813_lvgl_init(void) {
     ft813_mem_write8(REG_PWM_DUTY, 0); // подсветка выключена до готовности DL
 
     // Touch: непрерывный режим
+    //ft813_mem_write8(REG_TOUCH_MODE, 3);
+    //ft813_mem_write16(REG_TOUCH_RZTHRESH, 1200);
+	    // Настройка режима тача
     ft813_mem_write8(REG_TOUCH_MODE, 3);
     ft813_mem_write16(REG_TOUCH_RZTHRESH, 1200);
+
+    // Инициализация емкостного сопроцессора (ОБЯЗАТЕЛЬНО для NHD-7.0-...-CTP)
+    ft813_mem_write8(REG_CPURESET, 2);       // Переводим touch-движок в сброс
+    ft813_mem_write8(REG_TM_WREPRESET, 1);   // Сброс CTP-модуля
+    vTaskDelay(pdMS_TO_TICKS(100));
+    ft813_mem_write8(REG_CPURESET, 0);       // Запускаем обратно
+    vTaskDelay(pdMS_TO_TICKS(100));          // Ждем стабилизации шины I2C
 
 
 

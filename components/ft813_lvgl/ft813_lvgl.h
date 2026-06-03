@@ -32,6 +32,7 @@ lv_disp_t *ft813_lvgl_init(void);
 // Идентификация
 #define REG_ID           0x302000UL  // должен возвращать 0x7C
 #define REG_CPURESET     0x302020UL
+#define REG_TM_WREPRESET 0x302148UL
 
 // Тайминги дисплея
 #define REG_HCYCLE       0x30202CUL
