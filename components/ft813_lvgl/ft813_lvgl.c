@@ -130,17 +130,19 @@ static void ft813_lvgl_flush_cb(lv_disp_drv_t *disp_drv, const lv_area_t *area, 
     
     spi_device_acquire_bus(spi_handle, portMAX_DELAY);
 
-     // ШАГ 1: Копируем пиксели в RAM_G ПОСТРОЧНО
-    // Это гарантирует, что шаг (stride) между строками в памяти RAM_G всегда равен 800 пикселям (1600 байт)
-    uint32_t bytes_per_line = width * 2;
-    for (int32_t y = 0; y < height; y++) {
-        // Вычисляем адрес начала конкретной строки на экране
-        uint32_t line_ram_g_addr = (((area->y1 + y) * 800) + area->x1) * 2;
-        // Указатель на начало этой строки в буфере LVGL
-        const uint8_t *line_src = (const uint8_t *)(color_p + (y * width));
-        
-        _spi_write(line_ram_g_addr, line_src, bytes_per_line);
+    // Шаг 1: пиксели в RAM_G построчно.
+    // Буфер LVGL хранит строки плотно (stride = width), а RAM_G требует
+    // stride = 800 пикселей. Поэтому каждая строка пишется отдельно
+    // по правильному адресу — иначе узкие области размазываются по экрану.
+    {
+        uint32_t bytes_per_line = (uint32_t)width * 2;
+        for (int32_t y = 0; y < height; y++) {
+            uint32_t line_addr = (((uint32_t)(area->y1 + y) * 800) + (uint32_t)area->x1) * 2;
+            const uint8_t *line_src = (const uint8_t *)(color_p + y * width);
+            _spi_write(line_addr, line_src, bytes_per_line);
+        }
     }
+
     // Шаг 2: Ваш оригинальный неизмененный Display List напрямую в RAM_DL
     if (lv_disp_flush_is_last(disp_drv)) {
         static const uint8_t dl_buf[] = {
@@ -254,18 +256,20 @@ void ft813_init_hardware(void) {
         ESP_LOGD(TAG, "FT813 OK: REG_ID=0x7C (after %d ms)", timeout);
     }
 
-    // Ожидание REG_CPURESET == 0, для capacitive touch — принудительный сброс
+    // Ожидание REG_CPURESET bits[1:0] == 0 (coprocessor + touch готовы).
+    // Точно как в оригинальном EVE_init: при timeout просто продолжаем.
+    // НЕ пишем в REG_CPURESET принудительно — это ломает touch controller.
+    // Таймаут 300 мс: capacitive touch controller стартует дольше резистивного.
     {
         uint16_t timeout = 0;
         while ((ft813_mem_read8(REG_CPURESET) & 0x03) != 0x00) {
             vTaskDelay(pdMS_TO_TICKS(1));
-            if (++timeout > 50) {
-                ft813_mem_write8(REG_CPURESET, 0x00);
-                vTaskDelay(pdMS_TO_TICKS(56));
+            if (++timeout > 300) {
+                ESP_LOGW(TAG, "REG_CPURESET timeout, continuing anyway");
                 break;
             }
         }
-        ESP_LOGD(TAG, "REG_CPURESET=0x%02X", ft813_mem_read8(REG_CPURESET));
+        ESP_LOGD(TAG, "REG_CPURESET=0x%02X after %d ms", ft813_mem_read8(REG_CPURESET), timeout);
     }
 }
 
@@ -306,11 +310,7 @@ lv_disp_t *ft813_lvgl_init(void) {
     ft813_mem_write32(REG_DLSWAP,     2);             
 
     // ВОЗВРАЩАЕМ ВАШУ ИСХОДНУЮ СТРОКУ (Экран гарантированно включится)
-    //ft813_mem_write8(REG_GPIO, 0x80); 
-    ft813_mem_write8(REG_GPIO_DIR, 0xFF);
-	ft813_mem_write8(REG_GPIO, 0xFF);          // все GPIO высокие — питание и сброс тача
-	vTaskDelay(pdMS_TO_TICKS(100));            // FocalTech загружается ~70 мс
-	ft813_mem_write16(REG_TOUCH_CONFIG, 0x4810);
+    ft813_mem_write8(REG_GPIO, 0x80); 
 
     // Запуск тактирования панели
     ft813_mem_write8(REG_PCLK, 2); 
