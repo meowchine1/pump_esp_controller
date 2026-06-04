@@ -820,9 +820,9 @@ void send_command(uint16_t mc_reg, uint32_t cmd_value) {
              aspep_packet.state, Requested.command_pending);
 
     // Бэктрейс — увидим стек вызовов в самой первой постановке
-    if (mc_reg == MC_REG_CROSS_STATE) {
+    /*if (mc_reg == MC_REG_CROSS_STATE) {
         esp_backtrace_print(10);
-    }
+    }*/
 
     // До коннекта команды не принимаем
     if (aspep_packet.state != ASPEP_CONNECTED) {

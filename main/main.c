@@ -173,69 +173,21 @@ void app_main() {
 			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 #endif
 	init_timezone_texas_central();
-	my_gpio_init();
 	calib_init();
+	//ft813_init_hardware();
+	mcp_uart_init();
+	my_gpio_init();
 	setup_cjson_psram();
 	net_http_init();
-	// response_sem = xSemaphoreCreateBinary();
-#if show_usage_memory
-	ESP_LOGI(TAG, "before ble Free HEAP: %u", esp_get_free_heap_size());
-	ESP_LOGI(TAG, "Largest free block: %u",
-			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
-	ESP_LOGI(TAG, "Largest DMA block: %u",
-			 heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
-	ESP_LOGI(TAG, "PSRAM total: %d free: %d\n",
-			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
-			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
-#endif
 
 	ble_wifi_coex_init();
 
-#if show_usage_memory
-	ESP_LOGI(TAG, "before GUI Free HEAP: %u", esp_get_free_heap_size());
-	ESP_LOGI(TAG, "Largest free block: %u",
-			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
-	ESP_LOGI(TAG, "Largest DMA block: %u",
-			 heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
-	ESP_LOGI(TAG, "PSRAM total: %d free: %d\n",
-			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
-			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
-#endif
-
 	xTaskCreatePinnedToCore(guiTask, "gui", 8192, NULL, 0, NULL, 1);//было 8192
-	
-	mcp_uart_init();
-
-#if show_usage_memory
-	ESP_LOGI(TAG, "before MCP Free HEAP: %u", esp_get_free_heap_size());
-	ESP_LOGI(TAG, "Largest free block: %u",
-			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
-	ESP_LOGI(TAG, "Largest DMA block: %u",
-			 heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
-	ESP_LOGI(TAG, "PSRAM total: %d free: %d\n",
-			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
-			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
-#endif
-
 	xTaskCreatePinnedToCore(mcp_transaction_task, "mcp_transaction_task", 3072,
 							NULL, 3, NULL, 1);
 	logger_init();
 
-#if show_usage_memory
-	ESP_LOGI(TAG, "before END Free HEAP: %u", esp_get_free_heap_size());
-	ESP_LOGI(TAG, "Largest free block: %u",
-			 heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
-	ESP_LOGI(TAG, "Largest DMA block: %u",
-			 heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
-	ESP_LOGI(TAG, "PSRAM total: %d free: %d\n",
-			 heap_caps_get_total_size(MALLOC_CAP_SPIRAM),
-			 heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
-#endif
-	/*while (1){
-		//ESP_LOGD(TAG,"Screen num %d", scrnum);
-        vTaskDelay(pdMS_TO_TICKS(1000));
-        //ESP_LOGD(TAG,"OTA_SUCESS" );
-	}*/
+
 }
 /* Creates a semaphore to handle concurrent call to lvgl stuff
  * If you wish to call *any* lvgl function from other threads/tasks
@@ -296,9 +248,9 @@ static void guiTask(void *pvParameter) {
     // 5. Бесконечный цикл обработки логики интерфейса
 	while (1) {
 	    vTaskDelay(pdMS_TO_TICKS(20));
-	    ESP_LOGE(TAG, "tick"); // временно
+	    //ESP_LOGE(TAG, "tick"); // временно
 	    if (xSemaphoreTake(xGuiSemaphore, pdMS_TO_TICKS(500)) == pdTRUE) {
-	        ESP_LOGE(TAG, "in semaphore");
+	        //ESP_LOGE(TAG, "in semaphore");
 	        lv_timer_handler();
 	        xSemaphoreGive(xGuiSemaphore);
 	    } else {

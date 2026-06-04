@@ -15,6 +15,7 @@ extern "C" {
 #endif
 
 lv_disp_t *ft813_lvgl_init(void);
+void ft813_init_hardware(void);
 
 #ifdef __cplusplus
 }
@@ -33,6 +34,9 @@ lv_disp_t *ft813_lvgl_init(void);
 #define REG_ID           0x302000UL  // должен возвращать 0x7C
 #define REG_CPURESET     0x302020UL
 #define REG_TM_WREPRESET 0x302148UL
+
+#define EVE_CLKEXT 0x44
+#define EVE_ACTIVE 0x00
 
 // Тайминги дисплея
 #define REG_HCYCLE       0x30202CUL
@@ -71,8 +75,13 @@ lv_disp_t *ft813_lvgl_init(void);
 // Touch
 #define REG_TOUCH_MODE       0x302104UL
 #define REG_TOUCH_RZTHRESH   0x302118UL
+#define REG_CTOUCH_TOUCH0_XY  0x302114UL
 #define REG_TOUCH_SCREEN_XY  0x302124UL
 #define REG_TOUCH_CONFIG     0x302168UL
+
+#define REG_CTOUCH_MODE      0x302104UL  // Тот же адрес, что REG_TOUCH_MODE, но в контексте CTP
+#define REG_CTOUCH_EXTENDED  0x302108UL  // Расширенный режим для CTP (0 - CS-режим, 1 - расширенный)
+
 
 // Coprocessor bulk write (BT81x — не используется для FT813)
 #define REG_CMDB_SPACE   0x302574UL

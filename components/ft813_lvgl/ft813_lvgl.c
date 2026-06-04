@@ -105,6 +105,14 @@ static uint8_t ft813_mem_read8(uint32_t address) {
     return rx[0];
 }
 
+uint16_t ft813_mem_read16(uint32_t addr) {
+    uint8_t low_byte  = ft813_mem_read8(addr);
+    uint8_t high_byte = ft813_mem_read8(addr + 1);
+    
+    return (uint16_t)((high_byte << 8) | low_byte);
+}
+
+
 static uint32_t ft813_mem_read32(uint32_t address) {
     uint8_t rx[4] = {0};
     spi_device_acquire_bus(spi_handle, portMAX_DELAY);
@@ -169,46 +177,53 @@ static void ft813_lvgl_flush_cb(lv_disp_drv_t *disp_drv, const lv_area_t *area, 
 // ============================================================
 // Touch callback
 // ============================================================
-// Замените адрес на емкостный регистр тача FT813
-#define REG_CTOUCH_TOUCH0_XY  0x302114UL
+#define REG_TOUCH_SCREEN_XY  0x302124UL
 
 static void ft813_touch_read_cb(lv_indev_drv_t *indev_drv, lv_indev_data_t *data) {
     static int16_t last_x = 0;
     static int16_t last_y = 0;
+    bool touched = true;
 
-    // Читаем 32-битное значение из регистра емкостного тачскрина
-    uint32_t touch_xy = ft813_mem_read32(REG_CTOUCH_TOUCH0_XY);
-
-    // Если касания нет, регистр возвращает ровно 0x80008000
-    if (touch_xy == 0x80008000UL) {
-        data->state   = LV_INDEV_STATE_REL;
+    if (spi_device_acquire_bus(spi_handle, portMAX_DELAY) != ESP_OK) {
+        data->state = LV_INDEV_STATE_REL;
         data->point.x = last_x;
         data->point.y = last_y;
-    } else {
-        // В емкостном регистре FT813: 
-        // Младшие 16 бит [15:0]  = X
-        // Старшие 16 бит [31:16] = Y
-        int16_t x = (int16_t)(touch_xy & 0xFFFF);
-        int16_t y = (int16_t)((touch_xy >> 16) & 0xFFFF);
-
-        // Защита от случайных вылетов за границы экрана 800х480
-        if (x >= 0 && x < 800 && y >= 0 && y < 480) {
-            last_x = x;
-            last_y = y;
-        }
-
-        data->state   = LV_INDEV_STATE_PR;
-        data->point.x = last_x;
-        data->point.y = last_y;
+        return;
     }
+
+    uint32_t XY = ft813_mem_read32(REG_TOUCH_SCREEN_XY);
+    uint32_t config_32 = ft813_mem_read32(0x302168UL); // Чтение 32-бит вместо отсутствующей read16
+    uint16_t touch_config = (uint16_t)(config_32 & 0xFFFF);
+    
+    spi_device_release_bus(spi_handle);
+
+    static uint32_t diagnostic_counter = 0;
+    if (diagnostic_counter++ % 250 == 0) {
+        ESP_LOGI("DIAG_TOUCH", "CTP Config: 0x%04X, Raw Reg_XY: 0x%08X", touch_config, (unsigned int)XY);
+    }
+
+    uint16_t Y = XY & 0xFFFF;
+    uint16_t X = (XY >> 16) & 0xFFFF;
+
+    if (X == 0x8000 || Y == 0x8000 || X > 800 || Y > 480) {
+        touched = false;
+        X = last_x;
+        Y = last_y;
+    } else {
+        ESP_LOGI("TOUCH_D", "Touch press captured: X=%d, Y=%d", X, Y);
+        last_x = X;
+        last_y = Y;
+    }
+
+    data->point.x = X;
+    data->point.y = Y;
+    data->state = (touched == false ? LV_INDEV_STATE_REL : LV_INDEV_STATE_PR);
 }
 
 
 // ============================================================
 // Инициализация
 // ============================================================
-#define EVE_CLKEXT 0x44
-#define EVE_ACTIVE 0x00
 
 static void ft813_host_command(uint8_t command, uint8_t param) {
     uint8_t pkt[3] = { command, param, 0x00 };
@@ -243,7 +258,7 @@ void ft813_init_hardware(void) {
     ESP_ERROR_CHECK(spi_bus_initialize(SPI3_HOST, &buscfg, SPI_DMA_CH_AUTO));
     ESP_ERROR_CHECK(spi_bus_add_device(SPI3_HOST, &devcfg, &spi_handle));
 
-    ESP_LOGI(TAG, "Hardware reset FT813...");
+    ESP_LOGD(TAG, "Hardware reset FT813...");
     gpio_set_level(PIN_NUM_PD, 0);
     vTaskDelay(pdMS_TO_TICKS(20));
     gpio_set_level(PIN_NUM_PD, 1);
@@ -265,7 +280,7 @@ void ft813_init_hardware(void) {
                 return;
             }
         }
-        ESP_LOGI(TAG, "FT813 OK: REG_ID=0x7C (after %d ms)", timeout);
+        ESP_LOGD(TAG, "FT813 OK: REG_ID=0x7C (after %d ms)", timeout);
     }
 
     // Ожидание REG_CPURESET == 0, для capacitive touch — принудительный сброс
@@ -279,16 +294,16 @@ void ft813_init_hardware(void) {
                 break;
             }
         }
-        ESP_LOGI(TAG, "REG_CPURESET=0x%02X", ft813_mem_read8(REG_CPURESET));
+        ESP_LOGD(TAG, "REG_CPURESET=0x%02X", ft813_mem_read8(REG_CPURESET));
     }
 }
 
 lv_disp_t *ft813_lvgl_init(void) {
-    ESP_LOGI(TAG, "Initializing FT813 LVGL driver...");
+    ESP_LOGD(TAG, "Initializing FT813 LVGL driver...");
 
     ft813_init_hardware();
 
-    // Тайминги NHD-7.0-800480FT-CSXP-CTP
+    // ТАЙМИНГИ ИЗ ВАШЕЙ ПЕРВОЙ (РАБОЧЕЙ) ВЕРСИИ
     ft813_mem_write16(REG_HSIZE,   800);
     ft813_mem_write16(REG_HCYCLE,  928);
     ft813_mem_write16(REG_HOFFSET, 88);
@@ -303,23 +318,10 @@ lv_disp_t *ft813_lvgl_init(void) {
     ft813_mem_write8(REG_PCLK_POL, 1);
     ft813_mem_write8(REG_CSPREAD,  1);
 
-    ft813_mem_write8(REG_PWM_DUTY, 0); // подсветка выключена до готовности DL
+    ft813_mem_write8(REG_PWM_DUTY, 0); 
 
-    // Touch: непрерывный режим
-    //ft813_mem_write8(REG_TOUCH_MODE, 3);
-    //ft813_mem_write16(REG_TOUCH_RZTHRESH, 1200);
-	    // Настройка режима тача
     ft813_mem_write8(REG_TOUCH_MODE, 3);
     ft813_mem_write16(REG_TOUCH_RZTHRESH, 1200);
-
-    // Инициализация емкостного сопроцессора (ОБЯЗАТЕЛЬНО для NHD-7.0-...-CTP)
-    ft813_mem_write8(REG_CPURESET, 2);       // Переводим touch-движок в сброс
-    ft813_mem_write8(REG_TM_WREPRESET, 1);   // Сброс CTP-модуля
-    vTaskDelay(pdMS_TO_TICKS(100));
-    ft813_mem_write8(REG_CPURESET, 0);       // Запускаем обратно
-    vTaskDelay(pdMS_TO_TICKS(100));          // Ждем стабилизации шины I2C
-
-
 
     // Аудио: заглушить
     ft813_mem_write8(REG_VOL_PB,    0x00);
@@ -327,29 +329,26 @@ lv_disp_t *ft813_lvgl_init(void) {
     ft813_mem_write16(REG_SOUND,    0x6000);
 
     // Минимальный Display List до включения PCLK
-    ft813_mem_write32(0x300000,     0x02000000UL); // CLEAR_COLOR_RGB(0,0,0)
-    ft813_mem_write32(0x300000 + 4, 0x26000007UL); // CLEAR(1,1,1)
-    ft813_mem_write32(0x300000 + 8, 0x00000000UL); // DISPLAY
-    ft813_mem_write32(REG_DLSWAP,     2);             // REG_DLSWAP = DLSWAP_FRAME
+    ft813_mem_write32(0x300000,     0x02000000UL); 
+    ft813_mem_write32(0x300000 + 4, 0x26000007UL); 
+    ft813_mem_write32(0x300000 + 8, 0x00000000UL); 
+    ft813_mem_write32(REG_DLSWAP,     2);             
 
-    // GPIO7 = DISP: включает матрицу TFT
-    ft813_mem_write8(REG_GPIO, 0x80);
+    // ВОЗВРАЩАЕМ ВАШУ ИСХОДНУЮ СТРОКУ (Экран гарантированно включится)
+    ft813_mem_write8(REG_GPIO, 0x80); 
 
     // Запуск тактирования панели
-    ft813_mem_write8(REG_PCLK, 2); // 60 МГц / 2 = 30 МГц
+    ft813_mem_write8(REG_PCLK, 2); 
 
     // Подсветка
     ft813_mem_write8(REG_PWM_DUTY, 0x58);
 
-    ESP_LOGI(TAG, "Display configured, backlight ON");
+    ESP_LOGD(TAG, "Display configured, backlight ON");
 
-    // Буфер полосами по 20 строк (32 КБ) в PSRAM.
-    // ESP32-S3 OPI PSRAM поддерживает SPI DMA напрямую — экономим внутреннюю RAM.
+    // Выделение памяти под буферы LVGL в PSRAM
     lv_color_t *buf1 = heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_SPIRAM);
     lv_color_t *buf2 = heap_caps_malloc(DISP_BUF_SIZE * sizeof(lv_color_t), MALLOC_CAP_SPIRAM);
     assert(buf1 != NULL && buf2 != NULL);
-    ESP_LOGI(TAG, "LVGL buf PSRAM: buf1=%p buf2=%p (2x%d bytes)", buf1, buf2,
-             (int)(DISP_BUF_SIZE * sizeof(lv_color_t)));
 
     static lv_disp_draw_buf_t draw_buf;
     lv_disp_draw_buf_init(&draw_buf, buf1, buf2, DISP_BUF_SIZE);
@@ -358,18 +357,18 @@ lv_disp_t *ft813_lvgl_init(void) {
     lv_disp_drv_init(&disp_drv);
     disp_drv.hor_res  = 800;
     disp_drv.ver_res  = 480;
-    disp_drv.flush_cb = ft813_lvgl_flush_cb;
+    disp_drv.flush_cb = ft813_lvgl_flush_cb; 
     disp_drv.draw_buf = &draw_buf;
 
-    // Дисплей регистрируется ПЕРВЫМ — indev должен быть привязан к активному дисплею
     lv_disp_t *disp = lv_disp_drv_register(&disp_drv);
 
-    // Тачскрин регистрируется ПОСЛЕ дисплея
     static lv_indev_drv_t indev_drv;
     lv_indev_drv_init(&indev_drv);
     indev_drv.type    = LV_INDEV_TYPE_POINTER;
-    indev_drv.read_cb = ft813_touch_read_cb;
+    indev_drv.read_cb = ft813_touch_read_cb; 
     lv_indev_drv_register(&indev_drv);
 
     return disp;
 }
+
+
