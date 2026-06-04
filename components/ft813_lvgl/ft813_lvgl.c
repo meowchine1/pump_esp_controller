@@ -105,12 +105,6 @@ static uint8_t ft813_mem_read8(uint32_t address) {
     return rx[0];
 }
 
-uint16_t ft813_mem_read16(uint32_t addr) {
-    uint8_t low_byte  = ft813_mem_read8(addr);
-    uint8_t high_byte = ft813_mem_read8(addr + 1);
-    
-    return (uint16_t)((high_byte << 8) | low_byte);
-}
 
 
 static uint32_t ft813_mem_read32(uint32_t address) {
@@ -136,7 +130,7 @@ static void ft813_lvgl_flush_cb(lv_disp_drv_t *disp_drv, const lv_area_t *area, 
     
     spi_device_acquire_bus(spi_handle, portMAX_DELAY);
 
-    // ШАГ 1: Копируем пиксели в RAM_G ПОСТРОЧНО
+     // ШАГ 1: Копируем пиксели в RAM_G ПОСТРОЧНО
     // Это гарантирует, что шаг (stride) между строками в памяти RAM_G всегда равен 800 пикселям (1600 байт)
     uint32_t bytes_per_line = width * 2;
     for (int32_t y = 0; y < height; y++) {
@@ -147,7 +141,6 @@ static void ft813_lvgl_flush_cb(lv_disp_drv_t *disp_drv, const lv_area_t *area, 
         
         _spi_write(line_ram_g_addr, line_src, bytes_per_line);
     }
-
     // Шаг 2: Ваш оригинальный неизмененный Display List напрямую в RAM_DL
     if (lv_disp_flush_is_last(disp_drv)) {
         static const uint8_t dl_buf[] = {
@@ -177,47 +170,25 @@ static void ft813_lvgl_flush_cb(lv_disp_drv_t *disp_drv, const lv_area_t *area, 
 // ============================================================
 // Touch callback
 // ============================================================
-#define REG_TOUCH_SCREEN_XY  0x302124UL
-
 static void ft813_touch_read_cb(lv_indev_drv_t *indev_drv, lv_indev_data_t *data) {
     static int16_t last_x = 0;
     static int16_t last_y = 0;
-    bool touched = true;
-
-    if (spi_device_acquire_bus(spi_handle, portMAX_DELAY) != ESP_OK) {
-        data->state = LV_INDEV_STATE_REL;
-        data->point.x = last_x;
-        data->point.y = last_y;
-        return;
-    }
 
     uint32_t XY = ft813_mem_read32(REG_TOUCH_SCREEN_XY);
-    uint32_t config_32 = ft813_mem_read32(0x302168UL); // Чтение 32-бит вместо отсутствующей read16
-    uint16_t touch_config = (uint16_t)(config_32 & 0xFFFF);
-    
-    spi_device_release_bus(spi_handle);
-
-    static uint32_t diagnostic_counter = 0;
-    if (diagnostic_counter++ % 250 == 0) {
-        ESP_LOGI("DIAG_TOUCH", "CTP Config: 0x%04X, Raw Reg_XY: 0x%08X", touch_config, (unsigned int)XY);
-    }
-
-    uint16_t Y = XY & 0xFFFF;
-    uint16_t X = (XY >> 16) & 0xFFFF;
+    uint16_t X = (uint16_t)(XY >> 16);
+    uint16_t Y = (uint16_t)(XY & 0xFFFF);
 
     if (X == 0x8000 || Y == 0x8000 || X > 800 || Y > 480) {
-        touched = false;
-        X = last_x;
-        Y = last_y;
+        data->state   = LV_INDEV_STATE_REL;
+        data->point.x = last_x;
+        data->point.y = last_y;
     } else {
-        ESP_LOGI("TOUCH_D", "Touch press captured: X=%d, Y=%d", X, Y);
-        last_x = X;
-        last_y = Y;
+        last_x = (int16_t)X;
+        last_y = (int16_t)Y;
+        data->state   = LV_INDEV_STATE_PR;
+        data->point.x = last_x;
+        data->point.y = last_y;
     }
-
-    data->point.x = X;
-    data->point.y = Y;
-    data->state = (touched == false ? LV_INDEV_STATE_REL : LV_INDEV_STATE_PR);
 }
 
 
@@ -335,7 +306,11 @@ lv_disp_t *ft813_lvgl_init(void) {
     ft813_mem_write32(REG_DLSWAP,     2);             
 
     // ВОЗВРАЩАЕМ ВАШУ ИСХОДНУЮ СТРОКУ (Экран гарантированно включится)
-    ft813_mem_write8(REG_GPIO, 0x80); 
+    //ft813_mem_write8(REG_GPIO, 0x80); 
+    ft813_mem_write8(REG_GPIO_DIR, 0xFF);
+	ft813_mem_write8(REG_GPIO, 0xFF);          // все GPIO высокие — питание и сброс тача
+	vTaskDelay(pdMS_TO_TICKS(100));            // FocalTech загружается ~70 мс
+	ft813_mem_write16(REG_TOUCH_CONFIG, 0x4810);
 
     // Запуск тактирования панели
     ft813_mem_write8(REG_PCLK, 2); 
@@ -370,5 +345,3 @@ lv_disp_t *ft813_lvgl_init(void) {
 
     return disp;
 }
-
-
