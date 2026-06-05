@@ -128,9 +128,9 @@ void app_main() {
 	/*dimerm logs*/
 	//	esp_log_level_set("ble_cent", ESP_LOG_DEBUG);
 	//esp_log_level_set("OTA", ESP_LOG_INFO);
-	 esp_log_level_set("aspep", ESP_LOG_DEBUG);
+	 //esp_log_level_set("aspep", ESP_LOG_DEBUG);
 	 //esp_log_level_set("Charts", ESP_LOG_DEBUG);
-	 esp_log_level_set("DATA", ESP_LOG_DEBUG);
+	 //esp_log_level_set("DATA", ESP_LOG_DEBUG);
 	 //esp_log_level_set("LOGGER", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
 		esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
@@ -252,6 +252,9 @@ static void guiTask(void *pvParameter) {
 	    //ESP_LOGE(TAG, "tick"); // временно
 	    if (xSemaphoreTake(xGuiSemaphore, pdMS_TO_TICKS(500)) == pdTRUE) {
 	        //ESP_LOGE(TAG, "in semaphore");
+			if (ui_data_ready) {
+	            ui_update_callback();
+	        }
 	        lv_timer_handler();
 	        xSemaphoreGive(xGuiSemaphore);
 	    } else {
