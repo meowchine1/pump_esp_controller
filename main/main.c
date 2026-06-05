@@ -128,9 +128,9 @@ void app_main() {
 	/*dimerm logs*/
 	//	esp_log_level_set("ble_cent", ESP_LOG_DEBUG);
 	//esp_log_level_set("OTA", ESP_LOG_INFO);
-	 //esp_log_level_set("aspep", ESP_LOG_DEBUG);
+	 esp_log_level_set("aspep", ESP_LOG_DEBUG);
 	 //esp_log_level_set("Charts", ESP_LOG_DEBUG);
-	 //esp_log_level_set("DATA", ESP_LOG_DEBUG);
+	 esp_log_level_set("DATA", ESP_LOG_DEBUG);
 	 //esp_log_level_set("LOGGER", ESP_LOG_DEBUG);
 	//	esp_log_level_set("MY_GPIO", ESP_LOG_DEBUG);
 		esp_log_level_set("COMMAND", ESP_LOG_DEBUG);
@@ -174,8 +174,6 @@ void app_main() {
 #endif
 	init_timezone_texas_central();
 	calib_init();
-	//ft813_init_hardware();
-	mcp_uart_init();
 	my_gpio_init();
 	setup_cjson_psram();
 	net_http_init();
@@ -183,6 +181,9 @@ void app_main() {
 	ble_wifi_coex_init();
 
 	xTaskCreatePinnedToCore(guiTask, "gui", 8192, NULL, 0, NULL, 1);//было 8192
+	
+	mcp_uart_init();
+
 	xTaskCreatePinnedToCore(mcp_transaction_task, "mcp_transaction_task", 3072,
 							NULL, 3, NULL, 1);
 	logger_init();

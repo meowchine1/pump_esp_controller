@@ -195,5 +195,5 @@ void tb_metadata_screen(lv_event_t *e) {
 // В tb_metadata_glue.c
 
 // Добавляем структуру для хранения "подтвержденного" состояния
-static pump_metadata_t confirmed_metadata;
+// уже объявили static pump_metadata_t confirmed_metadata;
 

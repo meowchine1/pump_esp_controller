@@ -253,6 +253,11 @@ if (S.cb.on_update) {
 // ---- public API ------------------------------------------------------------
 
 void tb_metadata_screen_create(const tb_metadata_screen_callbacks_t *cb) {
+	// Удаляем предыдущий экран если он существует
+    if (S.root != NULL) {
+        lv_obj_del(S.root);
+        S.root = NULL;
+    }
     memset(&S, 0, sizeof(S));
     if (cb) S.cb = *cb;
 
@@ -328,7 +333,7 @@ void tb_metadata_screen_create(const tb_metadata_screen_callbacks_t *cb) {
     S.ta_jack_serial_number = make_textarea(S.fields, col_right_x + CAPTION_W, y, field_w);
     y += ROW_H_f + ROW_GAP;
 
-    place_row_caption(S.fields, col_right_x, y, "Required Pressure");
+    place_row_caption(S.fields, col_right_x, y, "Req Pressure");
     S.ta_required_pressure = make_textarea(S.fields, col_right_x + CAPTION_W, y, field_w);
 	lv_textarea_set_accepted_chars(S.ta_required_pressure, "0123456789");
 	lv_textarea_set_max_length(S.ta_required_pressure, 6);
