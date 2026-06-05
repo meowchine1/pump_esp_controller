@@ -930,10 +930,53 @@ EXT_RAM_BSS_ATTR char pump_data[PUMP_DATA_LEN];
 extern esp_err_t logger_increase_send_record_index();
 extern bool exist_unsended_records(void);
 bool block_telemetry = false;
+
+ 
+bool do_ota(const char* type){
+	bool ota_state = false;
+	int8_t timeout; 
+	
+	if (walter_mode && lteConnected()) {
+		lte_check_server_updates(&ota_state, type);
+	} else if (wifi_connection()) {
+			esp_wifi_check_server_updates(&ota_state, type);
+	}
+
+	if (ota_state) {
+		// ota_waiting = true;
+		ESP_LOGI(TAG, "Start %s OTA", type);
+
+		if (walter_mode && !wifi_connected_flag) {
+			wifi_init_sta();
+			timeout = 100;
+			while (!wifi_connected_flag && timeout-- > 0) {
+				vTaskDelay(pdMS_TO_TICKS(500));
+			}
+		}
+
+		if (!wifi_connected_flag) {
+			ESP_LOGE(TAG, "Wifi init failed");
+			// ota_state = false;
+		} else {
+			if (!download_firmware(type)) {
+				ESP_LOGE(TAG, "%s firmware downloading failed",  type);
+				return false;
+			} else {
+				ESP_LOGI(TAG, "Finish OTA");
+				return true;
+			}
+		}
+	}
+
+	ota_state = false;
+	// ota_waiting = false; 
+  	return false;
+}
+
 void internet_task(void *args) {
 	//vTaskDelay(pdMS_TO_TICKS(1000));
 
-	bool ota_state = false;
+	//bool ota_state = false;
 	int8_t timeout;
 	bool ret = false;
 	Internet_state_t event;
@@ -995,7 +1038,10 @@ void internet_task(void *args) {
 			case INTERNET_STATE_CHECK_SERVER_UPDATES:
 				// check_server_updates_flag = false;
 				ESP_LOGI(TAG, "btnUpdFWesp_pressed");
-				if (walter_mode && lteConnected()) {
+				
+				do_ota("esp");
+				
+				/*if (walter_mode && lteConnected()) {
 					lte_check_server_updates(&ota_state, "esp");
 				} else if (wifi_connection()) {
 					esp_wifi_check_server_updates(&ota_state, "esp");
@@ -1027,13 +1073,19 @@ void internet_task(void *args) {
 					}
 
 					ota_state = false;
-					// ota_waiting = false;
-				}
+					// ota_waiting = false;*/
+				//}
+				
 				break;
+				
 			case INTERNET_STATE_CHECK_CROSS_UPDATES:
 				//Вывод в GetInfo отправки запроса
+				if (do_ota("crossboard")){
+					
+					stm_fw_update(cross);
+				}
 				
-				if (walter_mode && lteConnected()) {
+				/*if (walter_mode && lteConnected()) {
 					lte_check_server_updates(&ota_state, "crossboard");
 				} else if (wifi_connection()) {
 					esp_wifi_check_server_updates(&ota_state, "crossboard");
@@ -1066,7 +1118,7 @@ void internet_task(void *args) {
 
 					ota_state = false;
 					// ota_waiting = false;
-				}
+				}*/
 			
 				//Закачка файла по WiFi
 				
@@ -1074,13 +1126,17 @@ void internet_task(void *args) {
 				
 				//Запуск прошивки
 				
-				stm_fw_update(cross);
+				//stm_fw_update(cross);
 				
 				break;
 			case INTERNET_STATE_CHECK_MOTOR_UPDATES:
 				//Вывод в GetInfo отправки запроса
 				
-				if (walter_mode && lteConnected()) {
+				if (do_ota("mc")){
+					stm_fw_update(motor);
+				}
+				
+				/*if (walter_mode && lteConnected()) {
 					lte_check_server_updates(&ota_state, "mc");
 				} else if (wifi_connection()) {
 					esp_wifi_check_server_updates(&ota_state, "mc");
@@ -1114,23 +1170,24 @@ void internet_task(void *args) {
 					ota_state = false;
 					// ota_waiting = false;
 				}
-			
+			*/
 				//Закачка файла по WiFi
 				
 				//Сохранение файла в разделе storage как motor.bin 
 				
 				//Запуск прошивки
-				stm_fw_update(motor);
+				//stm_fw_update(motor);
 				
-				break;	
+				break;
+					
 			case INTERNET_STATE_FIX_CONNECTION:
 
 				// lteConnect();
 				break;
 			}
+			
 		} else {
 			
-	
 			if (exist_unsended_records()) {
 				ret = false;
 

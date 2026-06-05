@@ -402,7 +402,7 @@ bool download_firmware(const char* firmware_type) {
 			} else {
 			ESP_LOGE("OTA", "OTA esp update failed: %s", esp_err_to_name(ret));
 		}
-		return false;
+		return true;
 			
 	} else {
 		
