@@ -175,23 +175,43 @@ static void ft813_lvgl_flush_cb(lv_disp_drv_t *disp_drv, const lv_area_t *area, 
 static void ft813_touch_read_cb(lv_indev_drv_t *indev_drv, lv_indev_data_t *data) {
     static int16_t last_x = 0;
     static int16_t last_y = 0;
+    bool touched = true;
+    uint32_t XY = 0x80008000UL;
 
-    uint32_t XY = ft813_mem_read32(REG_TOUCH_SCREEN_XY);
-    uint16_t X = (uint16_t)(XY >> 16);
-    uint16_t Y = (uint16_t)(XY & 0xFFFF);
-
-    if (X == 0x8000 || Y == 0x8000 || X > 800 || Y > 480) {
-        data->state   = LV_INDEV_STATE_REL;
+    // ШАГ 1: Атомарно захватываем шину SPI, чтобы тяжелый построчный flush не мешал чтению
+    if (spi_device_acquire_bus(spi_handle, portMAX_DELAY) == ESP_OK) {
+        XY = ft813_mem_read32(REG_TOUCH_SCREEN_XY);
+        spi_device_release_bus(spi_handle); // Мгновенно освобождаем для графики
+    } else {
+        // Если шина занята, безопасно сообщаем LVGL, что изменений нет
+        data->state = LV_INDEV_STATE_REL;
         data->point.x = last_x;
         data->point.y = last_y;
+        return;
+    }
+
+    // ШАГ 2: Распаковываем координаты совместимого режима Newhaven
+    uint16_t Y = XY & 0xFFFF;
+    uint16_t X = (XY >> 16) & 0xFFFF;
+
+    // ШАГ 3: Жесткая проверка отпускания пальца
+    // Если регистр вернул 0x8000 или координаты вышли за физический экран 800х480
+    if (X == 0x8000 || Y == 0x8000 || X > 800 || Y > 480 || XY == 0) {
+        touched = false; 
+        // ВАЖНО: Не оставляем старые last_x/y активными, если тач отпущен, 
+        // чтобы LVGL зафиксировал событие RELEASE
+        data->state = LV_INDEV_STATE_REL; 
     } else {
+        // Палец на экране, сохраняем координаты
         last_x = (int16_t)X;
         last_y = (int16_t)Y;
-        data->state   = LV_INDEV_STATE_PR;
-        data->point.x = last_x;
-        data->point.y = last_y;
+        data->state = LV_INDEV_STATE_PR;
     }
+
+    data->point.x = last_x;
+    data->point.y = last_y;
 }
+
 
 
 // ============================================================
