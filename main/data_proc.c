@@ -593,6 +593,13 @@ void extract_registers_data(void) {
         any_changed = true;
     }
 
+    if (REG_CHANGED(16)) {
+		    dallas_key = aspep_packet.regs[16].value;
+    		dallas_received = true;
+	    //ESP_LOGI(LOG_TAG, "%s, dallas %08X", fw_name, (unsigned int)dallas_key);
+	    ESP_LOGI(LOG_TAG, "Dallas %08X", (unsigned int)dallas_key);
+
+	}
     // Обновляем ui_data только если что-то реально изменилось
     if (any_changed) {
         ui_data = temp;
