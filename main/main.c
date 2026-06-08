@@ -117,13 +117,13 @@ void app_main() {
 	ESP_LOGI(TAG, "START MAIN");
 	/*meowchine1 allowed log*/
 	esp_log_level_set("*", ESP_LOG_ERROR); // По умолчанию только ошибки
-	//esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG);
-	//esp_log_level_set("LTE", ESP_LOG_DEBUG);
-	//esp_log_level_set("HTTP", ESP_LOG_DEBUG);
+	esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG);
+	esp_log_level_set("LTE", ESP_LOG_DEBUG);
+	esp_log_level_set("HTTP", ESP_LOG_DEBUG);
 	esp_log_level_set("MAIN", ESP_LOG_DEBUG);
-	esp_log_level_set("DISP", ESP_LOG_DEBUG);
-	esp_log_level_set("FT813_LVGL", ESP_LOG_DEBUG);
-	esp_log_level_set("LVGL", ESP_LOG_DEBUG);
+	//esp_log_level_set("DISP", ESP_LOG_DEBUG);
+	//esp_log_level_set("FT813_LVGL", ESP_LOG_DEBUG);
+	//esp_log_level_set("LVGL", ESP_LOG_DEBUG);
 	//	esp_log_level_set("GATT", ESP_LOG_DEBUG);
 	/*dimerm logs*/
 	//	esp_log_level_set("ble_cent", ESP_LOG_DEBUG);
@@ -148,7 +148,7 @@ void app_main() {
 	//esp_log_level_set("tb_glue", ESP_LOG_DEBUG);
 	//esp_log_level_set("tb_screen", ESP_LOG_DEBUG);
 	//esp_log_level_set("tb_metadata", ESP_LOG_DEBUG);
-	//esp_log_level_set("net_http", ESP_LOG_DEBUG);
+	esp_log_level_set("net_http", ESP_LOG_DEBUG);
 	//esp_log_level_set("WalterModem", ESP_LOG_DEBUG);
 	esp_log_level_set("DAP", ESP_LOG_DEBUG);
 	esp_log_level_set("STM", ESP_LOG_DEBUG);
@@ -205,7 +205,7 @@ SemaphoreHandle_t xGuiSemaphore;
 static void guiTask(void *pvParameter) {
     (void)pvParameter;
     xGuiSemaphore = xSemaphoreCreateMutex();
-	ESP_LOGE(TAG, "guiTask started");  // ESP_LOGE виден всегда, уровень ERROR
+	ESP_LOGI(TAG, "guiTask started");  // ESP_LOGE виден всегда, уровень ERROR
     // 1. Инициализация ядра графического движка
     lv_init();
 
@@ -216,7 +216,7 @@ static void guiTask(void *pvParameter) {
        Вся остальная SRAM останется под Wi-Fi/BLE Coexist. */
    //ft813_lvgl_init();
     lv_disp_t *disp = ft813_lvgl_init();
-	ESP_LOGE(TAG, "disp=%p", disp);
+	ESP_LOGI(TAG, "disp=%p", disp);
 	if (disp == NULL) {
 	    ESP_LOGE(TAG, "DISPLAY REGISTRATION FAILED!");
 	}
@@ -239,12 +239,12 @@ static void guiTask(void *pvParameter) {
     esp_timer_handle_t periodic_timer;
     ESP_ERROR_CHECK(esp_timer_create(&periodic_timer_args, &periodic_timer));
     ESP_ERROR_CHECK(esp_timer_start_periodic(periodic_timer, LV_TICK_PERIOD_MS * 1000));
-	ESP_LOGE(TAG, "init done, starting ui_init");
+	ESP_LOGI(TAG, "init done, starting ui_init");
     // 4. ТОЧКА ВХОДА ДЛЯ ВАШЕГО ЕДИНОГО UI
     // Вызываем ui_init() напрямую. Ему не важно, какое железо инициализировалось выше.
     ui_init();
 	lv_obj_invalidate(lv_scr_act()); // принудительно пометить весь экран как грязный
-	ESP_LOGE(TAG, "ui_init done, entering loop");
+	ESP_LOGI(TAG, "ui_init done, entering loop");
 
     // 5. Бесконечный цикл обработки логики интерфейса
 	while (1) {
