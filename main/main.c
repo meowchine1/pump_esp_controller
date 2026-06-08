@@ -119,7 +119,7 @@ void app_main() {
 	esp_log_level_set("*", ESP_LOG_ERROR); // По умолчанию только ошибки
 	//esp_log_level_set("wifi_prph_coex", ESP_LOG_DEBUG);
 	//esp_log_level_set("LTE", ESP_LOG_DEBUG);
-	//esp_log_level_set("HTTP", ESP_LOG_DEBUG);
+	esp_log_level_set("HTTP", ESP_LOG_DEBUG);
 	esp_log_level_set("MAIN", ESP_LOG_DEBUG);
 	esp_log_level_set("DISP", ESP_LOG_DEBUG);
 	esp_log_level_set("FT813_LVGL", ESP_LOG_DEBUG);

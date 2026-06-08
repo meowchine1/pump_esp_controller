@@ -115,6 +115,15 @@ typedef enum{
 	motor
 } stm32_target_module_t;
 
+
+typedef enum{
+	crossboard,
+	motor_controller,
+	esp
+} firmware_type_t;
+
+const char* firmware_type_to_char(firmware_type_t firmware_type);
+
 /*
 typedef enum {
 	INTERNET_STATE_INIT = 0,

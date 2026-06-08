@@ -631,6 +631,68 @@ void DAP_CONFIG_TARGET(stm32_target_module_t target){
 	DAP_CONFIG_nRESET_PIN = -1;
 }
 
+
+/* fs structure example:
+/extfw/
+   cross/
+       2026_01_24.bin
+   motor/
+       2026_01_25.bin
+*/
+
+const char *get_firmwarename_from_flash(firmware_type_t firmware_type)
+{
+    static char found_name[64];
+
+    const char *dir_path = NULL;
+
+    switch (firmware_type)
+    {
+        case crossboard:
+            dir_path = MOUNT_BASE "/cross";
+            break;
+
+        case motor_controller:
+            dir_path = MOUNT_BASE "/motor";
+            break;
+
+        default:
+            ESP_LOGE(TAG, "Unknown target");
+            return NULL;
+    }
+
+    DIR *dir = opendir(dir_path);
+    if (!dir)
+    {
+        ESP_LOGW(TAG, "Firmware dir not found: %s", dir_path);
+        return NULL;
+    }
+
+    struct dirent *entry;
+
+    while ((entry = readdir(dir)) != NULL)
+    {
+        // пропускаем . и ..
+        if (strcmp(entry->d_name, ".") == 0 ||
+            strcmp(entry->d_name, "..") == 0)
+        {
+            continue;
+        }
+
+        // берём первый файл
+        snprintf(found_name,
+                 sizeof(found_name),
+                 "%s",
+                 entry->d_name);
+
+        closedir(dir);
+        return found_name;
+    }
+
+    closedir(dir);
+    return NULL; // папка пустая → это нормально
+}
+
 bool check_extfw_files(stm32_target_module_t target) {
     bool file_exists = false;
     const char *file_path = NULL;

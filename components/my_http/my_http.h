@@ -24,9 +24,13 @@ extern "C" {
 // void http_task(void *pvParameters);
 bool http_get_all_server_data(server_data_t *server_data);
 bool http_send_pump_telemetry(void);
-bool download_firmware(const char* firmware_type);
-bool esp_wifi_check_server_updates(bool *ota_state, char* firmware_type);
+bool download_firmware(firmware_type_t firmware_type);
+//bool esp_wifi_check_server_updates(bool *ota_state, const char* firmware_type);
 
+bool esp_wifi_check_server_updates(bool *ota_state,
+                                   firmware_type_t firmware_type,
+                                   char *firmwarename_from_server,
+                                   size_t firmwarename_size);
 #ifdef __cplusplus
 }
 #endif

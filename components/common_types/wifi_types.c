@@ -57,6 +57,23 @@ int decrypt_aes_ctr_base64(const char *b64_input, uint8_t *output,
 	return 0;
 }
 
+const char *firmware_type_to_char(firmware_type_t firmware_type)
+{
+    switch (firmware_type)
+    {
+        case crossboard:
+            return "crossboard";
+
+        case motor_controller:
+            return "mc";
+        case esp: 
+        	return "esp";
+
+        default:
+            return "unknown";
+    }
+}
+
 void get_http_pump_data(char *payload, size_t payload_size) {
 	// Формируем JSON-строку
 	snprintf(payload, payload_size,

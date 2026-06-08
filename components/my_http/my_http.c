@@ -316,54 +316,89 @@ bool http_send_pump_telemetry(void) {
 	return ret;
 }
 
-bool esp_wifi_check_server_updates(bool *ota_state, char* firmware_type) {
-	// char url[URL_BUF_LEN] = {0};
-	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_ORBIC, mac_value, firmware_type); //(char*)"esp");
+bool esp_wifi_check_server_updates(bool *ota_state,
+                                  firmware_type_t firmware_type,
+                                   char *firmwarename_from_server,
+                                   size_t firmwarename_size)
+{
+	const char *ch_firmw_type = firmware_type_to_char(firmware_type);
+    snprintf(url, URL_BUF_LEN,
+             GET_OTA_STATUS_ORBIC,
+             mac_value,
+             ch_firmw_type);
 
-	esp_http_client_config_t config = {
-		.url = url,
-		.method = HTTP_METHOD_GET,
-		.cert_pem = ca_pem_start,
-		.cert_len = ca_pem_end - ca_pem_start,
-		.timeout_ms = 8000,
-		.event_handler = _http_event_handler,
-	};
+    esp_http_client_config_t config = {
+        .url = url,
+        .method = HTTP_METHOD_GET,
+        .cert_pem = ca_pem_start,
+        .cert_len = ca_pem_end - ca_pem_start,
+        .timeout_ms = 8000,
+        .event_handler = _http_event_handler,
+    };
 
-	esp_http_client_handle_t own_server_client = esp_http_client_init(&config);
-	if (!own_server_client) {
-		ESP_LOGE(TAG, "Failed to init http own_server_client");
-		return false;
-	}
+    esp_http_client_handle_t own_server_client =
+            esp_http_client_init(&config);
 
-	esp_err_t err = esp_http_client_perform(own_server_client);
-	if (err == ESP_OK) {
-		ESP_LOGI(TAG, "Response: %s", response);
-	} else {
-		ESP_LOGE(TAG, "HTTP request failed: %s", esp_err_to_name(err));
-	}
+    if (!own_server_client) {
+        ESP_LOGE(TAG, "Failed to init http own_server_client");
+        return false;
+    }
 
-	cJSON *root = cJSON_Parse(response);
-	if (!root) {
-		return false;
-	}
+    esp_err_t err = esp_http_client_perform(own_server_client);
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "Response: %s", response);
+    } else {
+        ESP_LOGE(TAG, "HTTP request failed: %s",
+                 esp_err_to_name(err));
+        esp_http_client_cleanup(own_server_client);
+        return false;
+    }
 
-	cJSON *upd = cJSON_GetObjectItem(root, "updates");
-	if (!upd || !cJSON_IsBool(upd)) {
-		cJSON_Delete(root);
-		return false;
-	}
-	*ota_state = cJSON_IsTrue(upd);
-	cJSON_Delete(root);
-	return true;
+    esp_http_client_cleanup(own_server_client);
+
+    cJSON *root = cJSON_Parse(response);
+    if (!root) {
+        return false;
+    }
+
+    cJSON *updates = cJSON_GetObjectItem(root, "updates");
+    if (!updates || !cJSON_IsBool(updates)) {
+        cJSON_Delete(root);
+        return false;
+    }
+
+    *ota_state = cJSON_IsTrue(updates);
+
+    cJSON *firmwarename =
+            cJSON_GetObjectItem(root, "firmwarename");
+
+    if (firmwarename &&
+        cJSON_IsString(firmwarename) &&
+        firmwarename->valuestring)
+    {
+        strncpy(firmwarename_from_server,
+                firmwarename->valuestring,
+                firmwarename_size - 1);
+
+        firmwarename_from_server[firmwarename_size - 1] = '\0'; // если строка с сервера длиннее размера буффера
+    }
+    else
+    {
+        firmwarename_from_server[0] = '\0';
+    }
+
+    cJSON_Delete(root);
+    return true;
 }
-
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 
 
 
-bool download_firmware(const char* firmware_type) {
-	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value, firmware_type); //(char*)"esp");
+bool download_firmware(firmware_type_t firmware_type) {
+	
+	char ch_firmw_type = firmware_type_to_char(firmware_type);
+	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value, ch_firmw_type); //(char*)"esp");
 	ESP_LOGI("OTA", " url = %s", url);
 	ESP_LOGI("OTA", "Free heap before OTA: %d bytes",
 			 heap_caps_get_free_size(MALLOC_CAP_8BIT));
