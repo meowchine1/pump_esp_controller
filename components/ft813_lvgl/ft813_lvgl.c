@@ -196,8 +196,11 @@ static void ft813_touch_read_cb(lv_indev_drv_t *indev_drv, lv_indev_data_t *data
         last_x = (int16_t)X;
         last_y = (int16_t)Y;
         data->state   = LV_INDEV_STATE_PR;
-        data->point.x = last_x;
-        data->point.y = last_y;
+        //data->point.x = last_x;
+        //data->point.y = last_y;
+        // Для REG_ROTATE = 1 (180°):
+		data->point.x = 800 - 1 - last_x;
+		data->point.y = 480 - 1 - last_y;
     }
 }
 
@@ -322,6 +325,9 @@ lv_disp_t *ft813_lvgl_init(void) {
 
     // Запуск тактирования панели
     ft813_mem_write8(REG_PCLK, 2); 
+    
+    // Orientation
+    ft813_mem_write8(REG_ROTATE, 1); // 0=нормально, 1=180°
 
     // Подсветка
     ft813_mem_write8(REG_PWM_DUTY, 0x58);
