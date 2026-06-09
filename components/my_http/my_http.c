@@ -317,15 +317,15 @@ bool http_send_pump_telemetry(void) {
 }
 
 bool esp_wifi_check_server_updates(bool *ota_state,
-                                  firmware_type_t firmware_type,
+                                  const char* firmware_type,
                                    char *firmwarename_from_server,
                                    size_t firmwarename_size)
 {
-	const char *ch_firmw_type = firmware_type_to_char(firmware_type);
+	//const char *ch_firmw_type = firmware_type_to_char(firmware_type);
     snprintf(url, URL_BUF_LEN,
              GET_OTA_STATUS_ORBIC,
              mac_value,
-             ch_firmw_type);
+             firmware_type);
 
     esp_http_client_config_t config = {
         .url = url,
@@ -393,67 +393,67 @@ bool esp_wifi_check_server_updates(bool *ota_state,
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 
+extern const char *get_firmwarename_from_flash(firmware_type_t firmware_type);
 
-
-bool download_firmware(firmware_type_t firmware_type) {
+bool download_firmware(firmware_type_t type) {
 	
-	char ch_firmw_type = firmware_type_to_char(firmware_type);
-	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value, ch_firmw_type); //(char*)"esp");
+	const char *firmware_type = firmware_type_to_char(type);
+	 
+	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value, firmware_type); 
 	ESP_LOGI("OTA", " url = %s", url);
 	ESP_LOGI("OTA", "Free heap before OTA: %d bytes",
 			 heap_caps_get_free_size(MALLOC_CAP_8BIT));
 	ESP_LOGI("OTA", "Minimum free heap ever: %d bytes",
-			 heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT));
-
-	 
-
-	//esp_err_t ret = esp_https_ota(&ota_cfg);
-	//progress details
-	
-	if (strcmp(firmware_type, "esp") == 0){
-		
-		esp_http_client_config_t http_cfg = {
-		.url = url,
-		// BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
-	
-		//.timeout_ms = 8000,
-		//.method = HTTP_METHOD_GET,
+			 heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT)); 
+			 
+	esp_http_client_config_t http_cfg = {
+		.url = url, 
+		.method = HTTP_METHOD_GET,
 		.keep_alive_enable = true,
-		.cert_pem = ca_pem_start,
-		//.cert_len = ca_pem_end - ca_pem_start,
-		.timeout_ms = 8000};
-
-		esp_https_ota_config_t ota_cfg = {
-			.http_config = &http_cfg, .partial_http_download = true,
-			//.max_http_request_size = 4096
-	
+		.cert_pem = ca_pem_start, 
+		.timeout_ms = 8000
 		};
 		
+	if (strcmp(firmware_type, "esp") == 0){
+		
+		/*esp_http_client_config_t http_cfg = {
+		.url = url, 
+		.keep_alive_enable = true,
+		.cert_pem = ca_pem_start, 
+		.timeout_ms = 8000
+		};*/
+		esp_https_ota_config_t ota_cfg = {
+			.http_config = &http_cfg, 
+			.partial_http_download = true,
+			//.max_http_request_size = 4096
+		};
 		esp_err_t ret = ota_update_with_progress(&ota_cfg);
 	
 		if (ret == ESP_OK) {
 			ESP_LOGI("OTA", "OTA esp update successful, restarting...");
 			esp_restart();
+			return true;
 			} else {
 			ESP_LOGE("OTA", "OTA esp update failed: %s", esp_err_to_name(ret));
 		}
-		return true;
+		
+		return false;
 			
 	} else {
 		
+		if (strcmp(firmware_type, "crossboard") == 0 || strcmp(firmware_type, "mc") == 0){
+		
 		// spiffs or data partition
-		esp_http_client_config_t http_cfg = {
-		.url = url,
-		// BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
-		//.timeout_ms = 8000,
+		/*esp_http_client_config_t http_cfg = {
+		.url = url, 
 		.method = HTTP_METHOD_GET,
 		.keep_alive_enable = true,
-		.cert_pem = ca_pem_start,
-		//.cert_len = ca_pem_end - ca_pem_start,
+		.cert_pem = ca_pem_start, 
 		.timeout_ms = 8000
-		}; 
-		// download to partition
-		esp_err_t ret = download_file_to_partition(http_cfg);
+		};*/
+		  
+		esp_err_t ret = download_file_to_partition(http_cfg, type);
+		
 		if (ret == ESP_OK) {
 			ESP_LOGI("OTA", "%s OTA  update successful downloaded to the partition...", firmware_type);
 			return true;
@@ -462,10 +462,9 @@ bool download_firmware(firmware_type_t firmware_type) {
 		}
 		return false; 
 		
+	 	}
 	}
-	 
-	// ESP_LOGI(TAG, "Firmware downloaded OK");
-
+	  
 	return false;
 }
 

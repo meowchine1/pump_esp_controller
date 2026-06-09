@@ -505,7 +505,7 @@ bool lte_send_pump_telemetry(void) {
 }  
 
 bool lte_check_server_updates(bool *ota_state,
-                              firmware_type_t firmware_type,
+                              const char* firmware_type,
                               char *firmwarename_from_server,
                               size_t firmwarename_size)
 {
@@ -513,12 +513,12 @@ bool lte_check_server_updates(bool *ota_state,
     WalterModemRsp rsp;
     char ct_dummy = 0;
 
-	const char *ch_firmw_type = firmware_type_to_char(firmware_type);
+	//const char *ch_firmw_type = firmware_type_to_char(firmware_type);
 
     snprintf(url, URL_BUF_LEN,
              GET_OTA_STATUS_WALTER,
              mac_value,
-             ch_firmw_type);
+             firmware_type);
 
     int retries = 50;
 

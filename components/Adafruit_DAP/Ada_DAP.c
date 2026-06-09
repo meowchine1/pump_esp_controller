@@ -639,10 +639,10 @@ void DAP_CONFIG_TARGET(stm32_target_module_t target){
    motor/
        2026_01_25.bin
 */
-
+#include <dirent.h>
 const char *get_firmwarename_from_flash(firmware_type_t firmware_type)
 {
-    static char found_name[64];
+    static char found_name[256];
 
     const char *dir_path = NULL;
 
@@ -664,8 +664,20 @@ const char *get_firmwarename_from_flash(firmware_type_t firmware_type)
     DIR *dir = opendir(dir_path);
     if (!dir)
     {
-        ESP_LOGW(TAG, "Firmware dir not found: %s", dir_path);
-        return NULL;
+         ESP_LOGW(TAG, "Firmware dir not found: %s, creating...", dir_path);
+
+	    if (mkdir(dir_path, 0777) != 0)
+	    {
+	        ESP_LOGE(TAG, "Failed to create dir: %s", dir_path);
+	        return NULL;
+	    }
+	
+	    dir = opendir(dir_path);
+	    if (!dir)
+	    {
+	        ESP_LOGE(TAG, "Dir still not accessible: %s", dir_path);
+	        return NULL;
+	    }
     }
 
     struct dirent *entry;

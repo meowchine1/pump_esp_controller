@@ -28,7 +28,7 @@ bool download_firmware(firmware_type_t firmware_type);
 //bool esp_wifi_check_server_updates(bool *ota_state, const char* firmware_type);
 
 bool esp_wifi_check_server_updates(bool *ota_state,
-                                   firmware_type_t firmware_type,
+                                   const char* firmware_type,
                                    char *firmwarename_from_server,
                                    size_t firmwarename_size);
 #ifdef __cplusplus

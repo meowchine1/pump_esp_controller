@@ -4,12 +4,12 @@
 //#include "esp_ota_ops.h"
 #include "esp_timer.h"
 #include "../../main/ui/ui.h"
-#include "lvgl.h"
+#include "lvgl.h" 
 
 static const char *TAG = "OTA";
 
 EXT_RAM_BSS_ATTR uint8_t fw_buffer[4096];
-esp_err_t download_file_to_partition( esp_http_client_config_t http_config)
+esp_err_t download_file_to_partition( esp_http_client_config_t http_config, firmware_type_t type)
 {
     esp_err_t err;
 

@@ -944,6 +944,7 @@ typedef enum{
 extern const char *get_firmwarename_from_flash(firmware_type_t firmware_type);
 bool do_ota(firmware_type_t type)
 {
+	const char *ch_firmw_type = firmware_type_to_char(type);
     bool ota_state = false;
     int8_t timeout;
 
@@ -952,16 +953,16 @@ bool do_ota(firmware_type_t type)
     bool net_ok = false;
 
     if (walter_mode && lteConnected())
-    {// fix type
+    { 
         net_ok = lte_check_server_updates(&ota_state,
-                                          type,
+                                          ch_firmw_type,
                                           firmwarename_from_server,
                                           sizeof(firmwarename_from_server));
     }
     else if (wifi_connection())
-    {// fix type
+    { 
         net_ok = esp_wifi_check_server_updates(&ota_state,
-                                                type,
+                                                ch_firmw_type,
                                                 firmwarename_from_server,
                                                 sizeof(firmwarename_from_server));
     }
@@ -973,16 +974,20 @@ bool do_ota(firmware_type_t type)
 
     if (ota_state)
     {
-		// esp firmware updates automatically. crossboard and motor firmwares located in flash
+		// We install the ESP firmware automatically via the OTA utility. 
+		// We only download the motor and crossboard firmware to a flash drive. 
 		if ( type != esp){ 
 		 
 			 const char *firmwarename_on_flash = get_firmwarename_from_flash(type);
-			 if (strcmp(firmwarename_on_flash, firmwarename_from_server) != 0){ // проверка что во флеши код уже есть
-				return true; // firmware from server already exist можно устанавливать
+			 
+			 assert(firmwarename_on_flash);
+			 if (strcmp(firmwarename_on_flash, firmwarename_from_server) == 0){ // если файл с  тем же именем уже есть во флеш,
+			 // то не качаем файл заново
+				return true;
 			}
 		} 
         
-        ESP_LOGI(TAG, "Download %s firmware", type);
+        ESP_LOGI(TAG, "Download %s firmware", ch_firmw_type);
             if (walter_mode && !wifi_connected_flag)
             {
                 wifi_init_sta();
@@ -1001,11 +1006,11 @@ bool do_ota(firmware_type_t type)
                 return false;
             }
 
-            if (!download_firmware(type))
+            if (!download_firmware( type))
             {
                 ESP_LOGE(TAG,
                          "%s firmware downloading failed",
-                         type);
+                         ch_firmw_type);
                 return false;
             }
 
