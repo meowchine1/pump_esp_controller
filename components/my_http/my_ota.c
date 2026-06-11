@@ -4,13 +4,229 @@
 //#include "esp_ota_ops.h"
 #include "esp_timer.h"
 #include "../../main/ui/ui.h"
-#include "lvgl.h" 
+#include "lvgl.h"
 
+ 
 static const char *TAG = "OTA";
 
 EXT_RAM_BSS_ATTR uint8_t fw_buffer[4096];
-esp_err_t download_file_to_partition( esp_http_client_config_t http_config, firmware_type_t type)
+
+esp_err_t download_file_to_partition(
+    esp_http_client_config_t http_config,
+    firmware_type_t type)
 {
+    const char *dir_path = NULL;
+    const char *file_path = NULL;
+
+    switch (type)
+    {
+        case crossboard:
+            dir_path  = FIRMWARE_MOUNT_BASE "/cross";
+            file_path = FIRMWARE_MOUNT_BASE "/cross/cross.bin";
+            break;
+
+        case motor_controller:
+            dir_path  = FIRMWARE_MOUNT_BASE "/motor";
+            file_path = FIRMWARE_MOUNT_BASE "/motor/motor.bin";
+            break;
+
+        default:
+            ESP_LOGE("OTA", "Unknown firmware type");
+            return ESP_FAIL;
+    }
+
+    // --------------------------------------------------
+    // 1. Проверка / создание директории
+    // --------------------------------------------------
+    struct stat st;
+
+    if (stat(dir_path, &st) != 0)
+    {
+        if (mkdir(dir_path, 0777) != 0)
+        {
+            ESP_LOGE("OTA", "mkdir failed: %s", dir_path);
+            return ESP_FAIL;
+        }
+    }
+
+    // --------------------------------------------------
+    // 2. Удаляем старый файл (если есть)
+    // --------------------------------------------------
+    if (stat(file_path, &st) == 0)
+    {
+        ESP_LOGW("OTA", "Old firmware found, deleting: %s", file_path);
+
+        if (remove(file_path) != 0)
+        {
+            ESP_LOGE("OTA", "Failed to remove old firmware");
+            return ESP_FAIL;
+        }
+    }
+
+    // --------------------------------------------------
+    // 3. HTTP client init
+    // --------------------------------------------------
+    esp_http_client_handle_t client = esp_http_client_init(&http_config);
+
+    if (!client)
+    {
+        ESP_LOGE("OTA", "HTTP client init failed");
+        return ESP_FAIL;
+    }
+
+    esp_err_t err = esp_http_client_open(client, 0);
+
+    if (err != ESP_OK)
+    {
+        ESP_LOGE("OTA", "HTTP open failed: %s", esp_err_to_name(err));
+        esp_http_client_cleanup(client);
+        return err;
+    }
+
+    int total_size = esp_http_client_fetch_headers(client);
+
+    if (total_size <= 0)
+    {
+        ESP_LOGW("OTA", "Unknown content length");
+        esp_http_client_cleanup(client);
+        return ESP_FAIL;
+    }
+
+    ESP_LOGI("OTA", "Firmware size: %d KB", total_size / 1024);
+
+    // --------------------------------------------------
+    // 4. Открываем файл для записи
+    // --------------------------------------------------
+    FILE *f = fopen(file_path, "wb");
+
+    if (!f)
+    {
+        ESP_LOGE("OTA", "Failed to open file for write: %s", file_path);
+        esp_http_client_cleanup(client);
+        return ESP_FAIL;
+    }
+
+    // --------------------------------------------------
+    // 5. Download loop
+    // --------------------------------------------------
+    int offset = 0;
+    int last_pct = -1;
+    int64_t t_start = esp_timer_get_time();
+
+    while (1)
+    {
+        int read_bytes = esp_http_client_read(
+            client,
+            (char *)fw_buffer,
+            sizeof(fw_buffer));
+
+        if (read_bytes < 0)
+        {
+            ESP_LOGE("OTA", "HTTP read failed");
+            err = ESP_FAIL;
+            break;
+        }
+
+        if (read_bytes == 0)
+        {
+            err = ESP_OK;
+            break;
+        }
+
+        if (fwrite(fw_buffer, 1, read_bytes, f) != read_bytes)
+        {
+            ESP_LOGE("OTA", "File write failed");
+            err = ESP_FAIL;
+            break;
+        }
+
+        offset += read_bytes;
+
+        int pct = (total_size > 0)
+                    ? (offset * 100 / total_size)
+                    : -1;
+
+        if (pct != last_pct && pct % 5 == 0)
+        {
+            last_pct = pct;
+
+            float elapsed_s =
+                (esp_timer_get_time() - t_start) / 1e6f;
+
+            float speed_kbps =
+                (elapsed_s > 0)
+                ? (offset / 1024.0f / elapsed_s)
+                : 0;
+
+            int eta_s =
+                (speed_kbps > 0)
+                ? (int)((total_size - offset) / 1024.0f / speed_kbps)
+                : -1;
+
+            ESP_LOGI("OTA",
+                     "Progress: %3d%%  %6d/%d KB  %.1f KB/s ETA: %ds",
+                     pct,
+                     offset / 1024,
+                     total_size / 1024,
+                     speed_kbps,
+                     eta_s);
+        }
+    }
+
+    // --------------------------------------------------
+    // 6. Cleanup
+    // --------------------------------------------------
+    fclose(f);
+    esp_http_client_close(client);
+    esp_http_client_cleanup(client);
+
+    if (err == ESP_OK)
+    {
+        ESP_LOGI("OTA", "Download complete: %s (%d KB)",
+                 file_path,
+                 offset / 1024);
+    }
+    else
+    {
+        ESP_LOGE("OTA", "Download failed, removing partial file");
+        remove(file_path);
+    }
+
+    return err;
+}
+
+/*esp_err_t download_file_to_partition( esp_http_client_config_t http_config, firmware_type_t type)
+{
+	const char *dir_path = NULL;
+
+    switch (type)
+    {
+        case crossboard:
+            dir_path = FIRMWARE_MOUNT_BASE "/cross";
+            break;
+
+        case motor_controller:
+            dir_path = FIRMWARE_MOUNT_BASE "/motor";
+            break;
+
+        default:
+            ESP_LOGE("OTA", "Unknown firmware type");
+            return ESP_FAIL;
+    }
+    
+    
+    struct stat st;
+    if (stat(dir_path, &st) != 0)
+    {
+        if (mkdir(dir_path, 0777) != 0)
+        {
+            ESP_LOGE("OTA", "mkdir failed: %s", dir_path);
+            return ESP_FAIL;
+        }
+    }
+    
+    
+	
     esp_err_t err;
 
     const esp_partition_t* partition =
@@ -214,7 +430,7 @@ esp_err_t download_file_to_partition( esp_http_client_config_t http_config, firm
     }
 
     return err;
-}
+}*/
 
 // ── вызывается из вашего кода вместо esp_https_ota() ──────────────────────
 esp_err_t ota_update_with_progress(esp_https_ota_config_t *ota_cfg)

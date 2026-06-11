@@ -639,7 +639,71 @@ void DAP_CONFIG_TARGET(stm32_target_module_t target){
    motor/
        2026_01_25.bin
 */
+#define PARTITION_LABEL "extfw"
+
+static wl_handle_t g_extfw_wl_handle = WL_INVALID_HANDLE;
+static bool g_extfw_mounted = false;
+
+void extfw_unmount_fs(void)
+{
+    if (!g_extfw_mounted) {
+        return;
+    }
+
+    esp_vfs_fat_spiflash_unmount_rw_wl(MOUNT_BASE, g_extfw_wl_handle);
+
+    g_extfw_mounted = false;
+    g_extfw_wl_handle = WL_INVALID_HANDLE;
+
+    ESP_LOGI(TAG, "extfw unmounted");
+}
+
+bool extfw_mount_fs(void)
+{
+    if (g_extfw_mounted) {
+        ESP_LOGW(TAG, "extfw already mounted");
+        return true;
+    }
+
+    const esp_vfs_fat_mount_config_t mount_config = {
+        .max_files = 8,
+        .format_if_mount_failed = false,
+        .allocation_unit_size = CONFIG_WL_SECTOR_SIZE
+    };
+
+    esp_err_t err = esp_vfs_fat_spiflash_mount_rw_wl(
+        MOUNT_BASE,
+        PARTITION_LABEL,
+        &mount_config,
+        &g_extfw_wl_handle
+    );
+
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to mount extfw (0x%X)", err);
+        return false;
+    }
+
+    g_extfw_mounted = true;
+
+    ESP_LOGI(TAG, "extfw mounted successfully");
+
+    // Создаём директории, если их нет
+    struct stat st;
+
+    if (stat(MOUNT_BASE "/cross", &st) != 0) {
+        ESP_LOGI(TAG, "Creating /cross directory");
+        mkdir(MOUNT_BASE "/cross", 0775);
+    }
+
+    if (stat(MOUNT_BASE "/motor", &st) != 0) {
+        ESP_LOGI(TAG, "Creating /motor directory");
+        mkdir(MOUNT_BASE "/motor", 0775);
+    }
+
+    return true;
+}
 #include <dirent.h>
+ 
 const char *get_firmwarename_from_flash(firmware_type_t firmware_type)
 {
     static char found_name[256];
@@ -657,55 +721,68 @@ const char *get_firmwarename_from_flash(firmware_type_t firmware_type)
             break;
 
         default:
-            ESP_LOGE(TAG, "Unknown target");
             return NULL;
     }
 
     DIR *dir = opendir(dir_path);
     if (!dir)
-    {
-         ESP_LOGW(TAG, "Firmware dir not found: %s, creating...", dir_path);
-
-	    if (mkdir(dir_path, 0777) != 0)
-	    {
-	        ESP_LOGE(TAG, "Failed to create dir: %s", dir_path);
-	        return NULL;
-	    }
-	
-	    dir = opendir(dir_path);
-	    if (!dir)
-	    {
-	        ESP_LOGE(TAG, "Dir still not accessible: %s", dir_path);
-	        return NULL;
-	    }
-    }
+        return NULL;
 
     struct dirent *entry;
 
     while ((entry = readdir(dir)) != NULL)
     {
-        // пропускаем . и ..
-        if (strcmp(entry->d_name, ".") == 0 ||
-            strcmp(entry->d_name, "..") == 0)
-        {
+        if (entry->d_name[0] == '.')
             continue;
-        }
 
-        // берём первый файл
-        snprintf(found_name,
-                 sizeof(found_name),
-                 "%s",
-                 entry->d_name);
+        // важно: фильтр только прошивок
+        if (strstr(entry->d_name, ".bin") == NULL)
+            continue;
+
+        snprintf(found_name, sizeof(found_name),  "%s",entry->d_name);
 
         closedir(dir);
         return found_name;
     }
 
     closedir(dir);
-    return NULL; // папка пустая → это нормально
+    return NULL;
 }
 
-bool check_extfw_files(stm32_target_module_t target) {
+
+bool check_extfw_files(stm32_target_module_t target)
+{
+    const char *file_path = NULL;
+
+    switch (target)
+    {
+        case cross:
+            file_path = MOUNT_BASE "/cross/cross.bin";
+            break;
+
+        case motor:
+            file_path = MOUNT_BASE "/motor/motor.bin";
+            break;
+
+        default:
+            ESP_LOGE(TAG, "Unknown target file type");
+            return false;
+    }
+
+    struct stat st;
+
+    if (stat(file_path, &st) == 0)
+    {
+        ESP_LOGI(TAG, "File exists: %s (%ld bytes)", file_path, (long)st.st_size);
+        return true;
+    }
+
+    ESP_LOGW(TAG, "File not found: %s", file_path);
+    return false;
+}
+
+//зачем тут монтировка
+/*bool check_extfw_files(stm32_target_module_t target) {
     bool file_exists = false;
     const char *file_path = NULL;
 
@@ -748,7 +825,7 @@ bool check_extfw_files(stm32_target_module_t target) {
     }
     
     // 5. Освобождаем ресурсы и размонтируем раздел
-    esp_vfs_fat_spiflash_unmount_rw_wl(MOUNT_BASE, s_wl_handle);
+    //esp_vfs_fat_spiflash_unmount_rw_wl(MOUNT_BASE, s_wl_handle);
     
     return file_exists;
-}
+}*/

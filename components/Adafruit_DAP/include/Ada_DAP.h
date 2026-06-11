@@ -204,7 +204,7 @@ void DAP_CONFIG_TARGET(stm32_target_module_t target);
 uint8_t stm_fw_update(stm32_target_module_t target);
 void dap_clear_sticky(void);
 bool stm_connect_under_reset(void);
-
+bool extfw_mount_fs(void);
 
 #ifdef __cplusplus
 }

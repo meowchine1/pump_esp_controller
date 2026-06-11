@@ -981,8 +981,11 @@ bool do_ota(firmware_type_t type)
 			 const char *firmwarename_on_flash = get_firmwarename_from_flash(type);
 			 
 			 assert(firmwarename_on_flash);
+			 
+			 ESP_LOGI(TAG, "FMW NAME SERVER= %s FMW NAME FLASH=%s", firmwarename_from_server, firmwarename_on_flash);
 			 if (strcmp(firmwarename_on_flash, firmwarename_from_server) == 0){ // если файл с  тем же именем уже есть во флеш,
 			 // то не качаем файл заново
+			 	ESP_LOGI(TAG, "FRMW already on flash" );
 				return true;
 			}
 		} 

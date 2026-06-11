@@ -66,21 +66,85 @@ static uint32_t crc32_update(uint32_t crc, const uint8_t *data, uint32_t len) {
 /* ------------------------------------------------------------ */
 /*  Утилита: путь к .bin для таргета                            */
 /* ------------------------------------------------------------ */
-static const char *target_to_path(stm32_target_module_t target) {
+/*static const char *target_to_path(stm32_target_module_t target) {
     switch (target) {
         case cross: return MOUNT_BASE "/cross.bin";
         case motor: return MOUNT_BASE "/motor.bin";
         default:    return NULL;
     }
+}*/
+static const char *target_to_path(stm32_target_module_t target)
+{
+    switch (target)
+    {
+        case cross:
+            return MOUNT_BASE "/cross";
+
+        case motor:
+            return MOUNT_BASE "/motor";   // или "/mc" если так у тебя называется
+
+        default:
+            return NULL;
+    }
 }
 
-static const char *target_to_name(stm32_target_module_t target) {
+#include <dirent.h>
+static char found_name[256];
+static const char *target_to_name(stm32_target_module_t target)
+{
+    const char *dir_path = NULL;
+
+    switch (target)
+    {
+        case cross:
+            dir_path = MOUNT_BASE "/cross";
+            break;
+
+        case motor:
+            dir_path = MOUNT_BASE "/motor";
+            break;
+
+        default:
+            return "unknown";
+    }
+
+    DIR *dir = opendir(dir_path);
+    if (!dir)
+    {
+        return "unknown";
+    }
+
+    struct dirent *entry;
+
+    while ((entry = readdir(dir)) != NULL)
+    {
+        if (entry->d_name[0] == '.')
+            continue;
+
+        const char *ext = strrchr(entry->d_name, '.');
+        if (!ext || strcmp(ext, ".bin") != 0)
+            continue;
+
+        int len = snprintf(found_name,
+                           sizeof(found_name),
+                           "%s",
+                           entry->d_name);
+
+        closedir(dir);
+        return found_name;
+    }
+
+    closedir(dir);
+    return "unknown";
+}
+
+/*static const char *target_to_name(stm32_target_module_t target) {
     switch (target) {
         case cross: return "cross";
         case motor: return "motor";
         default:    return "unknown";
     }
-}
+}*/
 
 /* ------------------------------------------------------------ */
 /*  get_stm32_crc — прочитать весь флеш STM32 и посчитать CRC32 */

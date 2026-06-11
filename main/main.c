@@ -41,6 +41,8 @@
 
 #include "ft813_lvgl.h"
 
+
+#include "Ada_DAP.h" 
 /*********************
  *      DEFINES
  *********************/
@@ -187,6 +189,8 @@ void app_main() {
 	xTaskCreatePinnedToCore(mcp_transaction_task, "mcp_transaction_task", 3072,
 							NULL, 3, NULL, 1);
 	logger_init();
+	
+	extfw_mount_fs();
 
 
 }

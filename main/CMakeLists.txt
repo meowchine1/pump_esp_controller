@@ -27,6 +27,7 @@ set(requires
     Adafruit_DAP
     tb_metadata
     net_http
+    Adafruit_DAP
 )
 
 idf_build_get_property(target IDF_TARGET)

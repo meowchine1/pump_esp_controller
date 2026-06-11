@@ -64,6 +64,8 @@ extern uint32_t dallas_key;
 #define PUMP_DATA_LEN 256
 #define TELEMETRY_RECORD_SIZE 256
 
+#define FIRMWARE_MOUNT_BASE "/extfw"
+
 extern int16_t MaxPressure, MaxSpeed, MaxBatU, To, Tm, Tb;
 extern uint32_t TorqueNm;
 extern uint32_t TimeStamp;
