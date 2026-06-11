@@ -61,7 +61,7 @@ extern uint32_t compute_header_crc(uint32_t headerPtr);
 
 extern void logger_write();
 char fw_name[64] = {0};
-uint32_t dallas_key = 0xffff;
+uint32_t dallas_key = 0xffffffff;
 bool dallas_received = false;
 extern volatile bool wifi_connected_flag;
 extern volatile bool lte_connected_flag;
@@ -437,8 +437,8 @@ if (ui_data.button_state != prev_data.button_state) {
 void extract_fw_name_data(void) {
    // strncpy(fw_name, (char *)aspep_packet.regs[0].str, sizeof(fw_name) - 1);
    // fw_name[sizeof(fw_name) - 1] = '\0';  // гарантируем завершение
-    dallas_key = aspep_packet.regs[0].value;
-    dallas_received = true;
+    //dallas_key = aspep_packet.regs[0].value;
+    //dallas_received = true;
     //ESP_LOGI(LOG_TAG, "%s, dallas %08X", fw_name, (unsigned int)dallas_key);
     ESP_LOGI(LOG_TAG, "Dallas %08X", (unsigned int)dallas_key);
 }
@@ -585,13 +585,16 @@ void extract_registers_data(void) {
 
     if (REG_CHANGED(15)) {
         temp.unix_time = aspep_packet.regs[15].value;
-		ESP_LOGD(LOG_TAG, "Time string %s UTC %d", unix_time_str, temp.unix_time);
+		ESP_LOGD(LOG_TAG, "Time string %s UTC %lu", unix_time_str, temp.unix_time);
         if (format_time_mmddyyyy_hhmm_ampm(temp.unix_time, unix_time_str,
                                    sizeof(unix_time_str), true)) {
         time_update_flag = 1;
         }
         any_changed = true;
     }
+
+    dallas_key = aspep_packet.regs[16].value;
+
 
     // Обновляем ui_data только если что-то реально изменилось
     if (any_changed) {
@@ -968,8 +971,12 @@ bool format_time_mmddyyyy_hhmm_ampm(uint32_t unix_time, char *out,
 void utc_update(uint32_t UnixTime) {
 	if (UnixTime < 1700000000)
 		return;
-	if (abs((int)ui_data.unix_time - (int)UnixTime) > 3) {
+	uint32_t a = ui_data.unix_time;
+	uint32_t b = UnixTime;
+	uint32_t diff = (a > b) ? (a - b) : (b - a);
+	if (diff > 3) 	
+	{
 		send_command(MC_REG_UNIX_TIME, UnixTime);
-		ESP_LOGD(LOG_TAG, "Send UTC %d", UnixTime);
+		ESP_LOGD(LOG_TAG, "Send UTC %lu", UnixTime);
 	}
 }

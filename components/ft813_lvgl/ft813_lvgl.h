@@ -55,6 +55,9 @@ void ft813_init_hardware(void);
 #define REG_PCLK_POL     0x30206CUL
 #define REG_PCLK         0x302070UL
 
+//orientation
+#define REG_ROTATE   	 0x302058UL
+
 // GPIO
 #define REG_GPIO_DIR     0x302090UL
 #define REG_GPIO         0x302094UL

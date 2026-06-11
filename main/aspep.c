@@ -361,7 +361,7 @@ uint8_t decode_reg_values(void) {
                                    (aspep_packet.rx_data[ind + 2] << 16U) |
                                    (aspep_packet.rx_data[ind + 3] << 24U);
       ind = ind + 4;
-      ESP_LOGD(LOG_TAG, "REGID %d 32BIT %08X %d",
+      ESP_LOGD(LOG_TAG, "REGID %d 32BIT %08X %d !!! U32 as INT32 !!!",
                (int)aspep_packet.regs[i].id | MOTOR_ID,
                (unsigned int)aspep_packet.regs[i].value,
                (int)aspep_packet.regs[i].value);

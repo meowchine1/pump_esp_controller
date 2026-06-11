@@ -20,7 +20,10 @@
 static const char *TAG = "net_http";
 
 #define DEFAULT_TIMEOUT_MS  20000
-
+// CA cert — shared with my_http.c
+extern const char ca_pem_start[] asm("_binary_ca_pem_start");
+extern const char ca_pem_end[]   asm("_binary_ca_pem_end");
+ 
 // ---- mutex -----------------------------------------------------------------
 
 static SemaphoreHandle_t s_mutex = NULL;
@@ -87,9 +90,8 @@ static int wifi_perform(const net_http_req_t *req) {
         .event_handler  = wifi_event_cb,
         .user_data      = &resp,
         // TLS validation intentionally disabled (project policy).
-        .skip_cert_common_name_check = true,
-        .crt_bundle_attach           = NULL,
-        .cert_pem                    = NULL,
+        .cert_pem = ca_pem_start,          // Для всех вызовов используем
+    	.cert_len = ca_pem_end - ca_pem_start, 
     };
 
     esp_http_client_handle_t client = esp_http_client_init(&cfg);
