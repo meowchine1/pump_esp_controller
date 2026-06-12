@@ -48,7 +48,7 @@ static const char *TAG = "DAP";
 
 static uint8_t hid_buffer[DAP_CONFIG_PACKET_SIZE];
 
-bool check_extfw_files(stm32_target_module_t target);
+bool check_extfw_files(firmware_type_t target);
 
 bool ada_begin(int swclk, int swdio, int nreset){ //, ErrorHandler perr) {
 //  perror_exit = perr;
@@ -614,13 +614,13 @@ return DAP_TYPEID_STM32;
     return crc;
   }
 
-void DAP_CONFIG_TARGET(stm32_target_module_t target){
+void DAP_CONFIG_TARGET(firmware_type_t target){
 	switch(target){
-		case cross:
+		case crossboard:
 			DAP_CONFIG_SWCLK_PIN = cross_swclk;
 			DAP_CONFIG_SWDIO_PIN = cross_swdio;
 			break;
-		case motor:
+		case motor_controller:
 			DAP_CONFIG_SWCLK_PIN = motor_swclk;
 			DAP_CONFIG_SWDIO_PIN = motor_swdio;
 			break;
@@ -667,7 +667,7 @@ bool extfw_mount_fs(void)
 
     const esp_vfs_fat_mount_config_t mount_config = {
         .max_files = 8,
-        .format_if_mount_failed = false,
+        .format_if_mount_failed = true,
         .allocation_unit_size = CONFIG_WL_SECTOR_SIZE
     };
 
@@ -749,8 +749,11 @@ const char *get_firmwarename_from_flash(firmware_type_t firmware_type)
     return NULL;
 }
 
-
-bool check_extfw_files(stm32_target_module_t target)
+bool check_extfw_files(firmware_type_t target){
+	return get_firmwarename_from_flash(target) != NULL;
+	
+}
+/*bool check_extfw_files(stm32_target_module_t target)
 {
     const char *file_path = NULL;
 
@@ -765,7 +768,7 @@ bool check_extfw_files(stm32_target_module_t target)
             break;
 
         default:
-            ESP_LOGE(TAG, "Unknown target file type");
+            ESP_LOGE(TAG, "Unknown tartype");get file 
             return false;
     }
 
@@ -779,7 +782,7 @@ bool check_extfw_files(stm32_target_module_t target)
 
     ESP_LOGW(TAG, "File not found: %s", file_path);
     return false;
-}
+}*/
 
 //зачем тут монтировка
 /*bool check_extfw_files(stm32_target_module_t target) {

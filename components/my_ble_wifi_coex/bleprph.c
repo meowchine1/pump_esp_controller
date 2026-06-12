@@ -87,7 +87,7 @@ bool got_server_data = false;
 char actual_ssid[32] = "Verizon-RC400L-EA";
 char actual_pswd[64] = "44424f4f";
 extern TaskHandle_t internet_task_handle;
-extern uint8_t stm_fw_update(stm32_target_module_t target);
+extern uint8_t stm_fw_update(firmware_type_t target);
 
 extern bool walter_mode;
 
@@ -930,17 +930,7 @@ EXT_RAM_BSS_ATTR char pump_data[PUMP_DATA_LEN];
 extern esp_err_t logger_increase_send_record_index();
 extern bool exist_unsended_records(void);
 bool block_telemetry = false;
-
-
  
-/*
-
-typedef enum{
-	cross,
-	motor
-} stm32_target_module_t;
-*/
-
 extern const char *get_firmwarename_from_flash(firmware_type_t firmware_type);
 bool do_ota(firmware_type_t type)
 {
@@ -979,16 +969,16 @@ bool do_ota(firmware_type_t type)
 		if ( type != esp){ 
 		 
 			 const char *firmwarename_on_flash = get_firmwarename_from_flash(type);
-			 
-			 assert(firmwarename_on_flash);
-			 
+			  
+			 if (firmwarename_on_flash != NULL){
 			 ESP_LOGI(TAG, "FMW NAME SERVER= %s FMW NAME FLASH=%s", firmwarename_from_server, firmwarename_on_flash);
 			 if (strcmp(firmwarename_on_flash, firmwarename_from_server) == 0){ // если файл с  тем же именем уже есть во флеш,
 			 // то не качаем файл заново
 			 	ESP_LOGI(TAG, "FRMW already on flash" );
 				return true;
 			}
-		} 
+		  } 
+		}
         
         ESP_LOGI(TAG, "Download %s firmware", ch_firmw_type);
             if (walter_mode && !wifi_connected_flag)
@@ -1045,7 +1035,9 @@ void internet_task(void *args) {
 	}
 	
 	 //send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES); // test ota
-	// vTaskDelay(pdMS_TO_TICKS(2000));
+	 send_event_to_queue(INTERNET_STATE_CHECK_MOTOR_UPDATES);
+     send_event_to_queue(INTERNET_STATE_CHECK_CROSS_UPDATES);
+	 vTaskDelay(pdMS_TO_TICKS(2000));
 
 	while (1) {
 		if (xQueueReceive(internet_event_queue, &event, pdMS_TO_TICKS(100))) {
@@ -1097,7 +1089,7 @@ void internet_task(void *args) {
 				//Вывод в GetInfo отправки запроса
 				if (do_ota( crossboard )){
 					
-					stm_fw_update(cross);
+					stm_fw_update(crossboard);
 				} 
 				
 				break;
@@ -1105,7 +1097,7 @@ void internet_task(void *args) {
 				//Вывод в GetInfo отправки запроса
 				
 				if (do_ota(motor_controller)){
-					stm_fw_update(motor);
+					stm_fw_update(motor_controller);
 				} 
 				
 				break;

@@ -45,7 +45,7 @@ extern device_t target_device;          /* из Adafruit_DAP_STM32.c */
 static const char *TAG = "STM";
 
 extern uint32_t stm_program_start(uint32_t addr, uint32_t size);
-extern bool check_extfw_files(stm32_target_module_t target);
+extern bool check_extfw_files(firmware_type_t target);
 extern void dap_dump_option_bytes(const char *label);
 /* ------------------------------------------------------------ */
 /*  CRC32 — bitwise, IEEE 802.3 / zlib совместимый              */
@@ -73,14 +73,14 @@ static uint32_t crc32_update(uint32_t crc, const uint8_t *data, uint32_t len) {
         default:    return NULL;
     }
 }*/
-static const char *target_to_path(stm32_target_module_t target)
+static const char *target_to_path(firmware_type_t target)
 {
     switch (target)
     {
-        case cross:
+        case crossboard:
             return MOUNT_BASE "/cross";
 
-        case motor:
+        case motor_controller:
             return MOUNT_BASE "/motor";   // или "/mc" если так у тебя называется
 
         default:
@@ -90,17 +90,17 @@ static const char *target_to_path(stm32_target_module_t target)
 
 #include <dirent.h>
 static char found_name[256];
-static const char *target_to_name(stm32_target_module_t target)
+static const char *target_to_name(firmware_type_t target)
 {
     const char *dir_path = NULL;
 
     switch (target)
     {
-        case cross:
+        case crossboard:
             dir_path = MOUNT_BASE "/cross";
             break;
 
-        case motor:
+        case motor_controller:
             dir_path = MOUNT_BASE "/motor";
             break;
 
@@ -149,7 +149,7 @@ static const char *target_to_name(stm32_target_module_t target)
 /* ------------------------------------------------------------ */
 /*  get_stm32_crc — прочитать весь флеш STM32 и посчитать CRC32 */
 /* ------------------------------------------------------------ */
-uint32_t get_stm32_crc(stm32_target_module_t target) {
+uint32_t get_stm32_crc(firmware_type_t target) {
     DAP_CONFIG_TARGET(target);
 
     if (!ada_begin(DAP_CONFIG_SWCLK_PIN, DAP_CONFIG_SWDIO_PIN,
@@ -208,7 +208,7 @@ uint32_t get_stm32_crc(stm32_target_module_t target) {
 	    }
         if (n == 0) break;        
         if (!dap_read_block(addr, buf, n)) {
-            ESP_LOGE(TAG, "get_stm32_crc: read failed at 0x%08x",
+            ESP_LOGE(TAG, "s: read failed at 0x%08x",
                      (unsigned)addr);
             dap_clear_sticky();         
             ok = false;
@@ -333,7 +333,7 @@ void pin_test(void) {
 /*  stm_fw_update — основная процедура                          */
 /* ------------------------------------------------------------ */
 extern void test_motor_unlock(void);
-uint8_t stm_fw_update(stm32_target_module_t target) {
+uint8_t stm_fw_update(firmware_type_t target) {
     DAP_CONFIG_TARGET(target);
     ESP_LOGI(TAG, "stm_fw_update: target=%s, SWCLK=%d SWDIO=%d",
              target_to_name(target),
