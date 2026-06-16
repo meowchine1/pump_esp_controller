@@ -321,9 +321,22 @@ bool stm_select(uint32_t *found_id) {
     return true;
 }
 
-void stm_flash_unlock(void) {
+/*void stm_flash_unlock(void) {
 	dap_write_word(FLASH_KEYR, 0x45670123); // key 1
 	dap_write_word(FLASH_KEYR, 0xCDEF89AB); // key 2
+}*/
+
+#define FLASH_KEYR      0x40022008
+#define FLASH_OPTKEYR   0x4002200C
+
+void stm_flash_unlock(void) {
+    // 1. Разблокировка основного контроллера Flash
+    dap_write_word(FLASH_KEYR, 0x45670123); 
+    dap_write_word(FLASH_KEYR, 0xCDEF89AB); 
+    
+    // 2. Разблокировка конфигурационных байт (Option Bytes)
+    dap_write_word(FLASH_OPTKEYR, 0x08192A3B); 
+    dap_write_word(FLASH_OPTKEYR, 0x4C5D6E7F); 
 }
 
 void stm_flash_lock(void) {

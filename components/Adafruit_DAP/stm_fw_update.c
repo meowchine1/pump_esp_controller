@@ -93,11 +93,13 @@ uint32_t get_stm32_crc(stm32_target_module_t target) {
         ESP_LOGE(TAG, "get_stm32_crc: ada_begin failed");
         return 0;
     }
-    dap_connect();
-    dap_setup_clock(DAP_CONFIG_DEFAULT_CLOCK);
-    dap_transfer_configure(8, 1024, 1024);
-    if (!stm_connect_under_reset()) {
-        ESP_LOGE(TAG, "get_stm32_crc: stm_connect_under_reset failed");
+    if (!ada_targetConnect(DAP_CONFIG_DEFAULT_CLOCK)) {
+        ESP_LOGE(TAG, "get_stm32_crc: ada_targetConnect failed");
+        dap_disconnect();
+        return 0;
+    }
+    if (!stm_halt_at_reset_vector()) {
+        ESP_LOGE(TAG, "get_stm32_crc: stm_halt_at_reset_vector failed");
         dap_disconnect();
         return 0;
     }
@@ -268,7 +270,6 @@ void pin_test(void) {
 /* ------------------------------------------------------------ */
 /*  stm_fw_update — основная процедура                          */
 /* ------------------------------------------------------------ */
-extern void test_motor_unlock(void);
 uint8_t stm_fw_update(stm32_target_module_t target) {
     DAP_CONFIG_TARGET(target);
     ESP_LOGI(TAG, "stm_fw_update: target=%s, SWCLK=%d SWDIO=%d",
@@ -306,11 +307,11 @@ uint8_t stm_fw_update(stm32_target_module_t target) {
                        DAP_CONFIG_nRESET_PIN)) {
             ESP_LOGE(TAG, "ada_begin failed"); break;
         }
-        dap_connect();
-        dap_setup_clock(DAP_CONFIG_DEFAULT_CLOCK);
-        dap_transfer_configure(8, 1024, 1024);
-        if (!stm_connect_under_reset()) {
-            ESP_LOGE(TAG, "stm_connect_under_reset failed"); dap_disconnect(); break;
+        if (!ada_targetConnect(DAP_CONFIG_DEFAULT_CLOCK)) {
+            ESP_LOGE(TAG, "ada_targetConnect failed"); dap_disconnect(); break;
+        }
+        if (!stm_halt_at_reset_vector()) {
+            ESP_LOGE(TAG, "stm_halt_at_reset_vector failed"); dap_disconnect(); break;
         }
 
         uint32_t did = 0;
