@@ -58,6 +58,7 @@
 // #include "ui_events.h"
 
 #include "freertos/queue.h"
+#include "wifi_types.h"
 QueueHandle_t internet_event_queue;
 // #include "wifi_types.h"
 /*
@@ -930,10 +931,19 @@ EXT_RAM_BSS_ATTR char pump_data[PUMP_DATA_LEN];
 extern esp_err_t logger_increase_send_record_index();
 extern bool exist_unsended_records(void);
 bool block_telemetry = false;
- 
+
+ char * get_firmw_type_str(firmware_type_t firmware_type){
+	 switch(firmware_type){
+		 case crossboard: return "crossboard";
+		 case motor_controller: return "mc";
+		 case esp: return "esp";
+		 default: return "unknown";
+	 }
+ }
 extern const char *get_firmwarename_from_flash(firmware_type_t firmware_type);
-bool do_ota(firmware_type_t type)
-{
+
+bool do_ota(firmware_type_t type) {
+	ESP_LOGI(TAG, " check ota for %s firmware", get_firmw_type_str(type) );
 	const char *ch_firmw_type = firmware_type_to_char(type);
     bool ota_state = false;
     int8_t timeout;
@@ -961,25 +971,10 @@ bool do_ota(firmware_type_t type)
     {
         return false;
     }
-
+     
     if (ota_state)
     {
-		// We install the ESP firmware automatically via the OTA utility. 
-		// We only download the motor and crossboard firmware to a flash drive. 
-		if ( type != esp){ 
 		 
-			 const char *firmwarename_on_flash = get_firmwarename_from_flash(type);
-			  
-			 if (firmwarename_on_flash != NULL){
-			 ESP_LOGI(TAG, "FMW NAME SERVER= %s FMW NAME FLASH=%s", firmwarename_from_server, firmwarename_on_flash);
-			 if (strcmp(firmwarename_on_flash, firmwarename_from_server) == 0){ // если файл с  тем же именем уже есть во флеш,
-			 // то не качаем файл заново
-			 	ESP_LOGI(TAG, "FRMW already on flash" );
-				return true;
-			}
-		  } 
-		}
-        
         ESP_LOGI(TAG, "Download %s firmware", ch_firmw_type);
             if (walter_mode && !wifi_connected_flag)
             {
@@ -999,7 +994,7 @@ bool do_ota(firmware_type_t type)
                 return false;
             }
 
-            if (!download_firmware( type))
+            if (!download_firmware(type))
             {
                 ESP_LOGE(TAG,
                          "%s firmware downloading failed",
@@ -1009,7 +1004,7 @@ bool do_ota(firmware_type_t type)
 
             ESP_LOGI(TAG, "Finish OTA");
             return true;
-        } 
+       } 
 
     return false;
 }

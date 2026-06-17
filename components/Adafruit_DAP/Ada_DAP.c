@@ -702,73 +702,26 @@ bool extfw_mount_fs(void)
 
     return true;
 }
-#include <dirent.h>
  
-const char *get_firmwarename_from_flash(firmware_type_t firmware_type)
-{
-    static char found_name[256];
 
-    const char *dir_path = NULL;
+#include <errno.h>
 
-    switch (firmware_type)
-    {
-        case crossboard:
-            dir_path = MOUNT_BASE "/cross";
-            break;
-
-        case motor_controller:
-            dir_path = MOUNT_BASE "/motor";
-            break;
-
-        default:
-            return NULL;
-    }
-
-    DIR *dir = opendir(dir_path);
-    if (!dir)
-        return NULL;
-
-    struct dirent *entry;
-
-    while ((entry = readdir(dir)) != NULL)
-    {
-        if (entry->d_name[0] == '.')
-            continue;
-
-        // важно: фильтр только прошивок
-        if (strstr(entry->d_name, ".bin") == NULL)
-            continue;
-
-        snprintf(found_name, sizeof(found_name),  "%s",entry->d_name);
-
-        closedir(dir);
-        return found_name;
-    }
-
-    closedir(dir);
-    return NULL;
-}
-
-bool check_extfw_files(firmware_type_t target){
-	return get_firmwarename_from_flash(target) != NULL;
-	
-}
-/*bool check_extfw_files(stm32_target_module_t target)
+bool check_extfw_files(firmware_type_t target)
 {
     const char *file_path = NULL;
 
     switch (target)
     {
-        case cross:
+        case crossboard:
             file_path = MOUNT_BASE "/cross/cross.bin";
             break;
 
-        case motor:
+        case motor_controller:
             file_path = MOUNT_BASE "/motor/motor.bin";
             break;
 
         default:
-            ESP_LOGE(TAG, "Unknown tartype");get file 
+            ESP_LOGE(TAG, "Unknown target: %d", target);
             return false;
     }
 
@@ -776,13 +729,21 @@ bool check_extfw_files(firmware_type_t target){
 
     if (stat(file_path, &st) == 0)
     {
-        ESP_LOGI(TAG, "File exists: %s (%ld bytes)", file_path, (long)st.st_size);
+        ESP_LOGI(TAG,
+                 "File exists: %s (%ld bytes)",
+                 file_path,
+                 (long)st.st_size);
         return true;
     }
 
-    ESP_LOGW(TAG, "File not found: %s", file_path);
+    ESP_LOGW(TAG,
+             "File not found: %s, errno=%d (%s)",
+             file_path,
+             errno,
+             strerror(errno));
+
     return false;
-}*/
+}
 
 //зачем тут монтировка
 /*bool check_extfw_files(stm32_target_module_t target) {

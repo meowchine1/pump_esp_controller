@@ -88,7 +88,7 @@ static const char *target_to_path(firmware_type_t target)
     }
 }
 
-#include <dirent.h>
+/*#include <dirent.h>
 static char found_name[256];
 static const char *target_to_name(firmware_type_t target)
 {
@@ -105,13 +105,13 @@ static const char *target_to_name(firmware_type_t target)
             break;
 
         default:
-            return "unknown";
+            return "unknown_type";
     }
 
     DIR *dir = opendir(dir_path);
     if (!dir)
     {
-        return "unknown";
+        return "unknown_dir";
     }
 
     struct dirent *entry;
@@ -136,7 +136,7 @@ static const char *target_to_name(firmware_type_t target)
 
     closedir(dir);
     return "unknown";
-}
+}*/
 
 /*static const char *target_to_name(stm32_target_module_t target) {
     switch (target) {
@@ -227,7 +227,7 @@ uint32_t get_stm32_crc(firmware_type_t target) {
     if (!ok) return 0;
 
     ESP_LOGI(TAG, "STM32 (%s) flash CRC32 = 0x%08x  [%u KB, %lld ms]",
-             target_to_name(target), (unsigned)crc,
+             firmware_type_to_char(target), (unsigned)crc,
              (unsigned)(target_device.flash_size / 1024),
              (esp_timer_get_time() - t0) / 1000);
     return crc;
@@ -243,7 +243,8 @@ static bool load_fw_image(const char *file_path,
     *out_buf  = NULL;
     *out_size = 0;
 
-    const esp_vfs_fat_mount_config_t mount_config = {
+// монтируется при старте
+/*    const esp_vfs_fat_mount_config_t mount_config = {
         .max_files               = 1,
         .format_if_mount_failed  = false,
         .allocation_unit_size    = CONFIG_WL_SECTOR_SIZE,
@@ -255,7 +256,7 @@ static bool load_fw_image(const char *file_path,
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "load_fw: mount failed (0x%X)", err);
         return false;
-    }
+    }*/
 
     bool ok = false;
     do {
@@ -269,7 +270,7 @@ static bool load_fw_image(const char *file_path,
 
         uint8_t *buf = (uint8_t *)malloc(padded);
         if (!buf) {
-            ESP_LOGE(TAG, "load_fw: OOM for %u bytes", (unsigned)padded);
+            ESP_LOGE(TAG, "load_fw: OOM for %u bytes", (unsigned)padded);  // <!> got: load_fw: OOM for 0 bytes
             break;
         }
 
@@ -297,8 +298,8 @@ static bool load_fw_image(const char *file_path,
         *out_size = padded;
         ok = true;
     } while (0);
-
-    esp_vfs_fat_spiflash_unmount_rw_wl(MOUNT_BASE, wl);
+	// зачем размонтировывать?
+   // esp_vfs_fat_spiflash_unmount_rw_wl(MOUNT_BASE, wl);
     return ok;
 }
 
@@ -336,7 +337,7 @@ extern void test_motor_unlock(void);
 uint8_t stm_fw_update(firmware_type_t target) {
     DAP_CONFIG_TARGET(target);
     ESP_LOGI(TAG, "stm_fw_update: target=%s, SWCLK=%d SWDIO=%d",
-             target_to_name(target),
+             firmware_type_to_char(target),
              DAP_CONFIG_SWCLK_PIN, DAP_CONFIG_SWDIO_PIN);
 
     /* --- нет файла прошивки: только сообщаем текущий CRC --- */
@@ -344,7 +345,7 @@ uint8_t stm_fw_update(firmware_type_t target) {
         ESP_LOGE(TAG, "Target FW file absent");
         uint32_t crc = get_stm32_crc(target);
         ESP_LOGI(TAG, "Current STM32 (%s) firmware CRC32 = 0x%08x",
-                 target_to_name(target), (unsigned)crc);
+                 firmware_type_to_char(target), (unsigned)crc);
         return false;
     }
 
@@ -419,7 +420,7 @@ uint8_t stm_fw_update(firmware_type_t target) {
         }
 
         ESP_LOGI(TAG, "Programmed + verified %u KB in %lld ms (%s)",
-                 (unsigned)(fw_size / 1024), dur_ms, target_to_name(target));
+                 (unsigned)(fw_size / 1024), dur_ms, firmware_type_to_char(target));
         result = true;
     } while (0);
 

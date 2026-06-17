@@ -18,6 +18,7 @@
 #include "esp_spiffs.h"
 #include "logger.h"
 #include "mbedtls/sha256.h"
+#include "wifi_types.h"
 
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT BIT1
@@ -400,11 +401,7 @@ bool download_firmware(firmware_type_t type) {
 	const char *firmware_type = firmware_type_to_char(type);
 	 
 	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value, firmware_type); 
-	ESP_LOGI("OTA", " url = %s", url);
-	/*ESP_LOGI("OTA", "Free heap before OTA: %d bytes",
-			 heap_caps_get_free_size(MALLOC_CAP_8BIT));
-	ESP_LOGI("OTA", "Minimum free heap ever: %d bytes",
-			 heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT)); */
+	ESP_LOGI("OTA", " url = %s", url); 
 			 
 	esp_http_client_config_t http_cfg = {
 		.url = url, 
@@ -414,7 +411,8 @@ bool download_firmware(firmware_type_t type) {
 		.timeout_ms = 8000
 		};
 		
-	if (strcmp(firmware_type, "esp") == 0){ 
+	if (type == esp){
+	//if (strcmp(firmware_type, "esp") == 0){ 
 		
 		esp_https_ota_config_t ota_cfg = {
 			.http_config = &http_cfg, 
@@ -434,10 +432,10 @@ bool download_firmware(firmware_type_t type) {
 		return false;
 			
 	} else {
-		
-		if (strcmp(firmware_type, "crossboard") == 0 || strcmp(firmware_type, "mc") == 0){
+		if (type == crossboard  || type == motor_controller){
+		//if (strcmp(firmware_type, "crossboard") == 0 || strcmp(firmware_type, "mc") == 0){
 		  
-		esp_err_t ret = download_file_to_partition(http_cfg, type);
+		esp_err_t ret = download_file_to_partition(http_cfg, type );
 		
 		if (ret == ESP_OK) {
 			ESP_LOGI("OTA", "%s OTA  update successful downloaded to the partition...", firmware_type);

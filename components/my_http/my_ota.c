@@ -6,71 +6,88 @@
 #include "../../main/ui/ui.h"
 #include "lvgl.h"
 
+ #include <dirent.h>
  
 static const char *TAG = "OTA";
 
 EXT_RAM_BSS_ATTR uint8_t fw_buffer[4096];
 
-esp_err_t download_file_to_partition(
-    esp_http_client_config_t http_config,
-    firmware_type_t type)
+#define DIR_CROSS   "/cross"
+#define DIR_MOTOR   "/motor"
+
+
+static void test_filename(const char *name)
 {
-    const char *dir_path = NULL;
+    char path[256];
+
+    snprintf(path, sizeof(path), "/extfw/motor/%s", name);
+    ESP_LOGI(TAG,
+         "Testing: '%s' len=%u",
+         name,
+         (unsigned)strlen(name));
+
+    FILE *f = fopen(path, "wb");
+
+    if (!f)
+    {
+        ESP_LOGE(TAG,
+                 "%s -> FAIL errno=%d (%s)",
+                 name,
+                 errno,
+                 strerror(errno));
+    }
+    else
+    {
+        ESP_LOGI(TAG, "%s -> OK", name);
+        fclose(f);
+    }
+}
+
+esp_err_t download_file_to_partition( esp_http_client_config_t http_config, firmware_type_t type )
+{
+    const char *dir_path  = NULL;
     const char *file_path = NULL;
 
     switch (type)
     {
         case crossboard:
-            dir_path  = FIRMWARE_MOUNT_BASE "/cross";
-            file_path = FIRMWARE_MOUNT_BASE "/cross/cross.bin";
+            dir_path  = FIRMWARE_MOUNT_BASE DIR_CROSS;
+            file_path = FIRMWARE_MOUNT_BASE DIR_CROSS "/cross.bin";
             break;
 
         case motor_controller:
-            dir_path  = FIRMWARE_MOUNT_BASE "/motor";
-            file_path = FIRMWARE_MOUNT_BASE "/motor/motor.bin";
+            dir_path  = FIRMWARE_MOUNT_BASE DIR_MOTOR;
+            file_path = FIRMWARE_MOUNT_BASE DIR_MOTOR "/motor.bin";
             break;
 
         default:
-            ESP_LOGE("OTA", "Unknown firmware type");
+            ESP_LOGE(TAG, "Unknown firmware type");
             return ESP_FAIL;
     }
 
-    // --------------------------------------------------
-    // 1. Проверка / создание директории
-    // --------------------------------------------------
+    // Проверка / создание директории
     struct stat st;
 
-    if (stat(dir_path, &st) != 0)
+    if (stat(dir_path, &st) != 0 || !S_ISDIR(st.st_mode))
     {
         if (mkdir(dir_path, 0777) != 0)
         {
-            ESP_LOGE("OTA", "mkdir failed: %s", dir_path);
+            ESP_LOGE(TAG, "mkdir failed: %s", dir_path);
             return ESP_FAIL;
         }
     }
 
-    // --------------------------------------------------
-    // 2. Удаляем старый файл (если есть)
-    // --------------------------------------------------
-    if (stat(file_path, &st) == 0)
-    {
-        ESP_LOGW("OTA", "Old firmware found, deleting: %s", file_path);
+    // Удаляем старый файл (если существует)
+    remove(file_path);
 
-        if (remove(file_path) != 0)
-        {
-            ESP_LOGE("OTA", "Failed to remove old firmware");
-            return ESP_FAIL;
-        }
-    }
+    ESP_LOGI(TAG, "Saving file to: %s", file_path);
 
-    // --------------------------------------------------
-    // 3. HTTP client init
-    // --------------------------------------------------
+    // HTTP client init
     esp_http_client_handle_t client = esp_http_client_init(&http_config);
 
     if (!client)
     {
-        ESP_LOGE("OTA", "HTTP client init failed");
+        ESP_LOGE(TAG, "HTTP client init failed");
         return ESP_FAIL;
     }
 
@@ -78,7 +95,7 @@ esp_err_t download_file_to_partition(
 
     if (err != ESP_OK)
     {
-        ESP_LOGE("OTA", "HTTP open failed: %s", esp_err_to_name(err));
+        ESP_LOGE(TAG, "HTTP open failed: %s", esp_err_to_name(err));
         esp_http_client_cleanup(client);
         return err;
     }
@@ -87,28 +104,30 @@ esp_err_t download_file_to_partition(
 
     if (total_size <= 0)
     {
-        ESP_LOGW("OTA", "Unknown content length");
+        ESP_LOGW(TAG, "Unknown content length");
+        esp_http_client_close(client);
         esp_http_client_cleanup(client);
         return ESP_FAIL;
     }
 
-    ESP_LOGI("OTA", "Firmware size: %d KB", total_size / 1024);
+    ESP_LOGI(TAG, "Firmware size: %d KB", total_size / 1024);
 
-    // --------------------------------------------------
-    // 4. Открываем файл для записи
-    // --------------------------------------------------
     FILE *f = fopen(file_path, "wb");
 
     if (!f)
     {
-        ESP_LOGE("OTA", "Failed to open file for write: %s", file_path);
+        ESP_LOGE(TAG,
+                 "fopen failed: errno=%d (%s)",
+                 errno,
+                 strerror(errno));
+
+        ESP_LOGE(TAG, "file_path='%s'", file_path);
+
+        esp_http_client_close(client);
         esp_http_client_cleanup(client);
         return ESP_FAIL;
     }
 
-    // --------------------------------------------------
-    // 5. Download loop
-    // --------------------------------------------------
     int offset = 0;
     int last_pct = -1;
     int64_t t_start = esp_timer_get_time();
@@ -122,7 +141,7 @@ esp_err_t download_file_to_partition(
 
         if (read_bytes < 0)
         {
-            ESP_LOGE("OTA", "HTTP read failed");
+            ESP_LOGE(TAG, "HTTP read failed");
             err = ESP_FAIL;
             break;
         }
@@ -135,35 +154,33 @@ esp_err_t download_file_to_partition(
 
         if (fwrite(fw_buffer, 1, read_bytes, f) != read_bytes)
         {
-            ESP_LOGE("OTA", "File write failed");
+            ESP_LOGE(TAG, "File write failed");
             err = ESP_FAIL;
             break;
         }
 
         offset += read_bytes;
 
-        int pct = (total_size > 0)
-                    ? (offset * 100 / total_size)
-                    : -1;
+        int pct = offset * 100 / total_size;
 
         if (pct != last_pct && pct % 5 == 0)
         {
             last_pct = pct;
 
             float elapsed_s =
-                (esp_timer_get_time() - t_start) / 1e6f;
+                (esp_timer_get_time() - t_start) / 1000000.0f;
 
             float speed_kbps =
-                (elapsed_s > 0)
+                (elapsed_s > 0.0f)
                 ? (offset / 1024.0f / elapsed_s)
-                : 0;
+                : 0.0f;
 
             int eta_s =
-                (speed_kbps > 0)
+                (speed_kbps > 0.0f)
                 ? (int)((total_size - offset) / 1024.0f / speed_kbps)
                 : -1;
 
-            ESP_LOGI("OTA",
+            ESP_LOGI(TAG,
                      "Progress: %3d%%  %6d/%d KB  %.1f KB/s ETA: %ds",
                      pct,
                      offset / 1024,
@@ -173,22 +190,20 @@ esp_err_t download_file_to_partition(
         }
     }
 
-    // --------------------------------------------------
-    // 6. Cleanup
-    // --------------------------------------------------
     fclose(f);
     esp_http_client_close(client);
     esp_http_client_cleanup(client);
 
     if (err == ESP_OK)
     {
-        ESP_LOGI("OTA", "Download complete: %s (%d KB)",
+        ESP_LOGI(TAG,
+                 "Download complete: %s (%d KB)",
                  file_path,
                  offset / 1024);
     }
     else
     {
-        ESP_LOGE("OTA", "Download failed, removing partial file");
+        ESP_LOGE(TAG, "Download failed, removing partial file");
         remove(file_path);
     }
 
