@@ -78,10 +78,10 @@ static const char *target_to_path(firmware_type_t target)
     switch (target)
     {
         case crossboard:
-            return MOUNT_BASE "/cross";
+            return MOUNT_BASE "/cross/cross.bin";
 
         case motor_controller:
-            return MOUNT_BASE "/motor";   // или "/mc" если так у тебя называется
+            return MOUNT_BASE "/motor/motor.bin";   // или "/mc" если так у тебя называется
 
         default:
             return NULL;
@@ -270,7 +270,7 @@ static bool load_fw_image(const char *file_path,
 
         uint8_t *buf = (uint8_t *)malloc(padded);
         if (!buf) {
-            ESP_LOGE(TAG, "load_fw: OOM for %u bytes", (unsigned)padded);  // <!> got: load_fw: OOM for 0 bytes
+            ESP_LOGE(TAG, "load_fw: OOM for %u bytes  file_path= %s", (unsigned)padded, file_path);  // <!> got: load_fw: OOM for 0 bytes
             break;
         }
 
