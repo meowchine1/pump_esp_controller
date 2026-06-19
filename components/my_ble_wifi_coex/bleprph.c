@@ -58,6 +58,7 @@
 // #include "ui_events.h"
 
 #include "freertos/queue.h"
+#include "wifi_types.h"
 QueueHandle_t internet_event_queue;
 // #include "wifi_types.h"
 /*
@@ -82,12 +83,12 @@ You should define in sdkconfig this parameters:
 #define MAX_CLIENTS 3
 #define MAX_WIFI_APs 20
 bool got_server_data = false;
-//char actual_ssid[32] = "GTI - Guest";
-//char actual_pswd[64] = "Staffordguest";
-char actual_ssid[32] = "Verizon-RC400L-EA";
-char actual_pswd[64] = "44424f4f";
+char actual_ssid[32] = "GTI - Guest";
+char actual_pswd[64] = "Staffordguest";
+//char actual_ssid[32] = "Verizon-RC400L-EA";
+//char actual_pswd[64] = "44424f4f";
 extern TaskHandle_t internet_task_handle;
-extern uint8_t stm_fw_update(stm32_target_module_t target);
+extern uint8_t stm_fw_update(firmware_type_t target);
 
 extern bool walter_mode;
 
@@ -931,46 +932,81 @@ extern esp_err_t logger_increase_send_record_index();
 extern bool exist_unsended_records(void);
 bool block_telemetry = false;
 
- 
-bool do_ota(const char* type){
-	bool ota_state = false;
-	int8_t timeout; 
-	
-	if (walter_mode && lteConnected()) {
-		lte_check_server_updates(&ota_state, type);
-	} else if (wifi_connection()) {
-			esp_wifi_check_server_updates(&ota_state, type);
-	}
+ char * get_firmw_type_str(firmware_type_t firmware_type){
+	 switch(firmware_type){
+		 case crossboard: return "crossboard";
+		 case motor_controller: return "mc";
+		 case esp: return "esp";
+		 default: return "unknown";
+	 }
+ }
+extern const char *get_firmwarename_from_flash(firmware_type_t firmware_type);
 
-	if (ota_state) {
-		// ota_waiting = true;
-		ESP_LOGI(TAG, "Start %s OTA", type);
+bool do_ota(firmware_type_t type) {
+	ESP_LOGI(TAG, " check ota for %s firmware", get_firmw_type_str(type) );
+	const char *ch_firmw_type = firmware_type_to_char(type);
+    bool ota_state = false;
+    int8_t timeout;
 
-		if (walter_mode && !wifi_connected_flag) {
-			wifi_init_sta();
-			timeout = 100;
-			while (!wifi_connected_flag && timeout-- > 0) {
-				vTaskDelay(pdMS_TO_TICKS(500));
-			}
-		}
+    char firmwarename_from_server[50] = {0};
 
-		if (!wifi_connected_flag) {
-			ESP_LOGE(TAG, "Wifi init failed");
-			// ota_state = false;
-		} else {
-			if (!download_firmware(type)) {
-				ESP_LOGE(TAG, "%s firmware downloading failed",  type);
-				return false;
-			} else {
-				ESP_LOGI(TAG, "Finish OTA");
-				return true;
-			}
-		}
-	}
+    bool net_ok = false;
 
-	ota_state = false;
-	// ota_waiting = false; 
-  	return false;
+    if (walter_mode && lteConnected())
+    { 
+        net_ok = lte_check_server_updates(&ota_state,
+                                          ch_firmw_type,
+                                          firmwarename_from_server,
+                                          sizeof(firmwarename_from_server));
+    }
+    else if (wifi_connection())
+    { 
+        net_ok = esp_wifi_check_server_updates(&ota_state,
+                                                ch_firmw_type,
+                                                firmwarename_from_server,
+                                                sizeof(firmwarename_from_server));
+    }
+
+    if (!net_ok)
+    {
+        return false;
+    }
+     
+    if (ota_state)
+    {
+		 
+        ESP_LOGI(TAG, "Download %s firmware", ch_firmw_type);
+            if (walter_mode && !wifi_connected_flag)
+            {
+                wifi_init_sta();
+
+                timeout = 100;
+
+                while (!wifi_connected_flag && timeout-- > 0)
+                {
+                    vTaskDelay(pdMS_TO_TICKS(500));
+                }
+            }
+
+            if (!wifi_connected_flag)
+            {
+                ESP_LOGE(TAG, "WiFi init failed");
+                return false;
+            }
+
+            if (!download_firmware(type))
+            {
+                ESP_LOGE(TAG,
+                         "%s firmware downloading failed",
+                         ch_firmw_type);
+                return false;
+            }
+
+            ESP_LOGI(TAG, "Finish OTA");
+            return true;
+       } 
+
+    return false;
 }
 
 void internet_task(void *args) {
@@ -994,7 +1030,9 @@ void internet_task(void *args) {
 	}
 	
 	 //send_event_to_queue(INTERNET_STATE_CHECK_SERVER_UPDATES); // test ota
-	// vTaskDelay(pdMS_TO_TICKS(2000));
+	 send_event_to_queue(INTERNET_STATE_CHECK_MOTOR_UPDATES);
+     send_event_to_queue(INTERNET_STATE_CHECK_CROSS_UPDATES);
+	 vTaskDelay(pdMS_TO_TICKS(2000));
 
 	while (1) {
 		if (xQueueReceive(internet_event_queue, &event, pdMS_TO_TICKS(100))) {
@@ -1039,144 +1077,23 @@ void internet_task(void *args) {
 				// check_server_updates_flag = false;
 				ESP_LOGI(TAG, "btnUpdFWesp_pressed");
 				
-				do_ota("esp");
-				
-				/*if (walter_mode && lteConnected()) {
-					lte_check_server_updates(&ota_state, "esp");
-				} else if (wifi_connection()) {
-					esp_wifi_check_server_updates(&ota_state, "esp");
-				}
-
-				if (ota_state) {
-					// ota_waiting = true;
-					ESP_LOGI(TAG, "Start esp OTA");
-
-					if (walter_mode && !wifi_connected_flag) {
-						wifi_init_sta();
-						timeout = 100;
-						while (!wifi_connected_flag && timeout-- > 0) {
-							vTaskDelay(pdMS_TO_TICKS(500));
-						}
-					}
-
-					if (!wifi_connected_flag) {
-						ESP_LOGE(TAG, "Wifi init failed");
-						// ota_state = false;
-
-					} else {
-						if (!download_firmware("esp")) {
-							ESP_LOGE(TAG,
-									 "Esp firmware downloading to spiffs failed");
-						} else {
-							ESP_LOGI(TAG, "Finish OTA");
-						}
-					}
-
-					ota_state = false;
-					// ota_waiting = false;*/
-				//}
-				
+				do_ota( esp ); 
 				break;
 				
 			case INTERNET_STATE_CHECK_CROSS_UPDATES:
 				//Вывод в GetInfo отправки запроса
-				if (do_ota("crossboard")){
+				if (do_ota( crossboard )){
 					
-					stm_fw_update(cross);
-				}
-				
-				/*if (walter_mode && lteConnected()) {
-					lte_check_server_updates(&ota_state, "crossboard");
-				} else if (wifi_connection()) {
-					esp_wifi_check_server_updates(&ota_state, "crossboard");
-				}
-
-				if (ota_state) {
-					// ota_waiting = true;
-					ESP_LOGI(TAG, "Start crossboard OTA");
-
-					if (walter_mode && !wifi_connected_flag) {
-						wifi_init_sta();
-						timeout = 100;
-						while (!wifi_connected_flag && timeout-- > 0) {
-							vTaskDelay(pdMS_TO_TICKS(500));
-						}
-					}
-
-					if (!wifi_connected_flag) {
-						ESP_LOGE(TAG, "Wifi init failed");
-						// ota_state = false;
-
-					} else {
-						if (!download_firmware("crossboard")) {
-							ESP_LOGE(TAG,
-									 "Crossboard firmware downloading failed");
-						} else {
-							ESP_LOGI(TAG, "Finish OTA");
-						}
-					}
-
-					ota_state = false;
-					// ota_waiting = false;
-				}*/
-			
-				//Закачка файла по WiFi
-				
-				//Сохранение файла в разделе storage как cross.bin 
-				
-				//Запуск прошивки
-				
-				//stm_fw_update(cross);
+					stm_fw_update(crossboard);
+				} 
 				
 				break;
 			case INTERNET_STATE_CHECK_MOTOR_UPDATES:
 				//Вывод в GetInfo отправки запроса
 				
-				if (do_ota("mc")){
-					stm_fw_update(motor);
-				}
-				
-				/*if (walter_mode && lteConnected()) {
-					lte_check_server_updates(&ota_state, "mc");
-				} else if (wifi_connection()) {
-					esp_wifi_check_server_updates(&ota_state, "mc");
-				}
-
-				if (ota_state) {
-					// ota_waiting = true;
-					ESP_LOGI(TAG, "Start mc OTA");
-
-					if (walter_mode && !wifi_connected_flag) {
-						wifi_init_sta();
-						timeout = 100;
-						while (!wifi_connected_flag && timeout-- > 0) {
-							vTaskDelay(pdMS_TO_TICKS(500));
-						}
-					}
-
-					if (!wifi_connected_flag) {
-						ESP_LOGE(TAG, "Wifi init failed");
-						// ota_state = false;
-
-					} else {
-						if (!download_firmware("mc")) {
-							ESP_LOGE(TAG,
-									 "Mc firmware downloading failed");
-						} else {
-							ESP_LOGI(TAG, "Finish OTA");
-						}
-					}
-
-					ota_state = false;
-					// ota_waiting = false;
-				}
-			*/
-				//Закачка файла по WiFi
-				
-				//Сохранение файла в разделе storage как motor.bin 
-				
-				//Запуск прошивки
-				//stm_fw_update(motor);
+				if (do_ota(motor_controller)){
+					stm_fw_update(motor_controller);
+				} 
 				
 				break;
 					

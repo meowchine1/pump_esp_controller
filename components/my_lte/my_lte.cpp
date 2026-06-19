@@ -502,71 +502,123 @@ bool lte_send_pump_telemetry(void) {
 
 	delete rsp;
 	return true;
-}
-// #define GET_OTA_STATUS_WALTER "/api?mac=%s&type=OTA&firmware_type=%s"
-bool lte_check_server_updates(bool *ota_state, char* firmware_type) {
+}  
 
-	bool ret = false;
-	WalterModemRsp rsp;
-	char ct_dummy = 0; // content type буфер на 1 байт
+bool lte_check_server_updates(bool *ota_state,
+                              const char* firmware_type,
+                              char *firmwarename_from_server,
+                              size_t firmwarename_size)
+{
+    bool ret = false;
+    WalterModemRsp rsp;
+    char ct_dummy = 0;
 
-	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_WALTER, mac_value, firmware_type);// (char*)"esp");
+	//const char *ch_firmw_type = firmware_type_to_char(firmware_type);
 
-	int retries = 50; // ждем до 5 секунд
-	while (retries-- > 0) {
-		if (modem.httpQuery(PYTHON_SERVER_PROFILE, url,
-							WALTER_MODEM_HTTP_QUERY_CMD_GET,  &ct_dummy, 1,
-							nullptr, &rsp)) {
-			// команда принята
-			break;
-		} else if (rsp.result == WALTER_MODEM_STATE_BUSY) {
-			// модем занят — ждем
-			vTaskDelay(pdMS_TO_TICKS(100));
-		} else {
-			ESP_LOGE(TAG, "CHECK_OTA_UPDATES HTTP-query failed %d", rsp.result);
-			return false;
-		}
-	}
+    snprintf(url, URL_BUF_LEN,
+             GET_OTA_STATUS_WALTER,
+             mac_value,
+             firmware_type);
 
-	int attempts = 50;
-	//memset(respBuf, 0, sizeof(respBuf));
-	while (attempts--) {
-		if (modem.httpDidRing(PYTHON_SERVER_PROFILE, (uint8_t *)respBuf, RESP_BUF_LEN, &rsp)) {
+    int retries = 50;
 
-			ESP_LOGI(TAG, "HTTP status: %d", rsp.data.httpResponse.httpStatus);
+    while (retries-- > 0)
+    {
+        if (modem.httpQuery(PYTHON_SERVER_PROFILE,
+                            url,
+                            WALTER_MODEM_HTTP_QUERY_CMD_GET,
+                            &ct_dummy,
+                            1,
+                            nullptr,
+                            &rsp))
+        {
+            break;
+        }
+        else if (rsp.result == WALTER_MODEM_STATE_BUSY)
+        {
+            vTaskDelay(pdMS_TO_TICKS(100));
+        }
+        else
+        {
+            ESP_LOGE(TAG,
+                     "CHECK_OTA_UPDATES HTTP-query failed %d",
+                     rsp.result);
+            return false;
+        }
+    }
 
-			size_t len =
-				strnlen((char *)respBuf, RESP_BUF_LEN);
-			if (len < RESP_BUF_LEN) {
-				respBuf[len] = '\0';
-			} else {
-				respBuf[RESP_BUF_LEN - 1] = '\0';
-			}
+    int attempts = 50;
 
-			ESP_LOGI(TAG, "Response: %s", respBuf);
+    while (attempts--)
+    {
+        if (modem.httpDidRing(PYTHON_SERVER_PROFILE,
+                              (uint8_t *)respBuf,
+                              RESP_BUF_LEN,
+                              &rsp))
+        {
+            ESP_LOGI(TAG,
+                     "HTTP status: %d",
+                     rsp.data.httpResponse.httpStatus);
 
-			cJSON *root = cJSON_Parse(respBuf);
-			if (!root) {
-				ESP_LOGE(TAG, "JSON parse failed");
-				break;
-			}
+            size_t len = strnlen((char *)respBuf, RESP_BUF_LEN);
 
-			cJSON *need_update = cJSON_GetObjectItem(root, "updates");
-			if (!need_update || !cJSON_IsBool(need_update)) {
-				ESP_LOGE(TAG, "No 'updates' field in JSON");
-				cJSON_Delete(root);
-				break;
-			}
+            if (len >= RESP_BUF_LEN)
+            {
+                respBuf[RESP_BUF_LEN - 1] = '\0';
+            }
+            else
+            {
+                respBuf[len] = '\0';
+            }
 
-			*ota_state = cJSON_IsTrue(need_update) ? true : false;
-			ret = true;
-			cJSON_Delete(root);
-			break;
-		}
+            ESP_LOGI(TAG, "Response: %s", respBuf);
 
-		vTaskDelay(pdMS_TO_TICKS(100));
-	}
-	return ret;
+            cJSON *root = cJSON_Parse(respBuf);
+            if (!root)
+            {
+                ESP_LOGE(TAG, "JSON parse failed");
+                break;
+            }
+
+            cJSON *updates = cJSON_GetObjectItem(root, "updates");
+            if (!updates || !cJSON_IsBool(updates))
+            {
+                ESP_LOGE(TAG, "No 'updates' field in JSON");
+                cJSON_Delete(root);
+                break;
+            }
+
+            *ota_state = cJSON_IsTrue(updates);
+
+            cJSON *firmwarename =
+                cJSON_GetObjectItem(root, "firmwarename");
+
+            if (firmwarename &&
+                cJSON_IsString(firmwarename) &&
+                firmwarename->valuestring)
+            {
+                snprintf(firmwarename_from_server,
+                         firmwarename_size,
+                         "%s",
+                         firmwarename->valuestring);
+            }
+            else
+            {
+                if (firmwarename_from_server && firmwarename_size > 0)
+                {
+                    firmwarename_from_server[0] = '\0';
+                }
+            }
+
+            ret = true;
+            cJSON_Delete(root);
+            break;
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+
+    return ret;
 }
 
 extern "C" bool lte_init() {

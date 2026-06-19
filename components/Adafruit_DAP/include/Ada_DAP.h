@@ -200,8 +200,8 @@ void dap_set_target(uint8_t target);
 void dap_set_clock(uint32_t clock);
 
 uint32_t add(const void *d, uint32_t len);
-void DAP_CONFIG_TARGET(stm32_target_module_t target);
-uint8_t stm_fw_update(stm32_target_module_t target);
+void DAP_CONFIG_TARGET(firmware_type_t target);
+uint8_t stm_fw_update(firmware_type_t target);
 void dap_clear_sticky(void);
 bool stm_halt_at_reset_vector(void);
 
@@ -218,6 +218,8 @@ stm_chip_state_t stm_diagnose(stm32_target_module_t target);
 bool stm_reset_to_factory(stm32_target_module_t target);
 void test_reset_to_factory(void);
 
+bool stm_connect_under_reset(void);
+bool extfw_mount_fs(void);
 
 #ifdef __cplusplus
 }

@@ -64,6 +64,8 @@ extern uint32_t dallas_key;
 #define PUMP_DATA_LEN 256
 #define TELEMETRY_RECORD_SIZE 256
 
+#define FIRMWARE_MOUNT_BASE "/extfw"
+
 extern int16_t MaxPressure, MaxSpeed, MaxBatU, To, Tm, Tb;
 extern uint32_t TorqueNm;
 extern uint32_t TimeStamp;
@@ -114,6 +116,15 @@ typedef enum{
 	cross,
 	motor
 } stm32_target_module_t;
+
+
+typedef enum{
+	crossboard,
+	motor_controller,
+	esp
+} firmware_type_t;
+
+const char* firmware_type_to_char(firmware_type_t firmware_type);
 
 /*
 typedef enum {

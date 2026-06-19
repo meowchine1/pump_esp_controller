@@ -45,7 +45,7 @@ extern device_t target_device;          /* из Adafruit_DAP_STM32.c */
 static const char *TAG = "STM";
 
 extern uint32_t stm_program_start(uint32_t addr, uint32_t size);
-extern bool check_extfw_files(stm32_target_module_t target);
+extern bool check_extfw_files(firmware_type_t target);
 extern void dap_dump_option_bytes(const char *label);
 /* ------------------------------------------------------------ */
 /*  CRC32 — bitwise, IEEE 802.3 / zlib совместимый              */
@@ -66,26 +66,90 @@ static uint32_t crc32_update(uint32_t crc, const uint8_t *data, uint32_t len) {
 /* ------------------------------------------------------------ */
 /*  Утилита: путь к .bin для таргета                            */
 /* ------------------------------------------------------------ */
-static const char *target_to_path(stm32_target_module_t target) {
+/*static const char *target_to_path(stm32_target_module_t target) {
     switch (target) {
         case cross: return MOUNT_BASE "/cross.bin";
         case motor: return MOUNT_BASE "/motor.bin";
         default:    return NULL;
     }
+}*/
+static const char *target_to_path(firmware_type_t target)
+{
+    switch (target)
+    {
+        case crossboard:
+            return MOUNT_BASE "/cross/cross.bin";
+
+        case motor_controller:
+            return MOUNT_BASE "/motor/motor.bin";   // или "/mc" если так у тебя называется
+
+        default:
+            return NULL;
+    }
 }
 
-static const char *target_to_name(stm32_target_module_t target) {
+/*#include <dirent.h>
+static char found_name[256];
+static const char *target_to_name(firmware_type_t target)
+{
+    const char *dir_path = NULL;
+
+    switch (target)
+    {
+        case crossboard:
+            dir_path = MOUNT_BASE "/cross";
+            break;
+
+        case motor_controller:
+            dir_path = MOUNT_BASE "/motor";
+            break;
+
+        default:
+            return "unknown_type";
+    }
+
+    DIR *dir = opendir(dir_path);
+    if (!dir)
+    {
+        return "unknown_dir";
+    }
+
+    struct dirent *entry;
+
+    while ((entry = readdir(dir)) != NULL)
+    {
+        if (entry->d_name[0] == '.')
+            continue;
+
+        const char *ext = strrchr(entry->d_name, '.');
+        if (!ext || strcmp(ext, ".bin") != 0)
+            continue;
+
+        int len = snprintf(found_name,
+                           sizeof(found_name),
+                           "%s",
+                           entry->d_name);
+
+        closedir(dir);
+        return found_name;
+    }
+
+    closedir(dir);
+    return "unknown";
+}*/
+
+/*static const char *target_to_name(stm32_target_module_t target) {
     switch (target) {
         case cross: return "cross";
         case motor: return "motor";
         default:    return "unknown";
     }
-}
+}*/
 
 /* ------------------------------------------------------------ */
 /*  get_stm32_crc — прочитать весь флеш STM32 и посчитать CRC32 */
 /* ------------------------------------------------------------ */
-uint32_t get_stm32_crc(stm32_target_module_t target) {
+uint32_t get_stm32_crc(firmware_type_t target) {
     DAP_CONFIG_TARGET(target);
 
     if (!ada_begin(DAP_CONFIG_SWCLK_PIN, DAP_CONFIG_SWDIO_PIN,
@@ -146,7 +210,7 @@ uint32_t get_stm32_crc(stm32_target_module_t target) {
 	    }
         if (n == 0) break;        
         if (!dap_read_block(addr, buf, n)) {
-            ESP_LOGE(TAG, "get_stm32_crc: read failed at 0x%08x",
+            ESP_LOGE(TAG, "s: read failed at 0x%08x",
                      (unsigned)addr);
             dap_clear_sticky();         
             ok = false;
@@ -165,7 +229,7 @@ uint32_t get_stm32_crc(stm32_target_module_t target) {
     if (!ok) return 0;
 
     ESP_LOGI(TAG, "STM32 (%s) flash CRC32 = 0x%08x  [%u KB, %lld ms]",
-             target_to_name(target), (unsigned)crc,
+             firmware_type_to_char(target), (unsigned)crc,
              (unsigned)(target_device.flash_size / 1024),
              (esp_timer_get_time() - t0) / 1000);
     return crc;
@@ -181,7 +245,8 @@ static bool load_fw_image(const char *file_path,
     *out_buf  = NULL;
     *out_size = 0;
 
-    const esp_vfs_fat_mount_config_t mount_config = {
+// монтируется при старте
+/*    const esp_vfs_fat_mount_config_t mount_config = {
         .max_files               = 1,
         .format_if_mount_failed  = false,
         .allocation_unit_size    = CONFIG_WL_SECTOR_SIZE,
@@ -193,7 +258,7 @@ static bool load_fw_image(const char *file_path,
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "load_fw: mount failed (0x%X)", err);
         return false;
-    }
+    }*/
 
     bool ok = false;
     do {
@@ -207,7 +272,7 @@ static bool load_fw_image(const char *file_path,
 
         uint8_t *buf = (uint8_t *)malloc(padded);
         if (!buf) {
-            ESP_LOGE(TAG, "load_fw: OOM for %u bytes", (unsigned)padded);
+            ESP_LOGE(TAG, "load_fw: OOM for %u bytes  file_path= %s", (unsigned)padded, file_path);  // <!> got: load_fw: OOM for 0 bytes
             break;
         }
 
@@ -235,8 +300,8 @@ static bool load_fw_image(const char *file_path,
         *out_size = padded;
         ok = true;
     } while (0);
-
-    esp_vfs_fat_spiflash_unmount_rw_wl(MOUNT_BASE, wl);
+	// зачем размонтировывать?
+   // esp_vfs_fat_spiflash_unmount_rw_wl(MOUNT_BASE, wl);
     return ok;
 }
 
@@ -270,10 +335,11 @@ void pin_test(void) {
 /* ------------------------------------------------------------ */
 /*  stm_fw_update — основная процедура                          */
 /* ------------------------------------------------------------ */
-uint8_t stm_fw_update(stm32_target_module_t target) {
+extern void test_motor_unlock(void);
+uint8_t stm_fw_update(firmware_type_t target) {
     DAP_CONFIG_TARGET(target);
     ESP_LOGI(TAG, "stm_fw_update: target=%s, SWCLK=%d SWDIO=%d",
-             target_to_name(target),
+             firmware_type_to_char(target),
              DAP_CONFIG_SWCLK_PIN, DAP_CONFIG_SWDIO_PIN);
 
     /* --- нет файла прошивки: только сообщаем текущий CRC --- */
@@ -281,7 +347,7 @@ uint8_t stm_fw_update(stm32_target_module_t target) {
         ESP_LOGE(TAG, "Target FW file absent");
         uint32_t crc = get_stm32_crc(target);
         ESP_LOGI(TAG, "Current STM32 (%s) firmware CRC32 = 0x%08x",
-                 target_to_name(target), (unsigned)crc);
+                 firmware_type_to_char(target), (unsigned)crc);
         return false;
     }
 
@@ -363,7 +429,7 @@ uint8_t stm_fw_update(stm32_target_module_t target) {
         }
 
         ESP_LOGI(TAG, "Programmed + verified %u KB in %lld ms (%s)",
-                 (unsigned)(fw_size / 1024), dur_ms, target_to_name(target));
+                 (unsigned)(fw_size / 1024), dur_ms, firmware_type_to_char(target));
         result = true;
     } while (0);
 

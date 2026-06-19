@@ -48,7 +48,7 @@ static const char *TAG = "DAP";
 
 static uint8_t hid_buffer[DAP_CONFIG_PACKET_SIZE];
 
-bool check_extfw_files(stm32_target_module_t target);
+bool check_extfw_files(firmware_type_t target);
 
 bool ada_begin(int swclk, int swdio, int nreset){ //, ErrorHandler perr) {
 //  perror_exit = perr;
@@ -614,13 +614,13 @@ return DAP_TYPEID_STM32;
     return crc;
   }
 
-void DAP_CONFIG_TARGET(stm32_target_module_t target){
+void DAP_CONFIG_TARGET(firmware_type_t target){
 	switch(target){
-		case cross:
+		case crossboard:
 			DAP_CONFIG_SWCLK_PIN = cross_swclk;
 			DAP_CONFIG_SWDIO_PIN = cross_swdio;
 			break;
-		case motor:
+		case motor_controller:
 			DAP_CONFIG_SWCLK_PIN = motor_swclk;
 			DAP_CONFIG_SWDIO_PIN = motor_swdio;
 			break;
@@ -631,7 +631,122 @@ void DAP_CONFIG_TARGET(stm32_target_module_t target){
 	DAP_CONFIG_nRESET_PIN = -1;
 }
 
-bool check_extfw_files(stm32_target_module_t target) {
+
+/* fs structure example:
+/extfw/
+   cross/
+       2026_01_24.bin
+   motor/
+       2026_01_25.bin
+*/
+#define PARTITION_LABEL "extfw"
+
+static wl_handle_t g_extfw_wl_handle = WL_INVALID_HANDLE;
+static bool g_extfw_mounted = false;
+
+void extfw_unmount_fs(void)
+{
+    if (!g_extfw_mounted) {
+        return;
+    }
+
+    esp_vfs_fat_spiflash_unmount_rw_wl(MOUNT_BASE, g_extfw_wl_handle);
+
+    g_extfw_mounted = false;
+    g_extfw_wl_handle = WL_INVALID_HANDLE;
+
+    ESP_LOGI(TAG, "extfw unmounted");
+}
+
+bool extfw_mount_fs(void)
+{
+    if (g_extfw_mounted) {
+        ESP_LOGW(TAG, "extfw already mounted");
+        return true;
+    }
+
+    const esp_vfs_fat_mount_config_t mount_config = {
+        .max_files = 8,
+        .format_if_mount_failed = true,
+        .allocation_unit_size = CONFIG_WL_SECTOR_SIZE
+    };
+
+    esp_err_t err = esp_vfs_fat_spiflash_mount_rw_wl(
+        MOUNT_BASE,
+        PARTITION_LABEL,
+        &mount_config,
+        &g_extfw_wl_handle
+    );
+
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to mount extfw (0x%X)", err);
+        return false;
+    }
+
+    g_extfw_mounted = true;
+
+    ESP_LOGI(TAG, "extfw mounted successfully");
+
+    // Создаём директории, если их нет
+    struct stat st;
+
+    if (stat(MOUNT_BASE "/cross", &st) != 0) {
+        ESP_LOGI(TAG, "Creating /cross directory");
+        mkdir(MOUNT_BASE "/cross", 0775);
+    }
+
+    if (stat(MOUNT_BASE "/motor", &st) != 0) {
+        ESP_LOGI(TAG, "Creating /motor directory");
+        mkdir(MOUNT_BASE "/motor", 0775);
+    }
+
+    return true;
+}
+ 
+
+#include <errno.h>
+
+bool check_extfw_files(firmware_type_t target)
+{
+    const char *file_path = NULL;
+
+    switch (target)
+    {
+        case crossboard:
+            file_path = MOUNT_BASE "/cross/cross.bin";
+            break;
+
+        case motor_controller:
+            file_path = MOUNT_BASE "/motor/motor.bin";
+            break;
+
+        default:
+            ESP_LOGE(TAG, "Unknown target: %d", target);
+            return false;
+    }
+
+    struct stat st;
+
+    if (stat(file_path, &st) == 0)
+    {
+        ESP_LOGI(TAG,
+                 "File exists: %s (%ld bytes)",
+                 file_path,
+                 (long)st.st_size);
+        return true;
+    }
+
+    ESP_LOGW(TAG,
+             "File not found: %s, errno=%d (%s)",
+             file_path,
+             errno,
+             strerror(errno));
+
+    return false;
+}
+
+//зачем тут монтировка
+/*bool check_extfw_files(stm32_target_module_t target) {
     bool file_exists = false;
     const char *file_path = NULL;
 
@@ -674,7 +789,7 @@ bool check_extfw_files(stm32_target_module_t target) {
     }
     
     // 5. Освобождаем ресурсы и размонтируем раздел
-    esp_vfs_fat_spiflash_unmount_rw_wl(MOUNT_BASE, s_wl_handle);
+    //esp_vfs_fat_spiflash_unmount_rw_wl(MOUNT_BASE, s_wl_handle);
     
     return file_exists;
-}
+}*/

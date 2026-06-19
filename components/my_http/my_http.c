@@ -18,6 +18,7 @@
 #include "esp_spiffs.h"
 #include "logger.h"
 #include "mbedtls/sha256.h"
+#include "wifi_types.h"
 
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT BIT1
@@ -316,109 +317,126 @@ bool http_send_pump_telemetry(void) {
 	return ret;
 }
 
-bool esp_wifi_check_server_updates(bool *ota_state, char* firmware_type) {
-	// char url[URL_BUF_LEN] = {0};
-	snprintf(url, URL_BUF_LEN, GET_OTA_STATUS_ORBIC, mac_value, firmware_type); //(char*)"esp");
+bool esp_wifi_check_server_updates(bool *ota_state,
+                                  const char* firmware_type,
+                                   char *firmwarename_from_server,
+                                   size_t firmwarename_size)
+{
+	//const char *ch_firmw_type = firmware_type_to_char(firmware_type);
+    snprintf(url, URL_BUF_LEN,
+             GET_OTA_STATUS_ORBIC,
+             mac_value,
+             firmware_type);
 
-	esp_http_client_config_t config = {
-		.url = url,
-		.method = HTTP_METHOD_GET,
-		.cert_pem = ca_pem_start,
-		.cert_len = ca_pem_end - ca_pem_start,
-		.timeout_ms = 8000,
-		.event_handler = _http_event_handler,
-	};
+    esp_http_client_config_t config = {
+        .url = url,
+        .method = HTTP_METHOD_GET,
+        .cert_pem = ca_pem_start,
+        .cert_len = ca_pem_end - ca_pem_start,
+        .timeout_ms = 8000,
+        .event_handler = _http_event_handler,
+    };
 
-	esp_http_client_handle_t own_server_client = esp_http_client_init(&config);
-	if (!own_server_client) {
-		ESP_LOGE(TAG, "Failed to init http own_server_client");
-		return false;
-	}
+    esp_http_client_handle_t own_server_client =
+            esp_http_client_init(&config);
 
-	esp_err_t err = esp_http_client_perform(own_server_client);
-	if (err == ESP_OK) {
-		ESP_LOGI(TAG, "Response: %s", response);
-	} else {
-		ESP_LOGE(TAG, "HTTP request failed: %s", esp_err_to_name(err));
-	}
+    if (!own_server_client) {
+        ESP_LOGE(TAG, "Failed to init http own_server_client");
+        return false;
+    }
 
-	cJSON *root = cJSON_Parse(response);
-	if (!root) {
-		return false;
-	}
+    esp_err_t err = esp_http_client_perform(own_server_client);
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "Response: %s", response);
+    } else {
+        ESP_LOGE(TAG, "HTTP request failed: %s",
+                 esp_err_to_name(err));
+        esp_http_client_cleanup(own_server_client);
+        return false;
+    }
 
-	cJSON *upd = cJSON_GetObjectItem(root, "updates");
-	if (!upd || !cJSON_IsBool(upd)) {
-		cJSON_Delete(root);
-		return false;
-	}
-	*ota_state = cJSON_IsTrue(upd);
-	cJSON_Delete(root);
-	return true;
+    esp_http_client_cleanup(own_server_client);
+
+    cJSON *root = cJSON_Parse(response);
+    if (!root) {
+        return false;
+    }
+
+    cJSON *updates = cJSON_GetObjectItem(root, "updates");
+    if (!updates || !cJSON_IsBool(updates)) {
+        cJSON_Delete(root);
+        return false;
+    }
+
+    *ota_state = cJSON_IsTrue(updates);
+
+    cJSON *firmwarename =
+            cJSON_GetObjectItem(root, "firmwarename");
+
+    if (firmwarename &&
+        cJSON_IsString(firmwarename) &&
+        firmwarename->valuestring)
+    {
+        strncpy(firmwarename_from_server,
+                firmwarename->valuestring,
+                firmwarename_size - 1);
+
+        firmwarename_from_server[firmwarename_size - 1] = '\0'; // если строка с сервера длиннее размера буффера
+    }
+    else
+    {
+        firmwarename_from_server[0] = '\0';
+    }
+
+    cJSON_Delete(root);
+    return true;
 }
-
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 
+extern const char *get_firmwarename_from_flash(firmware_type_t firmware_type);
 
-
-bool download_firmware(const char* firmware_type) {
-	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value, firmware_type); //(char*)"esp");
-	ESP_LOGI("OTA", " url = %s", url);
-	ESP_LOGI("OTA", "Free heap before OTA: %d bytes",
-			 heap_caps_get_free_size(MALLOC_CAP_8BIT));
-	ESP_LOGI("OTA", "Minimum free heap ever: %d bytes",
-			 heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT));
-
+bool download_firmware(firmware_type_t type) {
+	
+	const char *firmware_type = firmware_type_to_char(type);
 	 
-
-	//esp_err_t ret = esp_https_ota(&ota_cfg);
-	//progress details
-	
-	if (strcmp(firmware_type, "esp") == 0){
-		
-		esp_http_client_config_t http_cfg = {
-		.url = url,
-		// BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
-	
-		//.timeout_ms = 8000,
-		//.method = HTTP_METHOD_GET,
+	snprintf(url, URL_BUF_LEN, DOWNLOAD_FIRMWARE_ORBIC, mac_value, firmware_type); 
+	ESP_LOGI("OTA", " url = %s", url); 
+			 
+	esp_http_client_config_t http_cfg = {
+		.url = url, 
+		.method = HTTP_METHOD_GET,
 		.keep_alive_enable = true,
-		.cert_pem = ca_pem_start,
-		//.cert_len = ca_pem_end - ca_pem_start,
-		.timeout_ms = 8000};
-
-		esp_https_ota_config_t ota_cfg = {
-			.http_config = &http_cfg, .partial_http_download = true,
-			//.max_http_request_size = 4096
-	
+		.cert_pem = ca_pem_start, 
+		.timeout_ms = 8000
 		};
 		
+	if (type == esp){
+	//if (strcmp(firmware_type, "esp") == 0){ 
+		
+		esp_https_ota_config_t ota_cfg = {
+			.http_config = &http_cfg, 
+			.partial_http_download = true,
+			//.max_http_request_size = 4096
+		};
 		esp_err_t ret = ota_update_with_progress(&ota_cfg);
 	
 		if (ret == ESP_OK) {
 			ESP_LOGI("OTA", "OTA esp update successful, restarting...");
 			esp_restart();
+			return true;
 			} else {
 			ESP_LOGE("OTA", "OTA esp update failed: %s", esp_err_to_name(ret));
 		}
-		return true;
+		
+		return false;
 			
 	} else {
+		if (type == crossboard  || type == motor_controller){
+		//if (strcmp(firmware_type, "crossboard") == 0 || strcmp(firmware_type, "mc") == 0){
+		  
+		esp_err_t ret = download_file_to_partition(http_cfg, type );
 		
-		// spiffs or data partition
-		esp_http_client_config_t http_cfg = {
-		.url = url,
-		// BASE_URL_NOT_HTTPS DOWNLOAD_FIRMWARE,
-		//.timeout_ms = 8000,
-		.method = HTTP_METHOD_GET,
-		.keep_alive_enable = true,
-		.cert_pem = ca_pem_start,
-		//.cert_len = ca_pem_end - ca_pem_start,
-		.timeout_ms = 8000
-		}; 
-		// download to partition
-		esp_err_t ret = download_file_to_partition(http_cfg);
 		if (ret == ESP_OK) {
 			ESP_LOGI("OTA", "%s OTA  update successful downloaded to the partition...", firmware_type);
 			return true;
@@ -427,10 +445,11 @@ bool download_firmware(const char* firmware_type) {
 		}
 		return false; 
 		
+	 	} else {
+			 ESP_LOGE("OTA", "Invalid firmwaretype %s", firmware_type);
+		 }
 	}
-	 
-	// ESP_LOGI(TAG, "Firmware downloaded OK");
-
+	  
 	return false;
 }
 
