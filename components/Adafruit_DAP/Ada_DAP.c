@@ -336,7 +336,7 @@ uint32_t dap_read_reg(uint8_t reg) {
   buf[3] = reg | DAP_TRANSFER_RnW;
   dbg_dap_cmd(buf, sizeof(buf), 4);
 
-  if (1 != buf[0] || DAP_TRANSFER_OK != buf[1]) {
+  /*if (1 != buf[0] || DAP_TRANSFER_OK != buf[1]) {
     // error_exit("invalid response while reading the register 0x%02x (count =
     // %d, value = %d)",
     //    reg, buf[0], buf[1]);
@@ -349,7 +349,7 @@ uint32_t dap_read_reg(uint8_t reg) {
     printf("%d", buf[1]);
 //    perror_exit(")");
     printf(")");
-  }
+  }*/
 
   return ((uint32_t)buf[5] << 24) | ((uint32_t)buf[4] << 16) |
          ((uint32_t)buf[3] << 8) | (uint32_t)buf[2];
@@ -369,7 +369,7 @@ bool dap_write_reg(uint8_t reg, uint32_t data) {
   buf[7] = (data >> 24) & 0xff;
   dbg_dap_cmd(buf, sizeof(buf), 8);
 
-  if (1 != buf[0] || DAP_TRANSFER_OK != buf[1]) {
+  /*if (1 != buf[0] || DAP_TRANSFER_OK != buf[1]) {
     printf("invalid response writing to reg ");
     printf("%x", reg); // , HEX);
 
@@ -379,7 +379,7 @@ bool dap_write_reg(uint8_t reg, uint32_t data) {
     printf("%d", buf[1]);
 //    perror_exit(")");
     printf(")");
-  }
+  }*/
   return true;
 }
 

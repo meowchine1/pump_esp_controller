@@ -54,6 +54,8 @@ void dap_clock_test(int delay);
 void dap_setup_clock(int cycles);
 void dap_swd_configure(uint8_t *req, uint8_t *resp);
 void delay(uint32_t millis);
+void dap_dump_option_bytes(const char *label);
+
 #ifdef __cplusplus
 }
 #endif

@@ -300,6 +300,13 @@ uint8_t stm_fw_update(stm32_target_module_t target) {
     ESP_LOGI(TAG, "FW image loaded: %u bytes from %s",
              (unsigned)fw_size, file_path);
 
+    /* --- привести чип к заводскому состоянию перед прошивкой --- */
+    if (!stm_reset_to_factory(target)) {
+        ESP_LOGE(TAG, "stm_fw_update: cannot bring chip to factory state");
+        free(fw_buf);
+        return 0;
+    }
+
     /* --- подключаемся к STM32 --- */
     bool result = false;
     do {

@@ -190,7 +190,7 @@ void app_main() {
 
 	vTaskDelay(pdMS_TO_TICKS(5000));
 
-	test_motor_unlock_pcrop();
+	test_reset_to_factory();
 }
 /* Creates a semaphore to handle concurrent call to lvgl stuff
  * If you wish to call *any* lvgl function from other threads/tasks

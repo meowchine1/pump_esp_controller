@@ -9,7 +9,7 @@ idf_component_register(
 						"DAP_STM32G4_flash.c"
 						"dap_dump_option_bytes.c"
 						"stm_halt_at_reset_vector.c"
-						"stm_unlock_pcrop.c"
+						"stm_reset_to_factory.c"
 #					SRC_DIRS "."
                     INCLUDE_DIRS 
                     	"include"
