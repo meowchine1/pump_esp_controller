@@ -205,16 +205,16 @@ uint8_t stm_fw_update(firmware_type_t target);
 void dap_clear_sticky(void);
 bool stm_halt_at_reset_vector(void);
 
-typedef enum {
-    STM_STATE_FACTORY_READY,    /* RDP=0xAA, PCROP/WRP disabled — nothing to do */
-    STM_STATE_LEVEL0_PROTECTED, /* RDP=0xAA but PCROP/WRP active */
-    STM_STATE_LEVEL1,           /* RDP=0xBB — needs direct regression */
-    STM_STATE_LEVEL2_LOCKED,    /* RDP=0xCC — permanently locked */
-    STM_STATE_UNREACHABLE,      /* no SWD link */
-    STM_STATE_UNKNOWN,          /* unexpected state */
-} stm_chip_state_t;
+/*typedef enum {
+    STM_STATE_FACTORY_READY,     //RDP=0xAA, PCROP/WRP disabled — nothing to do 
+    STM_STATE_LEVEL0_PROTECTED,  //RDP=0xAA but PCROP/WRP active 
+    STM_STATE_LEVEL1,            //RDP=0xBB — needs direct regression 
+    STM_STATE_LEVEL2_LOCKED,     //RDP=0xCC — permanently locked 
+    STM_STATE_UNREACHABLE,       //no SWD link 
+    STM_STATE_UNKNOWN,           //unexpected state 
+} stm_chip_state_t;*/
 
-stm_chip_state_t stm_diagnose(stm32_target_module_t target);
+//stm_chip_state_t stm_diagnose(stm32_target_module_t target);
 bool stm_reset_to_factory(stm32_target_module_t target);
 void test_reset_to_factory(void);
 

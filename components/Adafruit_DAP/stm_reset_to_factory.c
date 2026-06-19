@@ -1,14 +1,20 @@
 /* stm_reset_to_factory.c
  *
- * Universal factory-reset for STM32G431.
- * Leaves chip in: RDP=0xAA, PCROP/WRP disabled, flash fully erased (0xFF).
+ * Подготовка STM32G431 к прошивке.
+ * Универсально обрабатывает любое штатное состояние чипа и приводит его
+ * к: RDP=0xAA, PCROP/WRP disabled, флеш=0xFF, nSWBOOT0=0.
  *
- * States handled:
- *   FACTORY_READY    — nothing to do
- *   LEVEL0_PROTECTED — 3-phase RDP regression (0→1→0)
- *   LEVEL1           — direct regression (1→0)
- *   LEVEL2_LOCKED    — permanently locked, return false
- *   UNREACHABLE      — no SWD link
+ * Обрабатываемые состояния:
+ *   CLEAN_EMPTY    — RDP=0xAA, защиты сняты, флеш=0xFF.
+ *                    Действие: только проверить и установить nSWBOOT0=0.
+ *   CLEAN_WITH_FW  — RDP=0xAA, защиты сняты, во флеше прошивка.
+ *                    Действие: mass erase + nSWBOOT0=0.
+ *   LEVEL1         — RDP=0xBB. Штатное защищённое состояние.
+ *                    Действие: регрессия 1→0 (с автоматическим mass erase) + nSWBOOT0=0.
+ *   CORRUPTED      — Level 0 с активным PCROP или WRP (битый OB).
+ *                    Действие: полная 3-фазная регрессия 0→1→0 + nSWBOOT0=0.
+ *   LEVEL2_LOCKED  — RDP=0xCC. Безвозвратно. Отказ.
+ *   UNREACHABLE    — нет SWD-линка. Отказ.
  */
 
 #include <stdint.h>
@@ -41,24 +47,25 @@
 #define P_CR_OPTLOCK    (1u << 30)
 #define P_CR_OBL_LAUNCH (1u << 27)
 #define P_CR_OPTSTRT    (1u << 17)
+#define P_CR_STRT       (1u << 16)
+#define P_CR_MER1       (1u << 2)
 
 /* FLASH_SR bits */
-#define P_SR_BSY     (1u << 16)
-#define P_SR_OPTVERR (1u << 15)
-#define P_SR_RDERR   (1u << 14)
-#define P_SR_FASTERR (1u <<  9)
-#define P_SR_MISERR  (1u <<  8)
-#define P_SR_PGSERR  (1u <<  7)
-#define P_SR_SIZERR  (1u <<  6)
-#define P_SR_PGAERR  (1u <<  5)
-#define P_SR_WRPERR  (1u <<  4)
-#define P_SR_PROGERR (1u <<  3)
-#define P_SR_OPERR   (1u <<  1)
-#define P_SR_EOP     (1u <<  0)
+#define P_SR_BSY        (1u << 16)
+#define P_SR_OPTVERR    (1u << 15)
+#define P_SR_RDERR      (1u << 14)
+#define P_SR_FASTERR    (1u <<  9)
+#define P_SR_MISERR     (1u <<  8)
+#define P_SR_PGSERR     (1u <<  7)
+#define P_SR_SIZERR     (1u <<  6)
+#define P_SR_PGAERR     (1u <<  5)
+#define P_SR_WRPERR     (1u <<  4)
+#define P_SR_PROGERR    (1u <<  3)
+#define P_SR_OPERR      (1u <<  1)
+#define P_SR_EOP        (1u <<  0)
 
-#define P_SR_CLEAR_MASK  0xC3FBu
-/* fatal OB errors: OPTVERR|FASTERR|PGSERR|SIZERR|PGAERR|WRPERR|PROGERR|OPERR */
-#define OB_ERR_MASK      0x82FBu
+#define P_SR_CLEAR_MASK 0xC3FBu
+#define OB_ERR_MASK     0x82FBu
 
 /* Unlock keys */
 #define P_FKEY1  0x45670123u
@@ -66,10 +73,8 @@
 #define P_OKEY1  0x08192A3Bu
 #define P_OKEY2  0x4C5D6E7Fu
 
-/* G431 factory OPTR with RDP=0xAA (BOR/nBOOT defaults preserved) */
+/* G431 factory OPTR with RDP=0xAA */
 #define G431_OPTR_DEFAULT  0xFFEFF8AAu
-
-/* WRP disabled: STRT(bits[6:0])=0x7F > END(bits[22:16])=0x00 */
 #define WRP_DISABLED       0x0000007Fu
 
 /* STM32G4 unique ID */
@@ -79,65 +84,31 @@ extern void dap_dump_option_bytes(const char *label);
 
 static const char *TAG = "STM";
 
-static inline uint32_t p_millis(void) {
-    return (uint32_t)(esp_timer_get_time() / 1000);
+/* ── State enum ──────────────────────────────────────────────── */
+
+typedef enum {
+    STM_STATE_CLEAN_EMPTY,
+    STM_STATE_CLEAN_WITH_FW,
+    STM_STATE_LEVEL1,
+    STM_STATE_LEVEL2_LOCKED,
+    STM_STATE_CORRUPTED,
+    STM_STATE_UNREACHABLE,
+} stm_chip_state_t;
+
+static const char *state_name(stm_chip_state_t s) {
+    switch (s) {
+        case STM_STATE_CLEAN_EMPTY:    return "CLEAN_EMPTY";
+        case STM_STATE_CLEAN_WITH_FW:  return "CLEAN_WITH_FW";
+        case STM_STATE_LEVEL1:         return "LEVEL1";
+        case STM_STATE_LEVEL2_LOCKED:  return "LEVEL2_LOCKED";
+        case STM_STATE_CORRUPTED:      return "CORRUPTED";
+        case STM_STATE_UNREACHABLE:    return "UNREACHABLE";
+        default:                        return "?";
+    }
 }
 
 /* ── Low-level helpers ───────────────────────────────────────── */
-/* ------------------------------------------------------------ */
-/*  Переподключение после OBL_LAUNCH.
- *
- *  При переходе RDP 0xAA → 0xBB чип уходит в Level 1, и обычный
- *  halt запрос не работает — AHB заблокирован, ядро в HardFault
- *  на пустом флеше. Нужен vector catch.
- *
- *  При переходе RDP 0xBB → 0xAA чип делает mass erase + reload OB,
- *  AHB после reload доступен. Достаточно мягкого reconnect.
- *
- *  ВАЖНО: SYSRESETREQ в vector catch допустим ТОЛЬКО ПОСЛЕ того, 
- *  как чип физически закоммитил OB. Поэтому settle_ms должен быть
- *  достаточно длинным.
- * ------------------------------------------------------------ */
-static bool reconnect_after_obl_launch(int settle_ms, bool need_vector_catch) {
-    dap_disconnect();
-    vTaskDelay(pdMS_TO_TICKS(settle_ms));
 
-    if (!ada_begin(DAP_CONFIG_SWCLK_PIN, DAP_CONFIG_SWDIO_PIN,
-                   DAP_CONFIG_nRESET_PIN)) {
-        ESP_LOGE(TAG, "reconnect: ada_begin failed");
-        return false;
-    }
-    if (!ada_targetConnect(DAP_CONFIG_DEFAULT_CLOCK)) {
-        ESP_LOGE(TAG, "reconnect: ada_targetConnect failed");
-        return false;
-    }
-
-    dap_setup_clock(2);
-    dap_transfer_configure(8, 1024, 1024);
-
-    if (need_vector_catch) {
-        /* Чип возможно в Level 1 — ядро в HardFault на пустом флеше,
-         * AHB заблокирован. Нужно поймать через vector catch. */
-        ESP_LOGI(TAG, "reconnect: using vector catch (chip likely in Level 1)");
-        if (!stm_halt_at_reset_vector()) {
-            ESP_LOGE(TAG, "reconnect: vector catch failed");
-            return false;
-        }
-    } else {
-        /* Чип в Level 0 после mass erase. Обычный halt-запрос. */
-        ESP_LOGI(TAG, "reconnect: using simple halt (chip in Level 0)");
-        dap_write_word(0xE000EDF0u, 0xA05F0003u);
-        vTaskDelay(pdMS_TO_TICKS(50));
-
-        uint32_t dhcsr = dap_read_word(0xE000EDF0u);
-        if (!(dhcsr & (1u << 17))) {
-            ESP_LOGW(TAG, "reconnect: core not halted, DHCSR=0x%08x — continuing",
-                     (unsigned)dhcsr);
-        }
-    }
-
-    return true;
-}
 static bool flash_unlock_with_check(void) {
     uint32_t cr = dap_read_word(P_FLASH_CR);
     ESP_LOGI(TAG, "flash_unlock: CR=0x%08x", (unsigned)cr);
@@ -160,26 +131,26 @@ static bool flash_unlock_with_check(void) {
     ESP_LOGI(TAG, "flash_unlock OK: CR=0x%08x", (unsigned)cr);
     return true;
 }
-/* ------------------------------------------------------------ */
-/*  Ожидание сброса BSY (бит 16 в FLASH_SR).
- *  vTaskDelay(1) в каждой итерации — обязательно, иначе блокируем
- *  idle-task и сработает task watchdog через ~5 секунд.
- * ------------------------------------------------------------ */
+
 static bool wait_bsy_with_yield(uint32_t timeout_ms, const char *what) {
-    uint32_t start = esp_timer_get_time()/1000;
+    uint32_t start = (uint32_t)(esp_timer_get_time() / 1000);
     while (1) {
         uint32_t sr = dap_read_word(P_FLASH_SR);
-        if (!(sr & (1u << 16))) {
-            return true;     /* BSY сброшен */
+        if (!(sr & P_SR_BSY)) {
+            return true;
         }
-        if (esp_timer_get_time()/1000 - start > timeout_ms) {
+        if ((uint32_t)(esp_timer_get_time() / 1000) - start > timeout_ms) {
             ESP_LOGE(TAG, "[%s] BSY timeout, SR=0x%08x", what, (unsigned)sr);
             return false;
         }
-        vTaskDelay(1);       /* критично — yield для idle */
+        vTaskDelay(1);
     }
 }
-/* Full disconnect + reconnect + vector-catch halt (catches core before first instruction). */
+
+/* ── Reconnect strategies ────────────────────────────────────── */
+
+/* Reconnect через vector catch — для случаев, когда чип на пустом флеше
+ * (после mass erase) и ядро уходит в HardFault. */
 static bool reconnect_and_halt(void) {
     dap_disconnect();
     vTaskDelay(pdMS_TO_TICKS(200));
@@ -201,57 +172,122 @@ static bool reconnect_and_halt(void) {
     return true;
 }
 
-/* ── Phase helpers ───────────────────────────────────────────── */
+/* Мягкий reconnect — БЕЗ SYSRESETREQ.
+ * Используется сразу после OBL_LAUNCH, чтобы не прервать физический коммит OB. */
+static bool reconnect_after_obl_launch_soft(void) {
+    dap_disconnect();
+    vTaskDelay(pdMS_TO_TICKS(100));
 
-/* ------------------------------------------------------------ */
-/*  Phase 1: записать PCROP в disabled-state с PCROP_RDP=1.
- *  
- *  В одной OB-транзакции:
- *  - PCROP1SR=0x7FFF (STRT max, disabled)
- *  - PCROP1ER=0x80000000 (END=0, PCROP_RDP=1)
- *  - OPTR, WRP — оставляем как были
- *  
- *  При RDP=0 это допустимая операция, потому что мы устанавливаем
- *  PCROP_RDP=1 (готовность к снятию через regression) одновременно
- *  с приведением PCROP в disabled.
- * ------------------------------------------------------------ */
+    if (!ada_begin(DAP_CONFIG_SWCLK_PIN, DAP_CONFIG_SWDIO_PIN,
+                   DAP_CONFIG_nRESET_PIN)) {
+        ESP_LOGE(TAG, "soft reconnect: ada_begin failed");
+        return false;
+    }
+    if (!ada_targetConnect(DAP_CONFIG_DEFAULT_CLOCK)) {
+        ESP_LOGE(TAG, "soft reconnect: ada_targetConnect failed");
+        return false;
+    }
+    dap_setup_clock(2);
+    dap_transfer_configure(8, 1024, 1024);
+
+    dap_write_word(0xE000EDF0u, 0xA05F0003u);
+    vTaskDelay(pdMS_TO_TICKS(20));
+    dap_clear_sticky();
+
+    uint32_t dhcsr = dap_read_word(0xE000EDF0u);
+    ESP_LOGI(TAG, "soft reconnect: DHCSR=0x%08x", (unsigned)dhcsr);
+    return true;
+}
+
+/* ── Diagnose ────────────────────────────────────────────────── */
+
+static stm_chip_state_t stm_diagnose_internal(void) {
+    uint32_t uid0 = dap_read_word(STM32_UID_BASE);
+    uint32_t uid1 = dap_read_word(STM32_UID_BASE + 4u);
+    uint32_t uid2 = dap_read_word(STM32_UID_BASE + 8u);
+
+    bool uid_blocked = (uid0 == 0 && uid1 == 0 && uid2 == 0) ||
+                       (uid0 == 0xFFFFFFFFu && uid1 == 0xFFFFFFFFu);
+
+    ESP_LOGI(TAG, "Diag: UID=%08x-%08x-%08x blocked=%d",
+             (unsigned)uid0, (unsigned)uid1, (unsigned)uid2, uid_blocked);
+
+    if (uid_blocked) {
+        /* AHB не пускает к system memory → Level 1 (или Level 2, но
+         * различить нельзя без попытки регрессии). Считаем Level 1. */
+        dap_clear_sticky();
+        return STM_STATE_LEVEL1;
+    }
+
+    /* Level 0 — читаем OB через peripheral */
+    uint32_t optr  = dap_read_word(P_FLASH_OPTR);
+    uint32_t p1sr  = dap_read_word(P_FLASH_PCROP1SR);
+    uint32_t p1er  = dap_read_word(P_FLASH_PCROP1ER);
+    uint32_t wrp1a = dap_read_word(P_FLASH_WRP1AR);
+    uint32_t wrp1b = dap_read_word(P_FLASH_WRP1BR);
+
+    ESP_LOGI(TAG, "Diag: Level 0 OPTR=%08x PCSR=%08x PCER=%08x WRP1A=%08x WRP1B=%08x",
+             (unsigned)optr, (unsigned)p1sr, (unsigned)p1er,
+             (unsigned)wrp1a, (unsigned)wrp1b);
+
+    bool rdp_aa         = ((optr & 0xFFu) == 0xAAu);
+    bool pcrop_disabled = (p1sr & 0x7FFFu) > (p1er & 0x7FFFu);
+    bool wrp1a_disabled = (wrp1a & 0x7Fu) > ((wrp1a >> 16) & 0x7Fu);
+    bool wrp1b_disabled = (wrp1b & 0x7Fu) > ((wrp1b >> 16) & 0x7Fu);
+
+    if (!rdp_aa) {
+        ESP_LOGW(TAG, "Diag: unexpected RDP=0x%02x in Level 0",
+                 (unsigned)(optr & 0xFFu));
+        return STM_STATE_CORRUPTED;
+    }
+
+    if (!pcrop_disabled || !wrp1a_disabled || !wrp1b_disabled) {
+        ESP_LOGW(TAG, "Diag: protection active in Level 0 "
+                 "(pcrop=%d wrp1a=%d wrp1b=%d)",
+                 !pcrop_disabled, !wrp1a_disabled, !wrp1b_disabled);
+        return STM_STATE_CORRUPTED;
+    }
+
+    /* OB чистый. Различаем CLEAN_EMPTY vs CLEAN_WITH_FW по содержимому флеша. */
+    uint32_t flash0 = dap_read_word(0x08000000u);
+    uint32_t flash1 = dap_read_word(0x08000004u);
+
+    if (flash0 == 0xFFFFFFFFu && flash1 == 0xFFFFFFFFu) {
+        return STM_STATE_CLEAN_EMPTY;
+    }
+    return STM_STATE_CLEAN_WITH_FW;
+}
+
+/* ── Phase 1: PCROP→disabled + PCROP_RDP=1 ───────────────────── */
+
 static bool phase_set_pcrop_rdp(void) {
+    uint32_t cur_optr, cur_wrp1a, cur_wrp1b;
     ESP_LOGI(TAG, "phase1: set PCROP disabled + PCROP_RDP=1");
 
-    /* Прочитать текущий shadow для OPTR и WRP — их не меняем */
-    uint32_t cur_optr  = dap_read_word(P_FLASH_OPTR);
-    uint32_t cur_wrp1a = dap_read_word(P_FLASH_WRP1AR);
-    uint32_t cur_wrp1b = dap_read_word(P_FLASH_WRP1BR);
+    cur_optr  = dap_read_word(P_FLASH_OPTR);
+    cur_wrp1a = dap_read_word(P_FLASH_WRP1AR);
+    cur_wrp1b = dap_read_word(P_FLASH_WRP1BR);
 
     ESP_LOGI(TAG, "phase1 shadow before: OPTR=%08x WRP1A=%08x WRP1B=%08x",
              (unsigned)cur_optr, (unsigned)cur_wrp1a, (unsigned)cur_wrp1b);
 
-    /* Unlock FLASH + OB */
-    if (!flash_unlock_with_check()) {
-        ESP_LOGE(TAG, "phase1: unlock failed");
-        return false;
-    }
+    if (!flash_unlock_with_check()) return false;
 
-    /* Очистка stale SR */
     uint32_t sr = dap_read_word(P_FLASH_SR);
     if (sr & P_SR_CLEAR_MASK) {
         dap_write_word(P_FLASH_SR, sr & P_SR_CLEAR_MASK);
     }
 
-    /* Запись OB: PCROP в disabled с PCROP_RDP=1, остальное как было */
     dap_write_word(P_FLASH_OPTR,     cur_optr);
-    dap_write_word(P_FLASH_PCROP1SR, 0xFFFF7FFFu);   /* STRT=0x7FFF */
-    dap_write_word(P_FLASH_PCROP1ER, 0x80000000u);   /* END=0, PCROP_RDP=1 */
+    dap_write_word(P_FLASH_PCROP1SR, 0xFFFF7FFFu);
+    dap_write_word(P_FLASH_PCROP1ER, 0x80000000u);
     dap_write_word(P_FLASH_WRP1AR,   cur_wrp1a);
     dap_write_word(P_FLASH_WRP1BR,   cur_wrp1b);
 
-    /* OPTSTRT — read-modify-write, БЕЗ установки LOCK/OPTLOCK */
     uint32_t cr = dap_read_word(P_FLASH_CR);
     dap_write_word(P_FLASH_CR, cr | P_CR_OPTSTRT);
 
-    if (!wait_bsy_with_yield(5000, "phase1-OPTSTRT")) {
-        return false;
-    }
+    if (!wait_bsy_with_yield(5000, "phase1-OPTSTRT")) return false;
 
     sr = dap_read_word(P_FLASH_SR);
     ESP_LOGI(TAG, "phase1: after OPTSTRT SR=0x%08x", (unsigned)sr);
@@ -260,43 +296,26 @@ static bool phase_set_pcrop_rdp(void) {
         return false;
     }
 
-    /* Лог состояния перед OBL_LAUNCH — это shadow, должно соответствовать тому, что записали */
     ESP_LOGI(TAG, "phase1 pre-OBL_LAUNCH: OPTR=%08x PCSR=%08x PCER=%08x",
              (unsigned)dap_read_word(P_FLASH_OPTR),
              (unsigned)dap_read_word(P_FLASH_PCROP1SR),
              (unsigned)dap_read_word(P_FLASH_PCROP1ER));
 
-    /* OBL_LAUNCH — read-modify-write, БЕЗ повторной установки LOCK/OPTLOCK!
-     * OBL_LAUNCH должен быть записан при OPTLOCK=0 и LOCK=0, иначе он
-     * не имеет права применить OB в физику. */
     cr = dap_read_word(P_FLASH_CR);
     ESP_LOGI(TAG, "phase1: CR before OBL_LAUNCH=0x%08x (LOCK=%u OPTLOCK=%u)",
              (unsigned)cr,
              (unsigned)((cr >> 31) & 1),
              (unsigned)((cr >> 30) & 1));
-    
-    dap_write_word(P_FLASH_CR, cr | P_CR_OBL_LAUNCH);
-    /* Чип ушёл в internal reset с применением новых OB.
-     * Линк рвётся, дальше нужен reconnect. */
 
+    dap_write_word(P_FLASH_CR, cr | P_CR_OBL_LAUNCH);
     return true;
 }
 
-/* ------------------------------------------------------------ */
-/*  Сменить RDP в FLASH_OPTR на new_rdp (0xBB или 0xAA).
- *
- *  Записывает все 5 OB-регистров со значениями из shadow,
- *  меняя только младший байт OPTR. После OBL_LAUNCH делает
- *  правильный reconnect под новый уровень защиты.
- *
- *  Не верифицирует post-OPTR через AHB — это бессмысленно, если
- *  чип перешёл в Level 1 (AHB заблокирован). Результат проверим
- *  в финальной валидации после полной регрессии.
- * ------------------------------------------------------------ */
+/* ── Phase 2/3: смена RDP байта ──────────────────────────────── */
+
 static bool phase_change_rdp(uint8_t new_rdp, const char *phase_name) {
     ESP_LOGI(TAG, "%s: RDP→0x%02x", phase_name, new_rdp);
 
-    /* Прочитать shadow */
     uint32_t cur_optr  = dap_read_word(P_FLASH_OPTR);
     uint32_t cur_pcsr  = dap_read_word(P_FLASH_PCROP1SR);
     uint32_t cur_pcer  = dap_read_word(P_FLASH_PCROP1ER);
@@ -308,82 +327,54 @@ static bool phase_change_rdp(uint8_t new_rdp, const char *phase_name) {
              (unsigned)cur_optr, (unsigned)cur_pcsr, (unsigned)cur_pcer,
              (unsigned)cur_wrp1a, (unsigned)cur_wrp1b);
 
-    /* Меняем только младший байт OPTR */
     uint32_t new_optr = (cur_optr & 0xFFFFFF00u) | new_rdp;
 
-    /* Unlock */
     if (!flash_unlock_with_check()) {
         ESP_LOGE(TAG, "%s: unlock failed", phase_name);
         return false;
     }
 
-    /* Очистка stale SR */
     uint32_t sr = dap_read_word(P_FLASH_SR);
-    if (sr & 0xC3FBu) {
-        dap_write_word(P_FLASH_SR, sr & 0xC3FBu);
+    if (sr & P_SR_CLEAR_MASK) {
+        dap_write_word(P_FLASH_SR, sr & P_SR_CLEAR_MASK);
     }
 
-    /* Запись всех 5 OB-регистров */
     dap_write_word(P_FLASH_OPTR,     new_optr);
     dap_write_word(P_FLASH_PCROP1SR, cur_pcsr);
     dap_write_word(P_FLASH_PCROP1ER, cur_pcer);
     dap_write_word(P_FLASH_WRP1AR,   cur_wrp1a);
     dap_write_word(P_FLASH_WRP1BR,   cur_wrp1b);
 
-    /* OPTSTRT */
     uint32_t cr = dap_read_word(P_FLASH_CR);
-    dap_write_word(P_FLASH_CR, cr | (1u << 17));
+    dap_write_word(P_FLASH_CR, cr | P_CR_OPTSTRT);
 
-    if (!wait_bsy_with_yield(5000, phase_name)) {
-        return false;
-    }
+    if (!wait_bsy_with_yield(5000, phase_name)) return false;
 
     sr = dap_read_word(P_FLASH_SR);
-    if (sr & 0x82FBu) {
+    if (sr & OB_ERR_MASK) {
         ESP_LOGE(TAG, "%s: OPTSTRT failed, SR=0x%08x", phase_name, (unsigned)sr);
         return false;
     }
 
-    /* Лог состояния перед OBL_LAUNCH (это shadow, не физика) */
     ESP_LOGI(TAG, "%s pre-OBL_LAUNCH: OPTR=%08x PCSR=%08x PCER=%08x",
              phase_name,
              (unsigned)dap_read_word(P_FLASH_OPTR),
              (unsigned)dap_read_word(P_FLASH_PCROP1SR),
              (unsigned)dap_read_word(P_FLASH_PCROP1ER));
 
-    /* OBL_LAUNCH */
     cr = dap_read_word(P_FLASH_CR);
-    dap_write_word(P_FLASH_CR, cr | (1u << 27));
-    /* Чип уходит в internal reset, линк рвётся */
+    dap_write_word(P_FLASH_CR, cr | P_CR_OBL_LAUNCH);
 
-    /* Reconnect под новый уровень защиты:
-     * - new_rdp=0xBB → переход в Level 1, нужен vector catch, 1000мс settle
-     * - new_rdp=0xAA → переход в Level 0 (с mass erase), мягкий halt, 1500мс
-     */
-    bool need_vector_catch = (new_rdp == 0xBB);
-    int  settle = (new_rdp == 0xAA) ? 1500 : 1000;
-
-    if (!reconnect_after_obl_launch(settle, need_vector_catch)) {
-        ESP_LOGE(TAG, "%s: reconnect failed", phase_name);
-        return false;
-    }
-
-    /* НЕ проверяем post_optr через AHB здесь.
-     * В Level 1 это вернёт нули, что не отражает реальное физическое
-     * состояние OB. Результат всей регрессии проверим в validate_factory_state. */
-    ESP_LOGI(TAG, "%s: phase complete (verification deferred to final validation)",
-             phase_name);
-
+    ESP_LOGI(TAG, "%s: phase complete (verification deferred)", phase_name);
     return true;
 }
 
-/* ── Regression paths ────────────────────────────────────────── */
+/* ── Full regression (Level 0 with active PCROP/WRP) ─────────── */
 
-/* Level 0 with active PCROP/WRP: 3-phase RDP cycle 0→1→0. */
 static bool perform_full_regression(void) {
     uint32_t p1er, optr;
 
-    /* Phase 1: set PCROP_RDP=1 unless already done from a previous run */
+    /* Phase 1: set PCROP_RDP=1 если ещё не установлен */
     p1er = dap_read_word(P_FLASH_PCROP1ER);
     if (!(p1er & (1u << 31))) {
         if (!phase_set_pcrop_rdp()) return false;
@@ -391,10 +382,15 @@ static bool perform_full_regression(void) {
         if (!reconnect_and_halt()) return false;
 
         p1er = dap_read_word(P_FLASH_PCROP1ER);
+        uint32_t p1sr = dap_read_word(P_FLASH_PCROP1SR);
         ESP_LOGI(TAG, "phase1 post: PCROP1ER=0x%08x PCROP1SR=0x%08x",
-                 (unsigned)p1er, (unsigned)dap_read_word(P_FLASH_PCROP1SR));
+                 (unsigned)p1er, (unsigned)p1sr);
         if (!(p1er & (1u << 31))) {
             ESP_LOGE(TAG, "phase1 failed: PCROP_RDP not set");
+            return false;
+        }
+        if ((p1sr & 0x7FFFu) <= (p1er & 0x7FFFu)) {
+            ESP_LOGE(TAG, "phase1 failed: PCROP still active");
             return false;
         }
     } else {
@@ -414,7 +410,7 @@ static bool perform_full_regression(void) {
         return false;
     }
 
-    /* Phase 3: RDP 0xBB → 0xAA (triggers mass erase) */
+    /* Phase 3: RDP 0xBB → 0xAA (mass erase) */
     if (!phase_change_rdp(0xAAu, "1->0")) return false;
     vTaskDelay(pdMS_TO_TICKS(1000));
     if (!reconnect_and_halt()) return false;
@@ -422,116 +418,81 @@ static bool perform_full_regression(void) {
     return true;
 }
 
-
 /* ------------------------------------------------------------ */
-/*  Мягкий reconnect — БЕЗ SYSRESETREQ.
- *  Используется после OBL_LAUNCH, когда:
- *  - чип уже сам сделал internal reset с применением OB
- *  - физический коммит мог ещё продолжаться
- *  - наш дополнительный reset мог бы прервать коммит
+/*  Универсальная регрессия RDP к 0xAA.
  *
- *  Просто переустанавливаем SWD-линк и пытаемся halt через DHCSR.
- *  Если ядро уже в Level 0 с пустым флешем — оно в HardFault,
- *  но AHB всё ещё доступен (debug-режим включён до полного отключения).
- * ------------------------------------------------------------ */
-static bool reconnect_after_obl_launch_soft(void) {
-    dap_disconnect();
-    vTaskDelay(pdMS_TO_TICKS(100));
-
-    if (!ada_begin(DAP_CONFIG_SWCLK_PIN, DAP_CONFIG_SWDIO_PIN,
-                   DAP_CONFIG_nRESET_PIN)) {
-        ESP_LOGE(TAG, "soft reconnect: ada_begin failed");
-        return false;
-    }
-    if (!ada_targetConnect(DAP_CONFIG_DEFAULT_CLOCK)) {
-        ESP_LOGE(TAG, "soft reconnect: ada_targetConnect failed");
-        return false;
-    }
-
-    dap_setup_clock(2);
-    dap_transfer_configure(8, 1024, 1024);
-
-    /* Сразу halt-запрос — пока debug ещё активен после OBL_LAUNCH reset */
-    dap_write_word(0xE000EDF0u, 0xA05F0003u);
-    vTaskDelay(pdMS_TO_TICKS(20));
-
-    /* Очистить любые sticky-FAULT'ы от HardFault loop'а */
-    dap_clear_sticky();
-
-    uint32_t dhcsr = dap_read_word(0xE000EDF0u);
-    ESP_LOGI(TAG, "soft reconnect: DHCSR=0x%08x", (unsigned)dhcsr);
-
-    return true;
-}
-
-
-/* ------------------------------------------------------------ */
-/*  Прямая регрессия из Level 1 в Level 0.
+ *  Работает из любого non-0xAA состояния:
+ *  - штатный Level 1 (RDP=0xBB)
+ *  - битый OB (RDP=0x00 или другое)
  *
- *  Предусловие: ядро уже halt'нуто (вызывающий обеспечил).
- *  AHB-AP может быть в sticky-error состоянии после неудачных
- *  чтений system memory — очищаем sticky перед началом.
+ *  Принцип: меняем ТОЛЬКО младший байт OPTR на 0xAA.
+ *  Остальные OB-регистры копируются из shadow как есть.
+ *  Это та же логика, что использует CubeProgrammer для regression.
  *
- *  В Level 1 чтение AHB-AP в защищённые регионы блокировано:
- *  UID, system memory, main flash — нули. Но FLASH peripheral
- *  (0x40022000) доступен. Используем factory defaults для OB,
- *  не пытаясь читать shadow через AHB.
+ *  В shadow в Level 1 / битом состоянии PCROP/WRP/прочее
+ *  могут читаться как нули — это OK, мы их обратно записываем
+ *  как нули, чтобы не менять. Чип сам всё сбросит при mass erase
+ *  во время regression.
  * ------------------------------------------------------------ */
 static bool perform_direct_regression(void) {
-    ESP_LOGW(TAG, "direct_regression: Level 1 → Level 0");
+    ESP_LOGW(TAG, "direct_regression: RDP→0xAA (universal regression)");
 
-    /* Очистить sticky-биты DP — после диагностики в Level 1 могли
-     * накопиться FAULT'ы от чтения недоступных регионов. */
+    /* Очистить sticky-биты DP после diagnose */
     dap_clear_sticky();
 
-    /* Unlock: KEYR + OPTKEYR */
-    dap_write_word(P_FLASH_KEYR,    0x45670123u);
-    dap_write_word(P_FLASH_KEYR,    0xCDEF89ABu);
-    dap_write_word(P_FLASH_OPTKEYR, 0x08192A3Bu);
-    dap_write_word(P_FLASH_OPTKEYR, 0x4C5D6E7Fu);
+    /* Прочитать ВСЕ OB как есть, без замены на defaults.
+     * В Level 1 они читаются как 0 — это нормально, так и запишем. */
+    uint32_t cur_optr  = dap_read_word(P_FLASH_OPTR);
+    uint32_t cur_pcsr  = dap_read_word(P_FLASH_PCROP1SR);
+    uint32_t cur_pcer  = dap_read_word(P_FLASH_PCROP1ER);
+    uint32_t cur_wrp1a = dap_read_word(P_FLASH_WRP1AR);
+    uint32_t cur_wrp1b = dap_read_word(P_FLASH_WRP1BR);
 
-    /* Прочитать CR — должен быть с LOCK=0, OPTLOCK=0.
-     * CR=0 — валидное unlocked-состояние, НЕ ошибка. */
+    ESP_LOGI(TAG, "direct_regression shadow: OPTR=%08x PCSR=%08x PCER=%08x "
+             "WRP1A=%08x WRP1B=%08x",
+             (unsigned)cur_optr, (unsigned)cur_pcsr, (unsigned)cur_pcer,
+             (unsigned)cur_wrp1a, (unsigned)cur_wrp1b);
+
+    /* Меняем ТОЛЬКО младший байт OPTR на 0xAA */
+    uint32_t new_optr = (cur_optr & 0xFFFFFF00u) | 0xAAu;
+
+    ESP_LOGI(TAG, "direct_regression: new OPTR=0x%08x (was 0x%08x)",
+             (unsigned)new_optr, (unsigned)cur_optr);
+
+    /* Unlock */
+    dap_write_word(P_FLASH_KEYR,    P_FKEY1);
+    dap_write_word(P_FLASH_KEYR,    P_FKEY2);
+    dap_write_word(P_FLASH_OPTKEYR, P_OKEY1);
+    dap_write_word(P_FLASH_OPTKEYR, P_OKEY2);
+
     uint32_t cr = dap_read_word(P_FLASH_CR);
     ESP_LOGI(TAG, "direct_regression: after unlock CR=0x%08x (LOCK=%u OPTLOCK=%u)",
              (unsigned)cr,
              (unsigned)((cr >> 31) & 1),
              (unsigned)((cr >> 30) & 1));
 
-    if (cr & ((1u << 31) | (1u << 30))) {
+    if (cr & (P_CR_LOCK | P_CR_OPTLOCK)) {
         ESP_LOGE(TAG, "direct_regression: unlock failed");
         return false;
     }
 
     /* Очистка stale SR */
     uint32_t sr = dap_read_word(P_FLASH_SR);
-    if (sr & 0xC3FBu) {
-        dap_write_word(P_FLASH_SR, sr & 0xC3FBu);
+    if (sr & P_SR_CLEAR_MASK) {
+        dap_write_word(P_FLASH_SR, sr & P_SR_CLEAR_MASK);
     }
 
-    /* Factory defaults для G431. В Level 1 AHB к OB-shadow не пускает,
-     * читать текущее значение бесполезно — используем чистые дефолты. */
-    const uint32_t default_optr   = 0xFFEFF8AAu;
-    const uint32_t default_pcsr   = 0xFFFF7FFFu;
-    const uint32_t default_pcer   = 0x00000000u;
-    const uint32_t default_wrp1a  = 0xFF00FF00u;
-    const uint32_t default_wrp1b  = 0xFF00FF00u;
+    /* Запись OB. Меняем ТОЛЬКО OPTR (с новым RDP байтом).
+     * Все остальные регистры — как прочитали из shadow. */
+    dap_write_word(P_FLASH_OPTR,     new_optr);
+    dap_write_word(P_FLASH_PCROP1SR, cur_pcsr);
+    dap_write_word(P_FLASH_PCROP1ER, cur_pcer);
+    dap_write_word(P_FLASH_WRP1AR,   cur_wrp1a);
+    dap_write_word(P_FLASH_WRP1BR,   cur_wrp1b);
 
-    ESP_LOGI(TAG, "direct_regression: writing factory defaults — "
-                  "OPTR=%08x PCSR=%08x PCER=%08x WRP1A=%08x WRP1B=%08x",
-             (unsigned)default_optr, (unsigned)default_pcsr,
-             (unsigned)default_pcer, (unsigned)default_wrp1a,
-             (unsigned)default_wrp1b);
-
-    dap_write_word(P_FLASH_OPTR,     default_optr);
-    dap_write_word(P_FLASH_PCROP1SR, default_pcsr);
-    dap_write_word(P_FLASH_PCROP1ER, default_pcer);
-    dap_write_word(P_FLASH_WRP1AR,   default_wrp1a);
-    dap_write_word(P_FLASH_WRP1BR,   default_wrp1b);
-
-    /* OPTSTRT (read-modify-write CR) */
+    /* OPTSTRT */
     cr = dap_read_word(P_FLASH_CR);
-    dap_write_word(P_FLASH_CR, cr | (1u << 17));
+    dap_write_word(P_FLASH_CR, cr | P_CR_OPTSTRT);
 
     if (!wait_bsy_with_yield(5000, "direct_regression-OPTSTRT")) {
         return false;
@@ -539,53 +500,171 @@ static bool perform_direct_regression(void) {
 
     sr = dap_read_word(P_FLASH_SR);
     ESP_LOGI(TAG, "direct_regression: after OPTSTRT SR=0x%08x", (unsigned)sr);
-    if (sr & 0x82FBu) {
+    if (sr & OB_ERR_MASK) {
         ESP_LOGE(TAG, "direct_regression: OPTSTRT errors, SR=0x%08x", (unsigned)sr);
         return false;
     }
 
-    /* OBL_LAUNCH — запустит mass erase (regression 0xBB→0xAA) + reset */
-    ESP_LOGI(TAG, "direct_regression: launching OBL_LAUNCH (mass erase + RDP regression)");
+    /* Лог shadow перед OBL_LAUNCH — должны быть наши новые значения */
+    ESP_LOGI(TAG, "direct_regression: pre-OBL_LAUNCH shadow: "
+             "OPTR=%08x PCSR=%08x PCER=%08x",
+             (unsigned)dap_read_word(P_FLASH_OPTR),
+             (unsigned)dap_read_word(P_FLASH_PCROP1SR),
+             (unsigned)dap_read_word(P_FLASH_PCROP1ER));
+
+    /* OBL_LAUNCH — read-modify-write, OPTLOCK уже снят */
     cr = dap_read_word(P_FLASH_CR);
-    dap_write_word(P_FLASH_CR, cr | (1u << 27));
+    ESP_LOGI(TAG, "direct_regression: CR before OBL_LAUNCH=0x%08x", (unsigned)cr);
 
-    /* Mass erase + reload OB + reset цикл. Даём с запасом. */
-//    ESP_LOGI(TAG, "direct_regression: waiting 1500ms for mass erase");
-//    vTaskDelay(pdMS_TO_TICKS(1500));
-    
-    
-	    /* После OBL_LAUNCH */
-	ESP_LOGI(TAG, "direct_regression: waiting 5000ms for full OB commit + mass erase");
-	vTaskDelay(pdMS_TO_TICKS(5000));
-	
-	/* Soft reconnect — без SYSRESETREQ */
-	if (!reconnect_after_obl_launch_soft()) {
-	    ESP_LOGE(TAG, "soft reconnect failed");
-	    return false;
-	}
-    
-    
+    dap_write_word(P_FLASH_CR, cr | P_CR_OBL_LAUNCH);
+    /* Чип уходит в internal reset, mass erase запустится автоматически
+     * (это переход RDP non-AA → AA, что триггерит regression). */
 
-    /* Reconnect: после mass erase флеш=0xFF, ядро при первом запуске
-     * уйдёт в HardFault loop (initial SP=0xFFFFFFFF). Нужен vector catch. */
-    /*if (!reconnect_after_obl_launch(500, true)) {
-        ESP_LOGE(TAG, "direct_regression: reconnect after mass erase failed");
+    /* Длинное ожидание: коммит OB + mass erase 128KB + reset cycle.
+     * Mass erase ~25-50мс, OB commit ещё ~100мс, reset ~10мс.
+     * 3000мс с большим запасом. */
+    ESP_LOGI(TAG, "direct_regression: waiting 3000ms for mass erase + commit");
+    vTaskDelay(pdMS_TO_TICKS(3000));
+
+    /* Reconnect: после mass erase флеш пуст, ядро в HardFault loop.
+     * Нужен vector catch чтобы поймать в halt. Mass erase уже закончен,
+     * SYSRESETREQ безопасен. */
+    if (!reconnect_and_halt()) {
+        ESP_LOGE(TAG, "direct_regression: reconnect_and_halt failed");
         return false;
-    }*/
+    }
 
-    ESP_LOGI(TAG, "direct_regression: complete");
+    /* Проверка результата */
+    uint32_t result_optr = dap_read_word(P_FLASH_OPTR);
+    ESP_LOGI(TAG, "direct_regression: post-reconnect OPTR=0x%08x RDP=0x%02x",
+             (unsigned)result_optr, (unsigned)(result_optr & 0xFFu));
+
+    if ((result_optr & 0xFFu) != 0xAAu) {
+        ESP_LOGE(TAG, "direct_regression: RDP not 0xAA after regression");
+        return false;
+    }
+
+    ESP_LOGI(TAG, "direct_regression: complete, RDP=0xAA");
     return true;
 }
+/* ── Mass erase (for CLEAN_WITH_FW) ──────────────────────────── */
+
+static bool perform_mass_erase(void) {
+    ESP_LOGI(TAG, "mass_erase: starting");
+
+    if (!flash_unlock_with_check()) return false;
+
+    /* Очистка SR */
+    uint32_t sr = dap_read_word(P_FLASH_SR);
+    if (sr & P_SR_CLEAR_MASK) {
+        dap_write_word(P_FLASH_SR, sr & P_SR_CLEAR_MASK);
+    }
+
+    /* MER1: для G431 один банк, MER2 не нужен. */
+    uint32_t cr = dap_read_word(P_FLASH_CR);
+    cr |= P_CR_MER1;
+    dap_write_word(P_FLASH_CR, cr);
+
+    /* Start */
+    cr |= P_CR_STRT;
+    dap_write_word(P_FLASH_CR, cr);
+
+    if (!wait_bsy_with_yield(10000, "mass_erase")) return false;
+
+    sr = dap_read_word(P_FLASH_SR);
+    if (sr & OB_ERR_MASK) {
+        ESP_LOGE(TAG, "mass_erase: SR errors 0x%08x", (unsigned)sr);
+        return false;
+    }
+
+    /* Снять MER1 */
+    cr = dap_read_word(P_FLASH_CR);
+    cr &= ~P_CR_MER1;
+    dap_write_word(P_FLASH_CR, cr);
+
+    ESP_LOGI(TAG, "mass_erase: complete");
+    return true;
+}
+
+/* ── nSWBOOT0 = 0 ────────────────────────────────────────────── */
+
+static bool ensure_nswboot0_zero(void) {
+    uint32_t optr = dap_read_word(P_FLASH_OPTR);
+    unsigned nswboot0 = (optr >> 26) & 1u;
+
+    ESP_LOGI(TAG, "nswboot0 check: OPTR=0x%08x nSWBOOT0=%u",
+             (unsigned)optr, nswboot0);
+
+    if (nswboot0 == 0) {
+        ESP_LOGI(TAG, "nswboot0 already 0, nothing to do");
+        return true;
+    }
+
+    ESP_LOGI(TAG, "Setting nSWBOOT0=0");
+
+    uint32_t cur_pcsr  = dap_read_word(P_FLASH_PCROP1SR);
+    uint32_t cur_pcer  = dap_read_word(P_FLASH_PCROP1ER);
+    uint32_t cur_wrp1a = dap_read_word(P_FLASH_WRP1AR);
+    uint32_t cur_wrp1b = dap_read_word(P_FLASH_WRP1BR);
+
+    uint32_t new_optr = optr & ~(1u << 26);
+
+    if (!flash_unlock_with_check()) return false;
+
+    uint32_t sr = dap_read_word(P_FLASH_SR);
+    if (sr & P_SR_CLEAR_MASK) {
+        dap_write_word(P_FLASH_SR, sr & P_SR_CLEAR_MASK);
+    }
+
+    dap_write_word(P_FLASH_OPTR,     new_optr);
+    dap_write_word(P_FLASH_PCROP1SR, cur_pcsr);
+    dap_write_word(P_FLASH_PCROP1ER, cur_pcer);
+    dap_write_word(P_FLASH_WRP1AR,   cur_wrp1a);
+    dap_write_word(P_FLASH_WRP1BR,   cur_wrp1b);
+
+    uint32_t cr = dap_read_word(P_FLASH_CR);
+    dap_write_word(P_FLASH_CR, cr | P_CR_OPTSTRT);
+
+    if (!wait_bsy_with_yield(5000, "nswboot0-OPTSTRT")) return false;
+
+    sr = dap_read_word(P_FLASH_SR);
+    if (sr & OB_ERR_MASK) {
+        ESP_LOGE(TAG, "nswboot0: OPTSTRT errors SR=0x%08x", (unsigned)sr);
+        return false;
+    }
+
+    cr = dap_read_word(P_FLASH_CR);
+    dap_write_word(P_FLASH_CR, cr | P_CR_OBL_LAUNCH);
+
+    vTaskDelay(pdMS_TO_TICKS(500));
+    if (!reconnect_and_halt()) {
+        ESP_LOGE(TAG, "nswboot0: reconnect failed");
+        return false;
+    }
+
+    optr = dap_read_word(P_FLASH_OPTR);
+    nswboot0 = (optr >> 26) & 1u;
+    if (nswboot0 != 0) {
+        ESP_LOGE(TAG, "nswboot0: still %u after OB write, OPTR=0x%08x",
+                 nswboot0, (unsigned)optr);
+        return false;
+    }
+
+    ESP_LOGI(TAG, "nSWBOOT0=0 confirmed");
+    return true;
+}
+
 /* ── Validation ──────────────────────────────────────────────── */
 
-static bool validate_factory_state(void) {
-    uint32_t uid0     = dap_read_word(STM32_UID_BASE);
-    uint32_t uid1     = dap_read_word(STM32_UID_BASE + 4u);
-    uint32_t uid2     = dap_read_word(STM32_UID_BASE + 8u);
-    uint32_t optr     = dap_read_word(P_FLASH_OPTR);
-    uint32_t p1sr     = dap_read_word(P_FLASH_PCROP1SR);
-    uint32_t p1er     = dap_read_word(P_FLASH_PCROP1ER);
-    uint32_t flash0   = dap_read_word(0x08000000u);
+/* Проверка состояния после регрессии: RDP=0xAA, защиты сняты, флеш пуст. */
+static bool validate_clean_empty(void) {
+    uint32_t uid0      = dap_read_word(STM32_UID_BASE);
+    uint32_t uid1      = dap_read_word(STM32_UID_BASE + 4u);
+    uint32_t uid2      = dap_read_word(STM32_UID_BASE + 8u);
+    uint32_t optr      = dap_read_word(P_FLASH_OPTR);
+    uint32_t p1sr      = dap_read_word(P_FLASH_PCROP1SR);
+    uint32_t p1er      = dap_read_word(P_FLASH_PCROP1ER);
+    uint32_t flash0    = dap_read_word(0x08000000u);
     uint32_t flash_mid = dap_read_word(0x08010000u);
     uint32_t flash_end = dap_read_word(0x0801F800u);
 
@@ -598,7 +677,7 @@ static bool validate_factory_state(void) {
                  && (flash_mid == 0xFFFFFFFFu)
                  && (flash_end == 0xFFFFFFFFu);
 
-    dap_dump_option_bytes("validate_factory_state");
+    dap_dump_option_bytes("validate_clean_empty");
 
     ESP_LOGI(TAG, "Validation: UID=%s RDP=%s PCROP=%s flash=%s",
              uid_ok   ? "OK" : "FAIL",
@@ -622,46 +701,8 @@ static bool validate_factory_state(void) {
     return uid_ok && rdp_ok && pcrop_ok && flash_ok;
 }
 
-static stm_chip_state_t stm_diagnose_internal(void) {
-    uint32_t uid0 = dap_read_word(0x1FFF7590u);
-    uint32_t uid1 = dap_read_word(0x1FFF7594u);
-    uint32_t uid2 = dap_read_word(0x1FFF7598u);
+/* ── Public diagnose ─────────────────────────────────────────── */
 
-    bool uid_blocked = (uid0 == 0 && uid1 == 0 && uid2 == 0) ||
-                       (uid0 == 0xFFFFFFFFu && uid1 == 0xFFFFFFFFu);
-
-    ESP_LOGI(TAG, "Diag: UID=%08x-%08x-%08x blocked=%d",
-             (unsigned)uid0, (unsigned)uid1, (unsigned)uid2, uid_blocked);
-
-    if (uid_blocked) {
-        /* AHB к system memory заблокирован — возможно Level 1 или Level 2.
-         * Различить сможем только попыткой регрессии. */
-        dap_clear_sticky();   /* очистить FAULT'ы от UID-чтений */
-        return STM_STATE_LEVEL1;
-    }
-
-    /* Level 0 — читаем OB через peripheral */
-    uint32_t optr   = dap_read_word(P_FLASH_OPTR);
-    uint32_t p1sr   = dap_read_word(P_FLASH_PCROP1SR);
-    uint32_t p1er   = dap_read_word(P_FLASH_PCROP1ER);
-    uint32_t wrp1a  = dap_read_word(P_FLASH_WRP1AR);
-    uint32_t wrp1b  = dap_read_word(P_FLASH_WRP1BR);
-
-    ESP_LOGI(TAG, "Diag: Level 0 OPTR=%08x PCSR=%08x PCER=%08x WRP1A=%08x WRP1B=%08x",
-             (unsigned)optr, (unsigned)p1sr, (unsigned)p1er,
-             (unsigned)wrp1a, (unsigned)wrp1b);
-
-    bool pcrop_active = (p1sr & 0x7FFF) <= (p1er & 0x7FFF);
-    bool wrp1a_active = (wrp1a & 0x7F) <= ((wrp1a >> 16) & 0x7F);
-    bool wrp1b_active = (wrp1b & 0x7F) <= ((wrp1b >> 16) & 0x7F);
-    bool rdp_clean    = ((optr & 0xFF) == 0xAA);
-
-    if (rdp_clean && !pcrop_active && !wrp1a_active && !wrp1b_active) {
-        return STM_STATE_FACTORY_READY;
-    }
-
-    return STM_STATE_LEVEL0_PROTECTED;
-}
 stm_chip_state_t stm_diagnose(stm32_target_module_t target) {
     DAP_CONFIG_TARGET(target);
 
@@ -688,6 +729,7 @@ stm_chip_state_t stm_diagnose(stm32_target_module_t target) {
 bool stm_reset_to_factory(stm32_target_module_t target) {
     stm_chip_state_t state;
     bool ok = false;
+    bool need_validate = false;
 
     ESP_LOGI(TAG, "=== stm_reset_to_factory: target=%d ===", (int)target);
 
@@ -695,35 +737,51 @@ bool stm_reset_to_factory(stm32_target_module_t target) {
 
     if (!ada_begin(DAP_CONFIG_SWCLK_PIN, DAP_CONFIG_SWDIO_PIN,
                    DAP_CONFIG_nRESET_PIN)) {
-        ESP_LOGE(TAG, "stm_reset_to_factory: ada_begin failed");
+        ESP_LOGE(TAG, "ada_begin failed");
         return false;
     }
     if (!ada_targetConnect(DAP_CONFIG_DEFAULT_CLOCK)) {
-        ESP_LOGE(TAG, "stm_reset_to_factory: ada_targetConnect failed");
+        ESP_LOGE(TAG, "ada_targetConnect failed");
         dap_disconnect();
         return false;
     }
-
     dap_transfer_configure(8, 1024, 1024);
 
-    /* Vector-catch halt: catches core at reset vector before any code runs.
-     * Required for Level 1 where the core may be in a HardFault loop on
-     * empty flash — a raw DHCSR halt cannot break out of that state. */
     if (!stm_halt_at_reset_vector()) {
-        ESP_LOGE(TAG, "stm_reset_to_factory: cannot halt core at reset vector");
+        ESP_LOGE(TAG, "cannot halt core at reset vector");
         stm_deselect();
         dap_disconnect();
         return false;
     }
 
-    dap_dump_option_bytes("pre-factory-reset");
+    dap_dump_option_bytes("pre-reset");
     state = stm_diagnose_internal();
+    ESP_LOGI(TAG, "Diagnosed state: %s", state_name(state));
 
     switch (state) {
 
-    case STM_STATE_FACTORY_READY:
-        ESP_LOGI(TAG, "Chip already at factory defaults — nothing to do");
+    case STM_STATE_CLEAN_EMPTY:
+        ESP_LOGI(TAG, "Chip is clean and empty — only nSWBOOT0 check");
         ok = true;
+        break;
+
+    case STM_STATE_CLEAN_WITH_FW:
+        ESP_LOGI(TAG, "Chip has firmware — performing mass erase");
+        ok = perform_mass_erase();
+        if (ok) need_validate = true;
+        break;
+
+	case STM_STATE_LEVEL1:
+	    ESP_LOGI(TAG, "Chip in Level 1 — regression to Level 0");
+	    ok = perform_direct_regression();
+	    /* perform_direct_regression сам делает reconnect_and_halt в конце */
+	    if (ok) need_validate = true;
+	    break;
+	    
+    case STM_STATE_CORRUPTED:
+        ESP_LOGW(TAG, "Chip in corrupted Level 0 — 3-phase regression");
+        ok = perform_full_regression();
+        if (ok) need_validate = true;
         break;
 
     case STM_STATE_LEVEL2_LOCKED:
@@ -735,31 +793,25 @@ bool stm_reset_to_factory(stm32_target_module_t target) {
         ESP_LOGE(TAG, "SWD not responding");
         ok = false;
         break;
+    }
 
-    case STM_STATE_LEVEL0_PROTECTED:
-        ESP_LOGI(TAG, "Level 0 with active protection — 3-phase regression");
-        ok = perform_full_regression();
-        if (ok) ok = validate_factory_state();
-        break;
+    if (ok && need_validate) {
+        if (!validate_clean_empty()) {
+            ESP_LOGE(TAG, "Validation failed after regression/erase");
+            ok = false;
+        }
+    }
 
-    case STM_STATE_LEVEL1:
-        ESP_LOGI(TAG, "RDP Level 1 — direct regression");
-        ok = perform_direct_regression();
-        if (ok && !reconnect_and_halt()) { ok = false; }
-        if (ok) ok = validate_factory_state();
-        break;
-
-    case STM_STATE_UNKNOWN:
-    default:
-        ESP_LOGW(TAG, "Unknown state — attempting direct regression");
-        ok = perform_direct_regression();
-        if (ok && !reconnect_and_halt()) { ok = false; }
-        if (ok) ok = validate_factory_state();
-        break;
+    /* Установить nSWBOOT0=0 — финальный шаг подготовки к прошивке */
+    if (ok) {
+        if (!ensure_nswboot0_zero()) {
+            ESP_LOGE(TAG, "Failed to set nSWBOOT0=0");
+            ok = false;
+        }
     }
 
     if (ok)
-        ESP_LOGI(TAG, "=== stm_reset_to_factory: SUCCESS ===");
+        ESP_LOGI(TAG, "=== stm_reset_to_factory: SUCCESS (chip ready for programming) ===");
     else
         ESP_LOGE(TAG, "=== stm_reset_to_factory: FAILED ===");
 
@@ -767,6 +819,8 @@ bool stm_reset_to_factory(stm32_target_module_t target) {
     dap_disconnect();
     return ok;
 }
+
+/* ── Test entry ──────────────────────────────────────────────── */
 
 void test_reset_to_factory(void) {
     ESP_LOGI(TAG, "=== test_reset_to_factory start ===");
