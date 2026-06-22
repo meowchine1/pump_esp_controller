@@ -25,53 +25,17 @@
 
 #include "dap.h"
 #include "esp_timer.h"
+#include "esp_log.h"
 #include "include/Ada_DAP.h"
 #include "include/DAP_STM32.h"
+
+
 static inline uint32_t millis(void) {
     return (uint32_t)(esp_timer_get_time() / 1000);
 }
 extern device_t target_device;
+static const char *FTAG = "STM";
 
-/* ------------------------------------------------------------------ */
-/*  Register definitions (STM32G4 RM0440)                              */
-/* ------------------------------------------------------------------ */
-#define G4_FLASH_BASE   0x40022000UL
-#define G4_FLASH_KEYR   (G4_FLASH_BASE + 0x08)
-#define G4_FLASH_SR     (G4_FLASH_BASE + 0x10)
-#define G4_FLASH_CR     (G4_FLASH_BASE + 0x14)
-
-/* FLASH_CR */
-#define CR_PG           (1u << 0)
-#define CR_PER          (1u << 1)
-#define CR_MER1         (1u << 2)
-#define CR_PNB_POS      3
-#define CR_PNB_MSK      (0xFFu << CR_PNB_POS)   /* PNB[10:3] */
-#define CR_BKER         (1u << 11)
-#define CR_MER2         (1u << 15)
-#define CR_STRT         (1u << 16)
-#define CR_LOCK         (1u << 31)
-
-/* FLASH_SR */
-#define SR_EOP          (1u << 0)
-#define SR_OPERR        (1u << 1)
-#define SR_PROGERR      (1u << 3)
-#define SR_WRPERR       (1u << 4)
-#define SR_PGAERR       (1u << 5)
-#define SR_SIZERR       (1u << 6)
-#define SR_PGSERR       (1u << 7)
-#define SR_MISERR       (1u << 8)
-#define SR_FASTERR      (1u << 9)
-#define SR_RDERR        (1u << 14)
-#define SR_OPTVERR      (1u << 15)
-#define SR_BSY          (1u << 16)
-#define SR_ERR_MASK     (SR_OPERR | SR_PROGERR | SR_WRPERR | SR_PGAERR | \
-                         SR_SIZERR | SR_PGSERR | SR_MISERR | SR_FASTERR | \
-                         SR_RDERR)
-
-#define G4_FLASH_START  0x08000000UL
-#define G4_PAGE_SIZE    0x800UL              /* 2 KB */
-#define FLASH_KEY1      0x45670123UL
-#define FLASH_KEY2      0xCDEF89ABUL
 
 /* Software shadow of FLASH_CR: core is halted and only we write it,
  * so no need to read-modify-write over SWD every time. */
@@ -139,75 +103,83 @@ static void g4_flash_lock(void) {
     dap_write_word(G4_FLASH_CR, g_cr_shadow);
 }
 
-/* ------------------------------------------------------------------ */
-/*  Erase one page                                                     */
-/* ------------------------------------------------------------------ */
-/* `page` is index inside the bank; `bank` = 0 (bank1) or 1 (bank2). */
 static bool g4_erase_page(uint32_t page, uint32_t bank) {
-    if (!g4_wait_bsy(100)) return false;
-
-    uint32_t cr = g_cr_shadow;
-    cr &= ~(CR_PNB_MSK | CR_BKER | CR_PG | CR_PER | CR_STRT |
-            CR_MER1 | CR_MER2);
-    cr |= CR_PER;
-    cr |= (page & 0xFF) << CR_PNB_POS;
-    if (bank) cr |= CR_BKER;
-    g4_cr_write(cr);
-
-    /* start */
-    g4_cr_write(cr | CR_STRT);
-
-    if (!g4_wait_bsy(1000)) {
-        printf("page erase timeout (page=%u bank=%u)\r\n",
-               (unsigned)page, (unsigned)bank);
+    if (!g4_wait_bsy(100)) {
+        ESP_LOGE(FTAG, "erase_page: pre-BSY timeout");
         return false;
     }
 
-    bool ok = g4_check_sr();
+    /* Очистка stale-флагов SR перед операцией */
+    uint32_t sr = dap_read_word(G4_FLASH_SR);
+    if (sr & (SR_ERR_MASK | SR_EOP)) {
+        ESP_LOGI(FTAG, "erase_page: clearing stale SR=0x%08x", (unsigned)sr);
+        dap_write_word(G4_FLASH_SR, sr & (SR_ERR_MASK | SR_EOP));
+    }
 
-    /* leave PER off for next op */
-    g4_cr_write(g_cr_shadow & ~CR_PER);
-    return ok;
-}
+    /* Прочитать актуальный CR — наш shadow мог расходиться с реальностью */
+    uint32_t cr = dap_read_word(G4_FLASH_CR);
+    g_cr_shadow = cr;
 
-/* ------------------------------------------------------------------ */
-/*  Erase range [addr, addr+size)  —  page-granular                    */
-/* ------------------------------------------------------------------ */
-bool stm_erase_range(uint32_t addr, uint32_t size) {
-    if (addr < G4_FLASH_START) addr += G4_FLASH_START;      /* tolerate 0-based */
-
-    uint32_t first = (addr - G4_FLASH_START) / G4_PAGE_SIZE;
-    uint32_t last  = (addr + size - 1 - G4_FLASH_START) / G4_PAGE_SIZE;
-
-    if (!g4_flash_unlock()) return false;
-
-    /* Dual-bank only for parts with >= 256 KB total flash that actually
-     * have DBANK enabled. For G431 (128 KB) this branch is never taken. */
-    uint32_t pages_per_bank = 0;
-    uint32_t optr = dap_read_word(0x40022020);
-	bool dual_bank = (optr >> 22) & 1u;        /* DBANK */
-	if (dual_bank)
-	    pages_per_bank = (target_device.flash_size / 2) / G4_PAGE_SIZE;
+    /* Подготовить CR для erase: сброс режимных битов, ставим PER+PNB+BKER+STRT */
+    cr &= ~(CR_PNB_MSK | CR_BKER | CR_PG | CR_PER | CR_STRT | CR_MER1 | CR_MER2);
+    cr |= CR_PER;
     
-    if (dual_bank) {
-        pages_per_bank = target_device.flash_size / 2 / G4_PAGE_SIZE;
+    /* ФИКС МАСКИ: Ограничиваем номер страницы строго в пределах одного банка (0..31 для 2КБ страниц) */
+    cr |= ((page & 0x1Fu) << CR_PNB_POS); 
+    
+    if (bank) {
+        cr |= CR_BKER;
+    }
+    
+    cr |= CR_STRT;
+
+    ESP_LOGI(FTAG, "erase_page %u bank=%u: CR=0x%08x", (unsigned)page, (unsigned)bank, (unsigned)cr);
+    
+    // Пишем через защищенную функцию (которая при необходимости шлет ключи)
+    g4_cr_write(cr); 
+
+    // === ЛОГИКА ОЖИДАНИЯ ДЛЯ SWD СТЕНДОВ ===
+    // После взвода STRT даем ядру короткий толчок RUN/HALT, если wait_bsy не может 
+    // достучаться до шины во время физического прожига кремния. 
+    // (Если g4_wait_bsy уже делает это внутри, строки ниже можно убрать)
+    dap_write_word(DAP_DHCSR, 0xA54F0001u); // RUN
+    vTaskDelay(pdMS_TO_TICKS(20));          // Стирание 1 страницы занимает ~20мс
+    dap_write_word(DAP_DHCSR, 0xA54F0003u); // HALT
+
+    if (!g4_wait_bsy(1000)) {
+        ESP_LOGE(FTAG, "erase_page: BSY timeout, SR=0x%08x", (unsigned)dap_read_word(G4_FLASH_SR));
+        return false;
     }
 
-    for (uint32_t p = first; p <= last; p++) {
-        uint32_t bank = 0;
-        uint32_t bp   = p;
-        if (dual_bank && p >= pages_per_bank) {
-            bank = 1;
-            bp   = p - pages_per_bank;
-        }
-        if (!g4_erase_page(bp, bank)) {
-            g4_flash_lock();
-            return false;
-        }
+    /* Проверка SR с явным логом */
+    sr = dap_read_word(G4_FLASH_SR);
+    ESP_LOGI(FTAG, "erase_page %u: post-BSY SR=0x%08x", (unsigned)page, (unsigned)sr);
+
+    bool ok = true;
+    if (sr & SR_ERR_MASK) {
+        ESP_LOGE(FTAG, "erase_page %u FAILED: SR=0x%08x "
+                       "(PROGERR=%u PGSERR=%u SIZERR=%u PGAERR=%u WRPERR=%u "
+                       "OPERR=%u MISERR=%u FASTERR=%u)", 
+                 (unsigned)page, (unsigned)sr, 
+                 !!(sr & SR_PROGERR), !!(sr & SR_PGSERR), !!(sr & SR_SIZERR), 
+                 !!(sr & SR_PGAERR), !!(sr & SR_WRPERR), !!(sr & SR_OPERR), 
+                 !!(sr & SR_MISERR), !!(sr & SR_FASTERR));
+        dap_write_word(G4_FLASH_SR, sr & (SR_ERR_MASK | SR_EOP));
+        ok = false;
     }
 
-    g4_flash_lock();
-    return true;
+    if (sr & SR_EOP) {
+        dap_write_word(G4_FLASH_SR, SR_EOP);
+    }
+
+    /* Сбросить PER, PNB, BKER, STRT в shadow */
+    g_cr_shadow &= ~(CR_PER | CR_PNB_MSK | CR_BKER | CR_STRT);
+    
+    // ФИКС БЛОКИРОВКИ: Сбрасываем биты режима ТОЛЬКО через g4_cr_write, 
+    // так как обычный dap_write_word будет проигнорирован из-за защелкнувшегося LOCK!
+    g4_cr_write(g_cr_shadow); 
+
+    return ok;
 }
 
 /* ------------------------------------------------------------------ */
@@ -218,12 +190,11 @@ bool stm_erase_range(uint32_t addr, uint32_t size) {
  * in the first `size` bytes). */
 bool stm_programBlock(uint32_t addr, const uint8_t *buf, uint32_t size) {
     if (!size) return true;
-
     if (addr < G4_FLASH_START) addr += G4_FLASH_START;
-
+    
+    // Проверка аппаратного выравнивания STM32G4 на 8 байт (Double-Word)
     if (addr & 0x7u) {
-        printf("stm_programBlock: addr 0x%08x not 8-byte aligned\r\n",
-               (unsigned)addr);
+        printf("stm_programBlock: addr 0x%08x not 8-byte aligned\r\n", (unsigned)addr);
         return false;
     }
 
@@ -242,37 +213,119 @@ bool stm_programBlock(uint32_t addr, const uint8_t *buf, uint32_t size) {
 
     bool ok = g4_flash_unlock();
     if (ok) ok = g4_wait_bsy(100);
-
+    
     if (ok) {
-        /* Enter programming mode.  From here every pair of 32-bit writes
-         * into flash area programs one 64-bit word.  The flash controller
-         * asserts WAIT on the AHB while BSY; DAP retries automatically. */
-        g4_cr_write((g_cr_shadow & ~(CR_PER | CR_STRT |
-                                      CR_MER1 | CR_MER2)) | CR_PG);
+        /* Очистка stale-флагов SR перед программированием */
+        uint32_t sr = dap_read_word(G4_FLASH_SR);
+        if (sr & (SR_ERR_MASK | SR_EOP)) {
+            dap_write_word(G4_FLASH_SR, sr & (SR_ERR_MASK | SR_EOP));
+        }
 
-        ok = dap_write_block(addr, buf, padded);
+        /* Входим в режим программирования.
+         * Сбрасываем остальные режимные биты, оставляем только CR_PG */
+        uint32_t cr = g_cr_shadow & ~(CR_PER | CR_STRT | CR_MER1 | CR_MER2 | CR_PNB_MSK | CR_BKER);
+        cr |= CR_PG;
+        g4_cr_write(cr);
 
-        if (ok) ok = g4_wait_bsy(2000);
+        // === ИСПРАВЛЕНИЕ: ПАКЕТНЫЙ SWD-ПРОЖИГ ПАРАМИ ПО 32 БИТА ===
+        // Вместо dap_write_block, который вешал шину, мы адаптируем логику 
+        // вашей функции flash_program_double_word для удаленного выполнения через SWD.
+        for (uint32_t i = 0; i < padded; i += 8) {
+            uint32_t word0, word1;
+            // Извлекаем 64-битное значение как два 32-битных слова
+            memcpy(&word0, buf + i, 4);
+            memcpy(&word1, buf + i + 4, 4);
+
+            // Атомарно пишем Word0, затем Word1 строго на максимальной скорости SWD
+            dap_write_word(addr + i, word0);
+            dap_write_word(addr + i + 4, word1);
+
+            // Ждем завершения операции записи этой пары в кремний (обычно 20-40 мкс)
+            if (!g4_wait_bsy(100)) {
+                printf("stm_programBlock: BSY timeout at addr 0x%08x\r\n", (unsigned)(addr + i));
+                ok = false;
+                break;
+            }
+
+            // Быстрая проверка ошибок на этой итерации
+            uint32_t current_sr = dap_read_word(G4_FLASH_SR);
+            if (current_sr & SR_ERR_MASK) {
+                printf("stm_programBlock: Flash error 0x%08x at addr 0x%08x\r\n", (unsigned)current_sr, (unsigned)(addr + i));
+                ok = false;
+                break;
+            }
+        }
+
         if (ok) ok = g4_check_sr();
 
-        /* leave PG off */
+        /* Выходим из режима программирования (leave PG off) */
         g4_cr_write(g_cr_shadow & ~CR_PG);
     }
-
+    
     g4_flash_lock();
     if (padbuf) free(padbuf);
     return ok;
 }
 
+bool stm_erase_range(uint32_t addr, uint32_t size) {
+    if (addr < G4_FLASH_START) addr += G4_FLASH_START;
+
+    uint32_t first = (addr - G4_FLASH_START) / G4_PAGE_SIZE;
+    uint32_t last  = (addr + size - 1 - G4_FLASH_START) / G4_PAGE_SIZE;
+
+    if (!g4_flash_unlock()) {
+        ESP_LOGE(FTAG, "erase_range: unlock failed");
+        return false;
+    }
+
+    uint32_t optr = dap_read_word(0x40022020);
+    bool dual_bank = (optr >> 22) & 1u;
+    uint32_t pages_per_bank = 0;
+    if (dual_bank) {
+        pages_per_bank = (target_device.flash_size / 2) / G4_PAGE_SIZE;
+    }
+
+    ESP_LOGI(FTAG, "erase_range: pages %u..%u, dual_bank=%u, pages_per_bank=%u",
+             (unsigned)first, (unsigned)last,
+             (unsigned)dual_bank, (unsigned)pages_per_bank);
+
+    for (uint32_t p = first; p <= last; p++) {
+        uint32_t bank = 0;
+        uint32_t bp   = p;
+        if (dual_bank && p >= pages_per_bank) {
+            bank = 1;
+            bp   = p - pages_per_bank;
+        }
+        if (!g4_erase_page(bp, bank)) {
+            ESP_LOGE(FTAG, "erase_range: FAILED at logical page %u (bank=%u, bp=%u)",
+                     (unsigned)p, (unsigned)bank, (unsigned)bp);
+            g4_flash_lock();
+            return false;
+        }
+    }
+
+    ESP_LOGI(FTAG, "erase_range: all %u pages erased OK", 
+             (unsigned)(last - first + 1));
+    g4_flash_lock();
+    return true;
+}
 /* ------------------------------------------------------------------ */
 /*  Public entry points matching the existing API                      */
 /* ------------------------------------------------------------------ */
 
 /* Called from stm_programPrepare() -> replaces the old sector-based stub. */
-uint32_t stm_program_start(uint32_t addr, uint32_t size) {
-    stm_erase_range(addr, size);
-    return addr;
+uint32_t stm_program_start(uint32_t addr, uint32_t size) { 
+    // Поскольку stm_reset_to_factory уже очистила весь кристалл до 0xFF,
+    // мы просто транслируем относительный адрес в физический адрес Flash STM32G4
+    if (addr < G4_FLASH_START) {
+        addr += G4_FLASH_START;
+    }
+    
+    // Возвращаем 0x08000000, сигнализируя верхнему уровню об успехе
+    return addr; 
 }
+
+
 
 /* Full-chip mass erase using MER1 (+MER2 if dual-bank). */
 void stm_erase(void) {

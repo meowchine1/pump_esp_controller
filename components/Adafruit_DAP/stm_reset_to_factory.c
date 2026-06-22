@@ -32,15 +32,15 @@
 #include "dap_config.h"
 
 /* STM32G4 flash controller (base 0x40022000) */
-#define P_FLASH_KEYR     0x40022008u
-#define P_FLASH_OPTKEYR  0x4002200Cu
-#define P_FLASH_SR       0x40022010u
-#define P_FLASH_CR       0x40022014u
-#define P_FLASH_OPTR     0x40022020u
-#define P_FLASH_PCROP1SR 0x40022024u
-#define P_FLASH_PCROP1ER 0x40022028u
-#define P_FLASH_WRP1AR   0x4002202Cu
-#define P_FLASH_WRP1BR   0x40022030u
+//#define P_FLASH_KEYR     0x40022008u
+//#define P_FLASH_OPTKEYR  0x4002200Cu
+//#define P_FLASH_SR       0x40022010u
+//#define P_FLASH_CR       0x40022014u
+//define P_FLASH_OPTR     0x40022020u
+//#define P_FLASH_PCROP1SR 0x40022024u
+//#define P_FLASH_PCROP1ER 0x40022028u
+//#define P_FLASH_WRP1AR   0x4002202Cu
+//#define P_FLASH_WRP1BR   0x40022030u
 
 /* FLASH_CR bits */
 #define P_CR_LOCK       (1u << 31)
@@ -174,7 +174,7 @@ static bool reconnect_and_halt(void) {
 
 /* Мягкий reconnect — БЕЗ SYSRESETREQ.
  * Используется сразу после OBL_LAUNCH, чтобы не прервать физический коммит OB. */
-static bool reconnect_after_obl_launch_soft(void) {
+/*static bool reconnect_after_obl_launch_soft(void) {
     dap_disconnect();
     vTaskDelay(pdMS_TO_TICKS(100));
 
@@ -197,7 +197,7 @@ static bool reconnect_after_obl_launch_soft(void) {
     uint32_t dhcsr = dap_read_word(0xE000EDF0u);
     ESP_LOGI(TAG, "soft reconnect: DHCSR=0x%08x", (unsigned)dhcsr);
     return true;
-}
+}*/
 
 /* ── Diagnose ────────────────────────────────────────────────── */
 

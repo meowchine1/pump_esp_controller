@@ -252,6 +252,50 @@
 #define FLASH_OPTKEYR_KEY1		((uint32_t)0x08192a3b)
 #define FLASH_OPTKEYR_KEY2		((uint32_t)0x4c5d6e7f)
 
+
+
+/* ------------------------------------------------------------------ */
+/*  Register definitions (STM32G4 RM0440)                              */
+/* ------------------------------------------------------------------ */
+#define G4_FLASH_BASE   0x40022000UL
+#define G4_FLASH_KEYR   (G4_FLASH_BASE + 0x08)
+#define G4_FLASH_SR     (G4_FLASH_BASE + 0x10)
+#define G4_FLASH_CR     (G4_FLASH_BASE + 0x14)
+
+/* FLASH_CR */
+#define CR_PG           (1u << 0)
+#define CR_PER          (1u << 1)
+#define CR_MER1         (1u << 2)
+#define CR_PNB_POS      3
+#define CR_PNB_MSK      (0xFFu << CR_PNB_POS)   /* PNB[10:3] */
+#define CR_BKER         (1u << 11)
+#define CR_MER2         (1u << 15)
+#define CR_STRT         (1u << 16)
+#define CR_LOCK         (1u << 31)
+
+/* FLASH_SR */
+#define SR_EOP          (1u << 0)
+#define SR_OPERR        (1u << 1)
+#define SR_PROGERR      (1u << 3)
+#define SR_WRPERR       (1u << 4)
+#define SR_PGAERR       (1u << 5)
+#define SR_SIZERR       (1u << 6)
+#define SR_PGSERR       (1u << 7)
+#define SR_MISERR       (1u << 8)
+#define SR_FASTERR      (1u << 9)
+#define SR_RDERR        (1u << 14)
+#define SR_OPTVERR      (1u << 15)
+#define SR_BSY          (1u << 16)
+#define SR_ERR_MASK     (SR_OPERR | SR_PROGERR | SR_WRPERR | SR_PGAERR | \
+                         SR_SIZERR | SR_PGSERR | SR_MISERR | SR_FASTERR | \
+                         SR_RDERR)
+
+#define G4_FLASH_START  0x08000000UL
+#define G4_PAGE_SIZE    0x800UL              /* 2 KB */
+#define FLASH_KEY1      0x45670123UL
+#define FLASH_KEY2      0xCDEF89ABUL
+
+
 /* --- Function prototypes ------------------------------------------------- */
 
 //BEGIN_DECLS

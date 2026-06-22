@@ -50,194 +50,10 @@ extern uint32_t stm_program_start(uint32_t addr, uint32_t size);
 extern bool     stm_programBlock (uint32_t addr, const uint8_t *buf, uint32_t size);
 static const char *TAG = "STM";
 
-//--------------------------------------------------------------------+
-// MACRO TYPEDEF CONSTANT ENUM DECLARATION
-//--------------------------------------------------------------------+
-#define DHCSR 0xe000edf0
-#define DEMCR 0xe000edfc
-#define AIRCR 0xe000ed0c
-
-#define DAP_DBGMCU_IDCODE 0xE0042000
-//#define STM32_FLASHSIZE 0x1FFF7A22
-#define STM32_FLASHSIZE 0x1FFF75E0UL
-
-
-// defined in the stm32g431xx.h
-#define PERIPH_BASE           (0x40000000UL) /*!< Peripheral base address */
-#define AHB1PERIPH_BASE       (PERIPH_BASE + 0x00020000UL)
-
-#define FLASH_R_BASE          (AHB1PERIPH_BASE + 0x2000UL)
-
-/* from black magic probe
-    static const uint32_t stm32l4_flash_regs_map[FLASH_REGS_COUNT] = {
-	STM32L4_FPEC_BASE + 0x08U, // KEYR
-	STM32L4_FPEC_BASE + 0x0cU, // OPTKEYR
-	STM32L4_FPEC_BASE + 0x10U, // SR
-	STM32L4_FPEC_BASE + 0x14U, // CR
-	STM32L4_FPEC_BASE + 0x20U, // OPTR
-	STM32L4_FLASH_SIZE_REG,    // FLASHSIZE
-};*/
-
-// Flash Interface Registers
-//#define FLASH_R_BASE 0x40023C00UL
-//#define FLASH_ACR (FLASH_R_BASE + 0x00)
-#define FLASH_KEYR (FLASH_R_BASE + 0x08) //0x04)
-#define FLASH_OPTKEYR (FLASH_R_BASE + 0x0C) //0x08)
-#define FLASH_SR (FLASH_R_BASE + 0x10) //0x0C)
-#define FLASH_CR (FLASH_R_BASE + 0x14) //0x10)
-//#define FLASH_OPTCR (FLASH_R_BASE + 0x14)
-//#define FLASH_OPTCR1 (FLASH_R_BASE + 0x18)
-
-
-//--------------------------------------------------------------------------------------------------------------------------------------
-
-/*******************  Bits definition for FLASH_SR register  ******************/
-#define FLASH_SR_EOP_Pos                  (0U)
-#define FLASH_SR_EOP_Msk                  (0x1UL << FLASH_SR_EOP_Pos)          /*!< 0x00000001 */
-#define FLASH_SR_EOP                      FLASH_SR_EOP_Msk
-#define FLASH_SR_OPERR_Pos                (1U)
-#define FLASH_SR_OPERR_Msk                (0x1UL << FLASH_SR_OPERR_Pos)        /*!< 0x00000002 */
-#define FLASH_SR_OPERR                    FLASH_SR_OPERR_Msk
-#define FLASH_SR_PROGERR_Pos              (3U)
-#define FLASH_SR_PROGERR_Msk              (0x1UL << FLASH_SR_PROGERR_Pos)      /*!< 0x00000008 */
-#define FLASH_SR_PROGERR                  FLASH_SR_PROGERR_Msk
-#define FLASH_SR_WRPERR_Pos               (4U)
-#define FLASH_SR_WRPERR_Msk               (0x1UL << FLASH_SR_WRPERR_Pos)       /*!< 0x00000010 */
-#define FLASH_SR_WRPERR                   FLASH_SR_WRPERR_Msk
-#define FLASH_SR_PGAERR_Pos               (5U)
-#define FLASH_SR_PGAERR_Msk               (0x1UL << FLASH_SR_PGAERR_Pos)       /*!< 0x00000020 */
-#define FLASH_SR_PGAERR                   FLASH_SR_PGAERR_Msk
-#define FLASH_SR_SIZERR_Pos               (6U)
-#define FLASH_SR_SIZERR_Msk               (0x1UL << FLASH_SR_SIZERR_Pos)       /*!< 0x00000040 */
-#define FLASH_SR_SIZERR                   FLASH_SR_SIZERR_Msk
-#define FLASH_SR_PGSERR_Pos               (7U)
-#define FLASH_SR_PGSERR_Msk               (0x1UL << FLASH_SR_PGSERR_Pos)       /*!< 0x00000080 */
-#define FLASH_SR_PGSERR                   FLASH_SR_PGSERR_Msk
-#define FLASH_SR_MISERR_Pos               (8U)
-#define FLASH_SR_MISERR_Msk               (0x1UL << FLASH_SR_MISERR_Pos)       /*!< 0x00000100 */
-#define FLASH_SR_MISERR                   FLASH_SR_MISERR_Msk
-#define FLASH_SR_FASTERR_Pos              (9U)
-#define FLASH_SR_FASTERR_Msk              (0x1UL << FLASH_SR_FASTERR_Pos)      /*!< 0x00000200 */
-#define FLASH_SR_FASTERR                  FLASH_SR_FASTERR_Msk
-#define FLASH_SR_RDERR_Pos                (14U)
-#define FLASH_SR_RDERR_Msk                (0x1UL << FLASH_SR_RDERR_Pos)        /*!< 0x00004000 */
-#define FLASH_SR_RDERR                    FLASH_SR_RDERR_Msk
-#define FLASH_SR_OPTVERR_Pos              (15U)
-#define FLASH_SR_OPTVERR_Msk              (0x1UL << FLASH_SR_OPTVERR_Pos)      /*!< 0x00008000 */
-#define FLASH_SR_OPTVERR                  FLASH_SR_OPTVERR_Msk
-#define FLASH_SR_BSY_Pos                  (16U)
-#define FLASH_SR_BSY_Msk                  (0x1UL << FLASH_SR_BSY_Pos)          /*!< 0x00010000 */
-#define FLASH_SR_BSY                      FLASH_SR_BSY_Msk
-
-/*******************  Bits definition for FLASH_CR register  ******************/
-#define FLASH_CR_PG_Pos                   (0U)
-#define FLASH_CR_PG_Msk                   (0x1UL << FLASH_CR_PG_Pos)           /*!< 0x00000001 */
-#define FLASH_CR_PG                       FLASH_CR_PG_Msk
-#define FLASH_CR_PER_Pos                  (1U)
-#define FLASH_CR_PER_Msk                  (0x1UL << FLASH_CR_PER_Pos)          /*!< 0x00000002 */
-#define FLASH_CR_PER                      FLASH_CR_PER_Msk
-#define FLASH_CR_MER1_Pos                 (2U)
-#define FLASH_CR_MER1_Msk                 (0x1UL << FLASH_CR_MER1_Pos)         /*!< 0x00000004 */
-#define FLASH_CR_MER1                     FLASH_CR_MER1_Msk
-#define FLASH_CR_PNB_Pos                  (3U)
-#define FLASH_CR_PNB_Msk                  (0x3FUL << FLASH_CR_PNB_Pos)         /*!< 0x000001F8 */
-#define FLASH_CR_PNB                      FLASH_CR_PNB_Msk
-#define FLASH_CR_STRT_Pos                 (16U)
-#define FLASH_CR_STRT_Msk                 (0x1UL << FLASH_CR_STRT_Pos)         /*!< 0x00010000 */
-#define FLASH_CR_STRT                     FLASH_CR_STRT_Msk
-#define FLASH_CR_OPTSTRT_Pos              (17U)
-#define FLASH_CR_OPTSTRT_Msk              (0x1UL << FLASH_CR_OPTSTRT_Pos)      /*!< 0x00020000 */
-#define FLASH_CR_OPTSTRT                  FLASH_CR_OPTSTRT_Msk
-#define FLASH_CR_FSTPG_Pos                (18U)
-#define FLASH_CR_FSTPG_Msk                (0x1UL << FLASH_CR_FSTPG_Pos)        /*!< 0x00040000 */
-#define FLASH_CR_FSTPG                    FLASH_CR_FSTPG_Msk
-#define FLASH_CR_EOPIE_Pos                (24U)
-#define FLASH_CR_EOPIE_Msk                (0x1UL << FLASH_CR_EOPIE_Pos)        /*!< 0x01000000 */
-#define FLASH_CR_EOPIE                    FLASH_CR_EOPIE_Msk
-#define FLASH_CR_ERRIE_Pos                (25U)
-#define FLASH_CR_ERRIE_Msk                (0x1UL << FLASH_CR_ERRIE_Pos)        /*!< 0x02000000 */
-#define FLASH_CR_ERRIE                    FLASH_CR_ERRIE_Msk
-#define FLASH_CR_RDERRIE_Pos              (26U)
-#define FLASH_CR_RDERRIE_Msk              (0x1UL << FLASH_CR_RDERRIE_Pos)      /*!< 0x04000000 */
-#define FLASH_CR_RDERRIE                  FLASH_CR_RDERRIE_Msk
-#define FLASH_CR_OBL_LAUNCH_Pos           (27U)
-#define FLASH_CR_OBL_LAUNCH_Msk           (0x1UL << FLASH_CR_OBL_LAUNCH_Pos)   /*!< 0x08000000 */
-#define FLASH_CR_OBL_LAUNCH               FLASH_CR_OBL_LAUNCH_Msk
-#define FLASH_CR_SEC_PROT1_Pos            (28U)
-#define FLASH_CR_SEC_PROT1_Msk            (0x1UL << FLASH_CR_SEC_PROT1_Pos)    /*!< 0x10000000 */
-#define FLASH_CR_SEC_PROT1                FLASH_CR_SEC_PROT1_Msk
-#define FLASH_CR_OPTLOCK_Pos              (30U)
-#define FLASH_CR_OPTLOCK_Msk              (0x1UL << FLASH_CR_OPTLOCK_Pos)      /*!< 0x40000000 */
-#define FLASH_CR_OPTLOCK                  FLASH_CR_OPTLOCK_Msk
-#define FLASH_CR_LOCK_Pos                 (31U)
-#define FLASH_CR_LOCK_Msk                 (0x1UL << FLASH_CR_LOCK_Pos)         /*!< 0x80000000 */
-#define FLASH_CR_LOCK                     FLASH_CR_LOCK_Msk
-
-#define FLASH_CR_MER2			(1 << 15)
-#define FLASH_CR_START			(1 << 16)
-
-//--------------------------------------------------------------------------------------------------------------------------------------
 
 
 
 
-///*******************  Bits definition for FLASH_SR register  ******************/
-//#define FLASH_SR_EOP_Pos (0U)
-//#define FLASH_SR_EOP_Msk (0x1UL << FLASH_SR_EOP_Pos) /*!< 0x00000001 */
-//#define FLASH_SR_EOP FLASH_SR_EOP_Msk
-//#define FLASH_SR_SOP_Pos (1U)
-//#define FLASH_SR_SOP_Msk (0x1UL << FLASH_SR_SOP_Pos) /*!< 0x00000002 */
-//#define FLASH_SR_SOP FLASH_SR_SOP_Msk
-//#define FLASH_SR_WRPERR_Pos (4U)
-//#define FLASH_SR_WRPERR_Msk (0x1UL << FLASH_SR_WRPERR_Pos) /*!< 0x00000010 */
-//#define FLASH_SR_WRPERR FLASH_SR_WRPERR_Msk
-//#define FLASH_SR_PGAERR_Pos (5U)
-//#define FLASH_SR_PGAERR_Msk (0x1UL << FLASH_SR_PGAERR_Pos) /*!< 0x00000020 */
-//#define FLASH_SR_PGAERR FLASH_SR_PGAERR_Msk
-//#define FLASH_SR_PGPERR_Pos (6U)
-//#define FLASH_SR_PGPERR_Msk (0x1UL << FLASH_SR_PGPERR_Pos) /*!< 0x00000040 */
-//#define FLASH_SR_PGPERR FLASH_SR_PGPERR_Msk
-//#define FLASH_SR_PGSERR_Pos (7U)
-//#define FLASH_SR_PGSERR_Msk (0x1UL << FLASH_SR_PGSERR_Pos) /*!< 0x00000080 */
-//#define FLASH_SR_PGSERR FLASH_SR_PGSERR_Msk
-//#define FLASH_SR_BSY_Pos (16U)
-//#define FLASH_SR_BSY_Msk (0x1UL << FLASH_SR_BSY_Pos) /*!< 0x00010000 */
-//#define FLASH_SR_BSY FLASH_SR_BSY_Msk
-//
-///*******************  Bits definition for FLASH_CR register  ******************/
-//#define FLASH_CR_PG_Pos (0U)
-//#define FLASH_CR_PG_Msk (0x1UL << FLASH_CR_PG_Pos) /*!< 0x00000001 */
-//#define FLASH_CR_PG FLASH_CR_PG_Msk
-//#define FLASH_CR_SER_Pos (1U)
-//#define FLASH_CR_SER_Msk (0x1UL << FLASH_CR_SER_Pos) /*!< 0x00000002 */
-//#define FLASH_CR_SER FLASH_CR_SER_Msk
-//#define FLASH_CR_MER_Pos (2U)
-//#define FLASH_CR_MER_Msk (0x1UL << FLASH_CR_MER_Pos) /*!< 0x00000004 */
-//#define FLASH_CR_MER FLASH_CR_MER_Msk
-//#define FLASH_CR_SNB_Pos (3U)
-//#define FLASH_CR_SNB_Msk (0x1FUL << FLASH_CR_SNB_Pos) /*!< 0x000000F8 */
-//#define FLASH_CR_SNB FLASH_CR_SNB_Msk
-//#define FLASH_CR_SNB_0 (0x01UL << FLASH_CR_SNB_Pos) /*!< 0x00000008 */
-//#define FLASH_CR_SNB_1 (0x02UL << FLASH_CR_SNB_Pos) /*!< 0x00000010 */
-//#define FLASH_CR_SNB_2 (0x04UL << FLASH_CR_SNB_Pos) /*!< 0x00000020 */
-//#define FLASH_CR_SNB_3 (0x08UL << FLASH_CR_SNB_Pos) /*!< 0x00000040 */
-//#define FLASH_CR_SNB_4 (0x10UL << FLASH_CR_SNB_Pos) /*!< 0x00000080 */
-//#define FLASH_CR_PSIZE_Pos (8U)
-//#define FLASH_CR_PSIZE_Msk (0x3UL << FLASH_CR_PSIZE_Pos) /*!< 0x00000300 */
-//#define FLASH_CR_PSIZE FLASH_CR_PSIZE_Msk
-//#define FLASH_CR_PSIZE_0 (0x1UL << FLASH_CR_PSIZE_Pos) /*!< 0x00000100 */
-//#define FLASH_CR_PSIZE_1 (0x2UL << FLASH_CR_PSIZE_Pos) /*!< 0x00000200 */
-//#define FLASH_CR_STRT_Pos (16U)
-//#define FLASH_CR_STRT_Msk (0x1UL << FLASH_CR_STRT_Pos) /*!< 0x00010000 */
-//#define FLASH_CR_STRT FLASH_CR_STRT_Msk
-//#define FLASH_CR_EOPIE_Pos (24U)
-//#define FLASH_CR_EOPIE_Msk (0x1UL << FLASH_CR_EOPIE_Pos) /*!< 0x01000000 */
-//#define FLASH_CR_EOPIE FLASH_CR_EOPIE_Msk
-//#define FLASH_CR_LOCK_Pos (31U)
-//#define FLASH_CR_LOCK_Msk (0x1UL << FLASH_CR_LOCK_Pos) /*!< 0x80000000 */
-//#define FLASH_CR_LOCK FLASH_CR_LOCK_Msk
-
-//#define FLASH_CR_PSIZE_WORD (2UL << FLASH_CR_PSIZE_Pos)
 // Look up table for MCU ID
 struct {
 	uint32_t mcuid;
@@ -326,8 +142,8 @@ bool stm_select(uint32_t *found_id) {
 	dap_write_word(FLASH_KEYR, 0xCDEF89AB); // key 2
 }*/
 
-#define FLASH_KEYR      0x40022008
-#define FLASH_OPTKEYR   0x4002200C
+//#define FLASH_KEYR      0x40022008
+//#define FLASH_OPTKEYR   0x4002200C
 
 void stm_flash_unlock(void) {
     // 1. Разблокировка основного контроллера Flash
@@ -353,32 +169,48 @@ void stm_programPrepare(uint32_t addr, uint32_t size){
     stm_program_start(addr, size);
   }
 
-
-
 bool stm_verifyFlash(uint32_t addr, const uint8_t *data, uint32_t size) {
-	uint8_t buf[4 * 1024];
+    uint8_t buf[4 * 1024];
+    uint32_t offset = 0; // Вводим смещение, чтобы не сбивать указатель `data`
 
-	while (size) {
-		uint32_t const count = min(size, sizeof(buf));
+    // ФИКС АДРЕСАЦИИ: Если адрес пришел относительным (0), 
+    // принудительно переводим его на физический старт флеш-памяти STM32G4
+    if (addr < G4_FLASH_START) {
+        addr += G4_FLASH_START;
+    }
 
-		dap_read_block(addr, buf, count);
+    while (size) {
+        uint32_t const count = (size > sizeof(buf)) ? sizeof(buf) : size;
 
-		if (memcmp(data, buf, count)) {
-			return false;
-		}
+        // Читаем блок по правильному физическому адресу флеша
+        if (!dap_read_block(addr, buf, count)) {
+            printf("stm_verifyFlash: SWD Read error at address 0x%08x\r\n", (unsigned)addr);
+            return false;
+        }
 
-		data += count;
-		addr += count;
-		size -= count;
-	}
+        // ФИКС СРАВНЕНИЯ: Сравниваем считанный блок строго с текущим смещением прошивки
+        if (memcmp(data + offset, buf, count) != 0) {
+            printf("stm_verifyFlash: Data mismatch at address 0x%08x\r\n", (unsigned)addr);
+            return false;
+        }
 
-	return true;
+        offset += count;
+        addr += count;
+        size -= count;
+    }
+
+    return true;
 }
 
-bool stm_programFlash(uint32_t addr, const uint8_t *buf, uint32_t count,
-                      bool do_verify) {
+bool stm_programFlash(uint32_t addr, const uint8_t *buf, uint32_t count, bool do_verify) {
+    // Для сквозной надежности приведем адрес к физическому началу прямо здесь,
+    // чтобы обе подфункции работали с одной и той же явной координатой.
+    if (addr < G4_FLASH_START) {
+        addr += G4_FLASH_START;
+    }
+
     if (!stm_programBlock(addr, buf, count)) {
-        return false;          /* ошибка записи — даже не пытаемся verify */
+        return false; /* ошибка записи — даже не пытаемся verify */
     }
 
     if (do_verify) {
@@ -387,6 +219,8 @@ bool stm_programFlash(uint32_t addr, const uint8_t *buf, uint32_t count,
 
     return true;
 }
+
+
 
 void stm_deselect(void) {
 	stm_flash_lock();

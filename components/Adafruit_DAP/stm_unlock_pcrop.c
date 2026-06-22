@@ -12,29 +12,6 @@
 #include "dap_config.h"
 static const char *TAG = "STM";
 
-#define DAP_DHCSR             0xE000EDF0u
-#define DAP_DEMCR             0xE000EDFCu
-#define DAP_AIRCR             0xE000ED0Cu
-
-#define AIRCR_VECTKEY         0x05FA0000u
-#define AIRCR_SYSRESETREQ     (1 << 2)
-#define DEMCR_VC_CORERESET    (1 << 0)
-#define DEMCR_TRCENA          (1 << 24)
-
-#define P_FLASH_BASE          0x40022000u
-#define P_FLASH_KEYR          (P_FLASH_BASE + 0x08u)
-#define P_FLASH_OPTKEYR       (P_FLASH_BASE + 0x0Cu)
-#define P_FLASH_SR            (P_FLASH_BASE + 0x10u)
-#define P_FLASH_CR            (P_FLASH_BASE + 0x14u)
-#define P_FLASH_OPTR          (P_FLASH_BASE + 0x20u)
-#define P_FLASH_PCROP1SR      (P_FLASH_BASE + 0x24u)
-#define P_FLASH_PCROP1ER      (P_FLASH_BASE + 0x28u)
-#define P_FLASH_WRP1AR        (P_FLASH_BASE + 0x2Cu)
-#define P_FLASH_WRP1BR        (P_FLASH_BASE + 0x30u)
-
-#define FLASH_CR_OPTSTRT      (1u << 17)
-#define FLASH_CR_OBL_LAUNCH   (1u << 27)
-#define FLASH_SR_ERR_MASK     0x0000C3FAu 
 
 // Пакетный штурм регистров Flash в момент сброса чипа
 static void stm_bombard_flash_unlock(uint32_t optr_value) {
