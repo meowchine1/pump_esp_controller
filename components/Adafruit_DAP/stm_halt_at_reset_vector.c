@@ -4,14 +4,14 @@
  *
  *  Механизм: Vector Catch на сброс (DEMCR.VC_CORERESET) +
  *  программный сброс системы (AIRCR.SYSRESETREQ). Аппаратный
- *  сигнал NRST не используется и не нужен — оба таргета
+ *  сигнал NRST не используется и не нужен - оба таргета
  *  (cross, motor) не имеют разведённого NRST.
  *
  *  После SYSRESETREQ ядро встаёт в halt на Reset_Handler
  *  (первый исполняемый вектор), прошивка не стартует, GPIO
  *  не трогаются, SWD остаётся стабильным.
  *
- *  Это ТОЛЬКО вход в halt — ничего не пишет во флеш и OB.
+ *  Это ТОЛЬКО вход в halt - ничего не пишет во флеш и OB.
  *  Возвращает true, если удалось поймать стабильный halt.
  *
  *  Требует: dap_reset_link, dap_read_idcode, dap_read_word,
@@ -74,7 +74,7 @@ bool stm_halt_at_reset_vector(void) {
     for (int attempt = 0; attempt < 50; attempt++) {
         if (!grab_once(50)) continue;
 
-        /* Поймали линк — НЕМЕДЛЕННО ставим debug + vector catch,
+        /* Поймали линк - НЕМЕДЛЕННО ставим debug + vector catch,
          * пока прошивка ещё не сорвала связь. */
         if (!dap_target_prepare()) continue;
 
@@ -85,7 +85,7 @@ bool stm_halt_at_reset_vector(void) {
         uint32_t fz = dap_read_word(0xE0042008u);
         dap_write_word(0xE0042008u, fz | (1u << 11) | (1u << 12));
 
-        /* программный сброс — ядро встанет на Reset_Handler */
+        /* программный сброс - ядро встанет на Reset_Handler */
         dap_write_word(AIRCR, AIRCR_VECTKEY | AIRCR_SYSRESETREQ);
         esp_rom_delay_us(2000);
 

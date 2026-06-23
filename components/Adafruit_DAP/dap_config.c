@@ -35,14 +35,14 @@ static int s_active_swdio  = -1;
 static int s_active_nreset = -1;
 
 /* ------------------------------------------------------------------ */
-/*  Pin context — picks the correct MMIO bank for ESP32-S3.           */
+/*  Pin context - picks the correct MMIO bank for ESP32-S3.           */
 /*  S3 has GPIOs 0..48; bank A = 0..31, bank B = 32..48.              */
 /* ------------------------------------------------------------------ */
 static void dap_pin_ctx_init(dap_pin_ctx_t *ctx, int pin) {
     ctx->pin = pin;
 
     if (pin < 0) {
-        /* Sentinel — point everything at a sink so accidental reads/writes
+        /* Sentinel - point everything at a sink so accidental reads/writes
          * don't crash. mask=0 means w1ts/w1tc with this mask are nops. */
         static volatile uint32_t sink;
         ctx->out_w1ts    = &sink;
@@ -132,7 +132,7 @@ void DAP_CONFIG_SETUP(void) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  CONNECT/DISCONNECT — called from dap_connect / dap_disconnect.     */
+/*  CONNECT/DISCONNECT - called from dap_connect / dap_disconnect.     */
 /* ------------------------------------------------------------------ */
 void DAP_CONFIG_CONNECT_SWD(void) {
     if (DAP_CONFIG_SWCLK_PIN >= 0) {
@@ -156,7 +156,7 @@ void DAP_CONFIG_DISCONNECT(void) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  LED stub — wire to your status LED if present.                     */
+/*  LED stub - wire to your status LED if present.                     */
 /* ------------------------------------------------------------------ */
 void DAP_CONFIG_LED(int index, int state) {
     (void)index; (void)state;

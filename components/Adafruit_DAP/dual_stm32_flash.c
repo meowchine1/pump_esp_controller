@@ -11,7 +11,7 @@
  * dap_reset_link() during ada_targetConnect().  The Cortex-M debug
  * port is reachable that way without touching the chip's NRST pin.
  *
- * Replaces STM32_flash.c — drop that one and link this instead.
+ * Replaces STM32_flash.c - drop that one and link this instead.
  */
 
 #include <stdio.h>
@@ -76,7 +76,7 @@ static bool flash_one(const char *name, int swclk, int swdio,
         return false;
     }
 
-    /* Tighter retry budget than the (0,128,128) default — flash WAITs
+    /* Tighter retry budget than the (0,128,128) default - flash WAITs
      * during programming need room. */
     dap_transfer_configure(8, 1024, 1024);
 
@@ -163,7 +163,7 @@ static void dual_stm_task(void *arg)
 }
 
 /* ------------------------------------------------------------------ */
-/*  Public entry point — call from app_main().                         */
+/*  Public entry point - call from app_main().                         */
 /*                                                                     */
 /*  Pinned to core 1 with high priority and 8 KB stack:                */
 /*   - core 1 isolates SWD bit-bang from Wi-Fi/BT (which live on 0)    */

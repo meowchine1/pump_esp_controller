@@ -206,10 +206,10 @@ void dap_clear_sticky(void);
 bool stm_halt_at_reset_vector(void);
 
 /*typedef enum {
-    STM_STATE_FACTORY_READY,     //RDP=0xAA, PCROP/WRP disabled — nothing to do 
+    STM_STATE_FACTORY_READY,     //RDP=0xAA, PCROP/WRP disabled - nothing to do 
     STM_STATE_LEVEL0_PROTECTED,  //RDP=0xAA but PCROP/WRP active 
-    STM_STATE_LEVEL1,            //RDP=0xBB — needs direct regression 
-    STM_STATE_LEVEL2_LOCKED,     //RDP=0xCC — permanently locked 
+    STM_STATE_LEVEL1,            //RDP=0xBB - needs direct regression 
+    STM_STATE_LEVEL2_LOCKED,     //RDP=0xCC - permanently locked 
     STM_STATE_UNREACHABLE,       //no SWD link 
     STM_STATE_UNKNOWN,           //unexpected state 
 } stm_chip_state_t;*/

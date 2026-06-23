@@ -9,12 +9,12 @@
  *    stm_deselect();  dap_disconnect();
  *
  *  Адреса регистров (RM0440, STM32G4):
- *    FLASH_OPTR     0x40022020   — main option register (RDP, BOR, nBOOT…)
- *    FLASH_PCROP1SR 0x40022024   — PCROP1 start address
- *    FLASH_PCROP1ER 0x40022028   — PCROP1 end + PCROP_RDP bit
- *    FLASH_WRP1AR   0x4002202C   — Write protect area A
- *    FLASH_WRP1BR   0x40022030   — Write protect area B
- *    FLASH_SEC1R    0x40022070   — Secure area + BOOT_LOCK
+ *    FLASH_OPTR     0x40022020   - main option register (RDP, BOR, nBOOT…)
+ *    FLASH_PCROP1SR 0x40022024   - PCROP1 start address
+ *    FLASH_PCROP1ER 0x40022028   - PCROP1 end + PCROP_RDP bit
+ *    FLASH_WRP1AR   0x4002202C   - Write protect area A
+ *    FLASH_WRP1BR   0x40022030   - Write protect area B
+ *    FLASH_SEC1R    0x40022070   - Secure area + BOOT_LOCK
  *
  *  Bank2 registers (только для G473+, dual-bank), на G431 нерелевантны:
  *    FLASH_PCROP2SR 0x40022044
@@ -175,7 +175,7 @@ void dap_dump_option_bytes(const char *label) {
     ESP_LOGI(TAG, "FLASH_SEC1R   = 0x%08x   SEC_SIZE=0x%02x   BOOT_LOCK=%u",
              (unsigned)sec1, sec_size, boot_lock);
     if (sec_size)   ESP_LOGW(TAG, "  SECURE area covers first %u pages", sec_size);
-    if (boot_lock)  ESP_LOGW(TAG, "  BOOT_LOCK active — boot from flash only");
+    if (boot_lock)  ESP_LOGW(TAG, "  BOOT_LOCK active - boot from flash only");
 
     ESP_LOGI(TAG, "==== end of dump : %s ====", label);
 }

@@ -5,7 +5,7 @@
  *  Зависимости (уже есть в проекте):
  *    - ada_begin / ada_targetConnect / stm_select / stm_deselect /
  *      dap_disconnect / dap_read_block / dap_transfer_configure
- *    - stm_program_start, stm_programFlash    (из flash.c — G4 модуль)
+ *    - stm_program_start, stm_programFlash    (из flash.c - G4 модуль)
  *    - DAP_CONFIG_TARGET, check_extfw_files   (уже в Ada_DAP.c)
  *    - target_device                          (глобал из Adafruit_DAP_STM32.c)
  *    - MOUNT_BASE, TAG, TAG                (определены выше в Ada_DAP.c)
@@ -18,12 +18,12 @@
  *      - на ошибке возвращает 0, в лог пишет ESP_LOGE.
  *
  *    stm_fw_update(target):
- *      - DAP_CONFIG_TARGET — выбирает пины таргета;
+ *      - DAP_CONFIG_TARGET - выбирает пины таргета;
  *      - проверяет наличие <target>.bin на разделе extfw;
- *      - если файла нет — читает CRC текущей прошивки в STM32 и логирует;
- *      - если есть — монтирует extfw, читает файл в RAM, подключается по SWD,
+ *      - если файла нет - читает CRC текущей прошивки в STM32 и логирует;
+ *      - если есть - монтирует extfw, читает файл в RAM, подключается по SWD,
  *        стирает, программирует, верифицирует, отключается.
- *      - возвращает 1 (true) при успехе, 0 (false) — на любой ошибке.
+ *      - возвращает 1 (true) при успехе, 0 (false) - на любой ошибке.
  * ============================================================ */
 
 #include <stdio.h>
@@ -48,7 +48,7 @@ extern uint32_t stm_program_start(uint32_t addr, uint32_t size);
 extern bool check_extfw_files(firmware_type_t target);
 extern void dap_dump_option_bytes(const char *label);
 /* ------------------------------------------------------------ */
-/*  CRC32 — bitwise, IEEE 802.3 / zlib совместимый              */
+/*  CRC32 - bitwise, IEEE 802.3 / zlib совместимый              */
 /* ------------------------------------------------------------ */
 /* Используем bitwise чтобы совпадал с любым внешним хостом
  * без зависимости от поведения ROM-функции в конкретной версии
@@ -147,7 +147,7 @@ static const char *target_to_name(firmware_type_t target)
 }*/
 
 /* ------------------------------------------------------------ */
-/*  get_stm32_crc — прочитать весь флеш STM32 и посчитать CRC32 */
+/*  get_stm32_crc - прочитать весь флеш STM32 и посчитать CRC32 */
 /* ------------------------------------------------------------ */
 uint32_t get_stm32_crc(firmware_type_t target) {
     DAP_CONFIG_TARGET(target);
@@ -182,7 +182,7 @@ uint32_t get_stm32_crc(firmware_type_t target) {
 	         (unsigned)target_device.flash_size);
 	
 	if (target_device.flash_size == 0) {
-	    ESP_LOGE(TAG, "flash_size=0 — DID not in _stm32_devices table");
+	    ESP_LOGE(TAG, "flash_size=0 - DID not in _stm32_devices table");
 	    stm_deselect();
 	    dap_disconnect();
 	    return 0;
@@ -237,7 +237,7 @@ uint32_t get_stm32_crc(firmware_type_t target) {
 
 /* ------------------------------------------------------------ */
 /*  Считать .bin с extfw в свежевыделенный буфер.               */
-/*  *out_buf освобождать через free(); *out_size — реальный     */
+/*  *out_buf освобождать через free(); *out_size - реальный     */
 /*  размер файла (без padding до 8-byte).                        */
 /* ------------------------------------------------------------ */
 static bool load_fw_image(const char *file_path,
@@ -333,7 +333,7 @@ void pin_test(void) {
     pin_dance(16);
 }
 /* ------------------------------------------------------------ */
-/*  stm_fw_update — основная процедура                          */
+/*  stm_fw_update - основная процедура                          */
 /* ------------------------------------------------------------ */
 extern void test_motor_unlock(void);
 uint8_t stm_fw_update(firmware_type_t target) {

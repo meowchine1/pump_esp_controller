@@ -41,6 +41,7 @@
 //#define P_FLASH_PCROP1ER 0x40022028u
 //#define P_FLASH_WRP1AR   0x4002202Cu
 //#define P_FLASH_WRP1BR   0x40022030u
+#define P_FLASH_SEC1R    (P_FLASH_BASE + 0x70u)  /* 0x40022070 — Secure area + BOOT_LOCK */
 
 /* FLASH_CR bits */
 #define P_CR_LOCK       (1u << 31)
@@ -205,47 +206,59 @@ static stm_chip_state_t stm_diagnose_internal(void) {
     uint32_t uid0 = dap_read_word(STM32_UID_BASE);
     uint32_t uid1 = dap_read_word(STM32_UID_BASE + 4u);
     uint32_t uid2 = dap_read_word(STM32_UID_BASE + 8u);
+    bool uid_blocked = (uid0 == 0 && uid1 == 0 && uid2 == 0) || (uid0 == 0xFFFFFFFFu && uid1 == 0xFFFFFFFFu);
 
-    bool uid_blocked = (uid0 == 0 && uid1 == 0 && uid2 == 0) ||
-                       (uid0 == 0xFFFFFFFFu && uid1 == 0xFFFFFFFFu);
-
-    ESP_LOGI(TAG, "Diag: UID=%08x-%08x-%08x blocked=%d",
-             (unsigned)uid0, (unsigned)uid1, (unsigned)uid2, uid_blocked);
+    ESP_LOGI(TAG, "Diag: UID=%08x-%08x-%08x blocked=%d", (unsigned)uid0, (unsigned)uid1, (unsigned)uid2, uid_blocked);
 
     if (uid_blocked) {
-        /* AHB не пускает к system memory → Level 1 (или Level 2, но
-         * различить нельзя без попытки регрессии). Считаем Level 1. */
+        /* AHB не пускает к system memory → Level 1 */
         dap_clear_sticky();
         return STM_STATE_LEVEL1;
     }
 
     /* Level 0 — читаем OB через peripheral */
-    uint32_t optr  = dap_read_word(P_FLASH_OPTR);
-    uint32_t p1sr  = dap_read_word(P_FLASH_PCROP1SR);
-    uint32_t p1er  = dap_read_word(P_FLASH_PCROP1ER);
+    uint32_t optr = dap_read_word(P_FLASH_OPTR);
+    uint32_t p1sr = dap_read_word(P_FLASH_PCROP1SR);
+    uint32_t p1er = dap_read_word(P_FLASH_PCROP1ER);
     uint32_t wrp1a = dap_read_word(P_FLASH_WRP1AR);
     uint32_t wrp1b = dap_read_word(P_FLASH_WRP1BR);
+    
+    // === Чтение регистра FLASH_SEC1R (Secure Area) ===
+    // Правильный адрес FLASH_SEC1R для STM32G4: P_FLASH_BASE + 0x70 (0x40022070).
+    // 0x40022030 — это WRP1BR, НЕ SEC1R (это была ошибка).
+    uint32_t sec1r = dap_read_word(P_FLASH_SEC1R);
+    uint32_t sec_size = sec1r & 0xFFu; // Младшие 8 бит — количество защищённых страниц
 
-    ESP_LOGI(TAG, "Diag: Level 0 OPTR=%08x PCSR=%08x PCER=%08x WRP1A=%08x WRP1B=%08x",
-             (unsigned)optr, (unsigned)p1sr, (unsigned)p1er,
-             (unsigned)wrp1a, (unsigned)wrp1b);
+    ESP_LOGI(TAG, "Diag: Level 0 OPTR=%08x PCSR=%08x PCER=%08x WRP1A=%08x WRP1B=%08x SEC1R=%08x (SEC_SIZE=%u)", 
+             (unsigned)optr, (unsigned)p1sr, (unsigned)p1er, (unsigned)wrp1a, (unsigned)wrp1b, (unsigned)sec1r, (unsigned)sec_size);
 
-    bool rdp_aa         = ((optr & 0xFFu) == 0xAAu);
+    bool rdp_aa = ((optr & 0xFFu) == 0xAAu);
     bool pcrop_disabled = (p1sr & 0x7FFFu) > (p1er & 0x7FFFu);
     bool wrp1a_disabled = (wrp1a & 0x7Fu) > ((wrp1a >> 16) & 0x7Fu);
     bool wrp1b_disabled = (wrp1b & 0x7Fu) > ((wrp1b >> 16) & 0x7Fu);
 
+    /* SEC_SIZE (securable area) НЕ блокирует чтение флеша через DAP на G431.
+     * Это проверено: dap_dump_option_bytes успешно читает FLASH[0..4], UID и т.д.
+     * при SEC_SIZE=0x80. Securable area защищает только во время secure-boot
+     * исполнения, которого нет на пустом/отлаживаемом чипе.
+     * Поэтому SEC_SIZE в критерии CORRUPTED НЕ входит. */
+
     if (!rdp_aa) {
-        ESP_LOGW(TAG, "Diag: unexpected RDP=0x%02x in Level 0",
-                 (unsigned)(optr & 0xFFu));
+        ESP_LOGW(TAG, "Diag: unexpected RDP=0x%02x in Level 0", (unsigned)(optr & 0xFFu));
         return STM_STATE_CORRUPTED;
     }
 
+    /* CORRUPTED только если реально активны PCROP или WRP — они блокируют запись/стирание. */
     if (!pcrop_disabled || !wrp1a_disabled || !wrp1b_disabled) {
         ESP_LOGW(TAG, "Diag: protection active in Level 0 "
-                 "(pcrop=%d wrp1a=%d wrp1b=%d)",
+                       "(pcrop=%d wrp1a=%d wrp1b=%d)",
                  !pcrop_disabled, !wrp1a_disabled, !wrp1b_disabled);
         return STM_STATE_CORRUPTED;
+    }
+
+    if (sec_size != 0) {
+        ESP_LOGW(TAG, "Diag: SEC_SIZE=0x%02x (securable area set, but does not block "
+                       "erase/read — ignoring)", (unsigned)sec_size);
     }
 
     /* OB чистый. Различаем CLEAN_EMPTY vs CLEAN_WITH_FW по содержимому флеша. */
@@ -255,6 +268,7 @@ static stm_chip_state_t stm_diagnose_internal(void) {
     if (flash0 == 0xFFFFFFFFu && flash1 == 0xFFFFFFFFu) {
         return STM_STATE_CLEAN_EMPTY;
     }
+
     return STM_STATE_CLEAN_WITH_FW;
 }
 
@@ -369,6 +383,76 @@ static bool phase_change_rdp(uint8_t new_rdp, const char *phase_name) {
     return true;
 }
 
+/* ── Clear Secure Area (SEC1R) — отдельная OB-сессия в Level 0 ──── */
+
+/* SEC_SIZE=0x80 (вся флеш под secure area) блокирует чтение через DAP даже
+ * в Level 0. SEC1R программируется через OPTSTRT как обычный OB, но в той же
+ * сессии что и mass erase он не успевает закоммититься. Поэтому делаем
+ * отдельную OB-сессию когда чип уже стабильно в Level 0. */
+/* Не используется в текущем флоу (SEC_SIZE не блокирует чтение/стирание на G431),
+ * но оставлено на случай чипов где securable area реально мешает. */
+static bool clear_secure_area(void) __attribute__((unused));
+static bool clear_secure_area(void) {
+    uint32_t sec1r = dap_read_word(P_FLASH_SEC1R);
+    uint32_t sec_size = sec1r & 0xFFu;
+    unsigned boot_lock = (sec1r >> 16) & 1u;
+
+    ESP_LOGI(TAG, "clear_secure_area: SEC1R=0x%08x SEC_SIZE=0x%02x BOOT_LOCK=%u",
+             (unsigned)sec1r, (unsigned)sec_size, boot_lock);
+
+    if (sec_size == 0 && boot_lock == 0) {
+        ESP_LOGI(TAG, "clear_secure_area: already clear, nothing to do");
+        return true;
+    }
+
+    if (!flash_unlock_with_check()) {
+        ESP_LOGE(TAG, "clear_secure_area: unlock failed");
+        return false;
+    }
+
+    uint32_t sr = dap_read_word(P_FLASH_SR);
+    if (sr & P_SR_CLEAR_MASK) {
+        dap_write_word(P_FLASH_SR, sr & P_SR_CLEAR_MASK);
+    }
+
+    /* Записываем SEC1R с SEC_SIZE=0, BOOT_LOCK=0.
+     * Старшие/reserved биты сохраняем как прочитали, чистим только [7:0] и [16]. */
+    uint32_t new_sec1r = sec1r & ~(0xFFu | (1u << 16));
+    dap_write_word(P_FLASH_SEC1R, new_sec1r);
+
+    uint32_t cr = dap_read_word(P_FLASH_CR);
+    dap_write_word(P_FLASH_CR, cr | P_CR_OPTSTRT);
+
+    if (!wait_bsy_with_yield(5000, "clear_secure_area-OPTSTRT")) return false;
+
+    sr = dap_read_word(P_FLASH_SR);
+    if (sr & OB_ERR_MASK) {
+        ESP_LOGE(TAG, "clear_secure_area: OPTSTRT errors SR=0x%08x", (unsigned)sr);
+        return false;
+    }
+
+    /* OBL_LAUNCH — применить новые OB */
+    cr = dap_read_word(P_FLASH_CR);
+    dap_write_word(P_FLASH_CR, cr | P_CR_OBL_LAUNCH);
+
+    vTaskDelay(pdMS_TO_TICKS(500));
+    if (!reconnect_and_halt()) {
+        ESP_LOGE(TAG, "clear_secure_area: reconnect failed");
+        return false;
+    }
+
+    sec1r = dap_read_word(P_FLASH_SEC1R);
+    sec_size = sec1r & 0xFFu;
+    if (sec_size != 0) {
+        ESP_LOGE(TAG, "clear_secure_area: SEC_SIZE still 0x%02x after OB write (SEC1R=0x%08x)",
+                 (unsigned)sec_size, (unsigned)sec1r);
+        return false;
+    }
+
+    ESP_LOGI(TAG, "clear_secure_area: SEC_SIZE=0 confirmed");
+    return true;
+}
+
 /* ── Full regression (Level 0 with active PCROP/WRP) ─────────── */
 
 static bool perform_full_regression(void) {
@@ -434,7 +518,7 @@ static bool perform_full_regression(void) {
  *  как нули, чтобы не менять. Чип сам всё сбросит при mass erase
  *  во время regression.
  * ------------------------------------------------------------ */
-static bool perform_direct_regression(void) {
+static bool perform_direct_regression__(void) {
     ESP_LOGW(TAG, "direct_regression: RDP→0xAA (universal regression)");
 
     /* Очистить sticky-биты DP после diagnose */
@@ -547,6 +631,83 @@ static bool perform_direct_regression(void) {
     ESP_LOGI(TAG, "direct_regression: complete, RDP=0xAA");
     return true;
 }
+
+static bool perform_direct_regression(void) {
+    ESP_LOGW(TAG, "direct_regression: RDP 0xBB→0xAA");
+
+    /*
+     * RM0440 §3.3.1: При записи RDP non-AA→AA автомат безопасности сам
+     * запускает System Reset + Mass Erase сразу после OPTSTRT.
+     * OBL_LAUNCH для этого НЕ НУЖЕН и даже вреден — к моменту его записи
+     * SWD уже мёртв (автомат заблокировал шину во время стирания).
+     *
+     * Правила для Level 1:
+     *  - Никаких dap_read_word к периферии Flash до регрессии.
+     *    Любое чтение 0x400220xx → AHB FAULT → sticky → все writes игнорируются.
+     *  - Только write-only последовательность: KEYR → OPTKEYR → OPTR → CR[OPTSTRT].
+     *  - После OPTSTRT отпустить ядро в RUN (DHCSR) и немедленно рвать SWD.
+     */
+
+    const uint32_t new_optr = 0xabeff8AAu;  /* G431 factory defaults + RDP=0xAA */
+    ESP_LOGI(TAG, "direct_regression: target OPTR=0x%08x", (unsigned)new_optr);
+
+    /* Unlock FLASH */
+    dap_write_word(P_FLASH_KEYR, P_FKEY1);
+    dap_write_word(P_FLASH_KEYR, P_FKEY2);
+    esp_rom_delay_us(10);
+
+    /* Unlock OB */
+    dap_write_word(P_FLASH_OPTKEYR, P_OKEY1);
+    dap_write_word(P_FLASH_OPTKEYR, P_OKEY2);
+    esp_rom_delay_us(10);
+
+    /* Очистка флагов SR вслепую */
+    dap_write_word(P_FLASH_SR, P_SR_CLEAR_MASK);
+
+    /* Записываем RDP=0xAA в shadow */
+    dap_write_word(P_FLASH_OPTR, new_optr);
+
+    /* OPTSTRT: commit shadow → NVM.
+     * Пишем только бит 17, без read-modify-write (CR читается как 0 в Level 1). */
+    dap_write_word(P_FLASH_CR, P_CR_OPTSTRT);
+
+    /* Отпускаем ядро в RUN — автомат регрессии требует активного CPU
+     * для запуска внутреннего Mass Erase. */
+    dap_write_word(DAP_DHCSR, 0xA54F0001u);
+
+    /* Немедленно рвём SWD — автомат заблокировал шину и начал стирать флеш.
+     * Любые дальнейшие транзакции вызовут крах конвейера на ESP32S3. */
+    dap_disconnect();
+
+    ESP_LOGI(TAG, "direct_regression: SWD closed, waiting for mass erase (3s)...");
+    vTaskDelay(pdMS_TO_TICKS(3000));
+
+    /* Переподключаемся с нуля. Флеш пуст → ядро в HardFault loop. */
+    ESP_LOGI(TAG, "direct_regression: reconnecting...");
+    if (!ada_begin(DAP_CONFIG_SWCLK_PIN, DAP_CONFIG_SWDIO_PIN,
+                   DAP_CONFIG_nRESET_PIN)) {
+        ESP_LOGE(TAG, "direct_regression: ada_begin failed");
+        return false;
+    }
+    if (!reconnect_and_halt()) {
+        ESP_LOGE(TAG, "direct_regression: reconnect_and_halt failed");
+        return false;
+    }
+
+    /* Level 0: AHB открыт, OPTR читается нормально */
+    uint32_t result_optr = dap_read_word(P_FLASH_OPTR);
+    ESP_LOGI(TAG, "direct_regression: OPTR=0x%08x RDP=0x%02x",
+             (unsigned)result_optr, (unsigned)(result_optr & 0xFFu));
+
+    if ((result_optr & 0xFFu) != 0xAAu) {
+        ESP_LOGE(TAG, "direct_regression: RDP not 0xAA — regression failed");
+        return false;
+    }
+
+    ESP_LOGI(TAG, "direct_regression: complete, RDP=0xAA");
+    return true;
+}
+
 /* ── Mass erase (for CLEAN_WITH_FW) ──────────────────────────── */
 
 static bool perform_mass_erase(void) {
@@ -754,9 +915,18 @@ bool stm_reset_to_factory(stm32_target_module_t target) {
         return false;
     }
 
-    dap_dump_option_bytes("pre-reset");
+    /* Быстрая диагностика RDP без чтения периферии Flash.
+     * В Level 1 любое чтение 0x400220xx даёт AHB FAULT → sticky.
+     * stm_diagnose_internal читает только UID (system memory) — это безопасно
+     * в Level 1, он просто вернёт нули, и мы правильно определим LEVEL1. */
     state = stm_diagnose_internal();
     ESP_LOGI(TAG, "Diagnosed state: %s", state_name(state));
+
+    /* dap_dump_option_bytes делаем только если Level 0 — там периферия доступна.
+     * В Level 1 пропускаем чтобы не загрязнять AP sticky FAULT'ами. */
+    if (state != STM_STATE_LEVEL1) {
+        dap_dump_option_bytes("pre-reset");
+    }
 
     switch (state) {
 

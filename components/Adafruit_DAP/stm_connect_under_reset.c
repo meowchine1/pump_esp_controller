@@ -8,7 +8,7 @@
  *  halt на векторе Reset, прошивка main() не стартует, GPIO не
  *  трогаются, SWD остаётся стабильным.
  *
- *  Это ТОЛЬКО диагностика — ничего не пишет во флеш и OB.
+ *  Это ТОЛЬКО диагностика - ничего не пишет во флеш и OB.
  *  Возвращает true, если удалось поймать стабильный halt.
  *
  *  Требует: dap_reset_link, dap_read_idcode, dap_read_word,
@@ -99,7 +99,7 @@ bool stm_connect_under_reset(void) {
     for (int attempt = 0; attempt < 50; attempt++) {
         if (!grab_once(50)) continue;
 
-        /* Поймали линк — НЕМЕДЛЕННО ставим debug + vector catch,
+        /* Поймали линк - НЕМЕДЛЕННО ставим debug + vector catch,
          * пока прошивка ещё не сорвала связь. */
         if (!dap_target_prepare()) continue;
 
@@ -110,7 +110,7 @@ bool stm_connect_under_reset(void) {
         uint32_t fz = dap_read_word(0xE0042008u);
         dap_write_word(0xE0042008u, fz | (1u << 11) | (1u << 12));
 
-        /* system reset — ядро встанет на векторе */
+        /* system reset - ядро встанет на векторе */
         dap_write_word(AIRCR, AIRCR_VECTKEY | AIRCR_SYSRESETREQ);
         esp_rom_delay_us(2000);
 

@@ -369,18 +369,23 @@ bool dap_write_reg(uint8_t reg, uint32_t data) {
   buf[7] = (data >> 24) & 0xff;
   dbg_dap_cmd(buf, sizeof(buf), 8);
 
-  /*if (1 != buf[0] || DAP_TRANSFER_OK != buf[1]) {
-    printf("invalid response writing to reg ");
-    printf("%x", reg); // , HEX);
+  if (buf[1] == DAP_TRANSFER_OK && buf[0] == 1) {
+    return true;  /* success */
+  }
 
-    printf(" (count = ");
-    printf("%d", buf[0]);
-    printf(", value = ");
-    printf("%d", buf[1]);
-//    perror_exit(")");
-    printf(")");
-  }*/
-  return true;
+  /* WAIT (0x02) — target not ready, caller retries. Not logged — expected during
+   * connect attempts, reset sequences, and flash operations. Return false so
+   * callers like dap_reset_link can retry. */
+  if (buf[1] & DAP_TRANSFER_WAIT) {
+    return false;
+  }
+
+  /* FAULT or PROTOCOL error — log once so we can diagnose without spam. */
+  ESP_LOGW(TAG, "dap_write_reg: reg=0x%02x data=0x%08x -> count=%d status=0x%02x%s%s",
+           reg, (unsigned)data, buf[0], buf[1],
+           (buf[1] & DAP_TRANSFER_FAULT) ? " FAULT"    : "",
+           (buf[1] & DAP_TRANSFER_ERROR) ? " PROTOCOL" : "");
+  return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -391,8 +396,8 @@ uint32_t dap_read_word(uint32_t addr) {
 
 //-----------------------------------------------------------------------------
 bool dap_write_word(uint32_t addr, uint32_t data) {
-  dap_write_reg(SWD_AP_TAR, addr);
-  dap_write_reg(SWD_AP_DRW, data);
+  if (!dap_write_reg(SWD_AP_TAR, addr)) return false;
+  if (!dap_write_reg(SWD_AP_DRW, data)) return false;
   return true;
 }
 
@@ -557,15 +562,11 @@ bool dap_target_prepare(void) {
 	    esp_rom_delay_us(100);
 	}
 
-    /* 5. Если на CTRL/STAT висят sticky-ошибки — снова чистим. */
-    {
-        uint32_t stat = dap_read_reg(SWD_DP_R_CTRL_STAT);
-        if (stat & 0x000000B2) {     /* STICKYERR|STICKYCMP|STICKYORUN|WDATAERR */
-            ESP_LOGW(TAG, "DP sticky on connect, CTRL/STAT=0x%08x — clearing",
-                     (unsigned)stat);
-            dap_write_reg(SWD_DP_W_ABORT, 0x0000001E);
-        }
-    }
+    /* 5. Безусловно сбрасываем sticky после диагностических AP-чтений.
+     * В Level 1 чтение FLASH_OPTR (периферия) даёт FAULT → STICKYERR взводится.
+     * Без сброса здесь CSW и все последующие AP-транзакции тоже будут FAULT.
+     * ABORT пишется в DP (не AP) — работает независимо от состояния AP. */
+    dap_write_reg(SWD_DP_W_ABORT, 0x0000001E);
 
     /* 6. Настроить AP CSW: 32-bit word, auto-increment single, DeviceEn, prot=0x23. */
     dap_write_reg(SWD_AP_CSW, 0x23000052);

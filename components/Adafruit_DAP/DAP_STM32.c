@@ -179,13 +179,23 @@ bool stm_verifyFlash(uint32_t addr, const uint8_t *data, uint32_t size) {
         addr += G4_FLASH_START;
     }
 
+    /* После программирования Flash controller мог оставить sticky-FAULT в DP
+     * (например, от последней write-транзакции или из-за режима PG).
+     * Чистим перед чтением, иначе первый же read_block словит ACK=FAULT. */
+    dap_clear_sticky();
+
     while (size) {
         uint32_t const count = (size > sizeof(buf)) ? sizeof(buf) : size;
 
         // Читаем блок по правильному физическому адресу флеша
         if (!dap_read_block(addr, buf, count)) {
-            printf("stm_verifyFlash: SWD Read error at address 0x%08x\r\n", (unsigned)addr);
-            return false;
+            /* Одна повторная попытка после сброса sticky — частая ситуация
+             * сразу после программирования, когда DP ещё не "остыл". */
+            dap_clear_sticky();
+            if (!dap_read_block(addr, buf, count)) {
+                printf("stm_verifyFlash: SWD Read error at address 0x%08x\r\n", (unsigned)addr);
+                return false;
+            }
         }
 
         // ФИКС СРАВНЕНИЯ: Сравниваем считанный блок строго с текущим смещением прошивки
@@ -236,4 +246,3 @@ bool stm_protectBoot(void) {
 bool stm_unprotectBoot(void) {
 	return true;
 }
-

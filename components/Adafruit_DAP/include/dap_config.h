@@ -37,12 +37,12 @@ extern int DAP_CONFIG_nRESET_PIN;
 /*  Feature selection                                                  */
 /* ------------------------------------------------------------------ */
 #define DAP_CONFIG_ENABLE_SWD
-/* JTAG is not implemented in this port — leave undefined. */
+/* JTAG is not implemented in this port - leave undefined. */
 /* #define DAP_CONFIG_ENABLE_JTAG */
 
 #define DAP_CONFIG_DEFAULT_PORT     1   /* DAP_PORT_SWD */
 
-/* dap_swj_clock() raw value — see note in source.  0 = fast (no NOPs). */
+/* dap_swj_clock() raw value - see note in source.  0 = fast (no NOPs). */
 #define DAP_CONFIG_DEFAULT_CLOCK    4
 
 #define DAP_CONFIG_PACKET_COUNT     1
@@ -57,7 +57,7 @@ extern int DAP_CONFIG_nRESET_PIN;
 #define DAP_CONFIG_DEVICE_NAME_STR   NULL
 
 /* ------------------------------------------------------------------ */
-/*  Pin context — populated by DAP_CONFIG_SETUP() from runtime pin nrs */
+/*  Pin context - populated by DAP_CONFIG_SETUP() from runtime pin nrs */
 /* ------------------------------------------------------------------ */
 typedef struct {
     volatile uint32_t *out_w1ts;     /* write mask -> drive high           */
@@ -74,7 +74,7 @@ extern dap_pin_ctx_t dap_swdio_pin;
 extern dap_pin_ctx_t dap_nreset_pin;
 
 /* ------------------------------------------------------------------ */
-/*  SWCLK — always output                                              */
+/*  SWCLK - always output                                              */
 /* ------------------------------------------------------------------ */
 static inline void DAP_CONFIG_SWCLK_TCK_set(void) {
     *dap_swclk_pin.out_w1ts = dap_swclk_pin.mask;
@@ -97,7 +97,7 @@ static inline void DAP_CONFIG_SWCLK_TCK_out(void) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  SWDIO — bidirectional; OE flips with TMS_in/TMS_out                */
+/*  SWDIO - bidirectional; OE flips with TMS_in/TMS_out                */
 /* ------------------------------------------------------------------ */
 static inline void DAP_CONFIG_SWDIO_TMS_set(void) {
     *dap_swdio_pin.out_w1ts = dap_swdio_pin.mask;
@@ -120,7 +120,7 @@ static inline void DAP_CONFIG_SWDIO_TMS_out(void) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  nRESET — open-drain output with internal pull-up                   */
+/*  nRESET - open-drain output with internal pull-up                   */
 /* ------------------------------------------------------------------ */
 static inline void DAP_CONFIG_nRESET_write(int v) {
     /* Open-drain emulation: '1' = HiZ (pull-up to target Vcc),
@@ -134,7 +134,7 @@ static inline int  DAP_CONFIG_nRESET_read(void) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  JTAG-only signals — not used (DAP_CONFIG_ENABLE_JTAG undefined),   */
+/*  JTAG-only signals - not used (DAP_CONFIG_ENABLE_JTAG undefined),   */
 /*  but referenced by dap_swj_pins() so we provide harmless stubs.     */
 /* ------------------------------------------------------------------ */
 static inline void DAP_CONFIG_TDI_write(int v)   { (void)v; }
@@ -157,7 +157,7 @@ void DAP_CONFIG_DISCONNECT(void);
 #define DAP_CONFIG_CONNECT_JTAG()   ((void)0)
 
 /* ------------------------------------------------------------------ */
-/*  Critical section helpers — use around dap_process_request()        */
+/*  Critical section helpers - use around dap_process_request()        */
 /* ------------------------------------------------------------------ */
 #include "freertos/FreeRTOS.h"
 extern portMUX_TYPE dap_spinlock;

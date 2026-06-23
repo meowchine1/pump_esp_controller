@@ -124,8 +124,11 @@ static bool g4_erase_page(uint32_t page, uint32_t bank) {
     cr &= ~(CR_PNB_MSK | CR_BKER | CR_PG | CR_PER | CR_STRT | CR_MER1 | CR_MER2);
     cr |= CR_PER;
     
-    /* ФИКС МАСКИ: Ограничиваем номер страницы строго в пределах одного банка (0..31 для 2КБ страниц) */
-    cr |= ((page & 0x1Fu) << CR_PNB_POS); 
+    /* PNB маска: STM32G4 PNB поле — биты [9:3], 7 бит (0x7F).
+     * G431 (cat.2, 128KB single bank) = 64 страницы (0..63).
+     * Старое значение 0x1F (5 бит, 0..31) — наследие F4, обрезало
+     * страницы 32..63 и стирало неверную страницу. */
+    cr |= ((page & 0x7Fu) << CR_PNB_POS);
     
     if (bank) {
         cr |= CR_BKER;
@@ -279,7 +282,13 @@ bool stm_erase_range(uint32_t addr, uint32_t size) {
     }
 
     uint32_t optr = dap_read_word(0x40022020);
-    bool dual_bank = (optr >> 22) & 1u;
+
+    /* G431 (cat.2, <=128KB) — ВСЕГДА один физический банк, даже при DBANK=1.
+     * DBANK на G431 меняет только ширину чтения (64/128 бит), не число банков.
+     * Реальный второй банк (BKER) есть только у G473/G474/G48x (>=256KB).
+     * Старый код слепо смотрел на бит DBANK — это F4/cat.3-логика, на G431
+     * она ставила BKER для страниц >=32 и стирала неверную область. */
+    bool dual_bank = ((optr >> 22) & 1u) && (target_device.flash_size > 128 * 1024);
     uint32_t pages_per_bank = 0;
     if (dual_bank) {
         pages_per_bank = (target_device.flash_size / 2) / G4_PAGE_SIZE;
@@ -350,5 +359,3 @@ void stm_erase(void) {
     g4_cr_write(g_cr_shadow & ~(CR_MER1 | CR_MER2));
     g4_flash_lock();
 }
-
-
