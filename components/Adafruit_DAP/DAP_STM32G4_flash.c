@@ -103,87 +103,6 @@ static void g4_flash_lock(void) {
     dap_write_word(G4_FLASH_CR, g_cr_shadow);
 }
 
-static bool g4_erase_page(uint32_t page, uint32_t bank) {
-    if (!g4_wait_bsy(100)) {
-        ESP_LOGE(FTAG, "erase_page: pre-BSY timeout");
-        return false;
-    }
-
-    /* Очистка stale-флагов SR перед операцией */
-    uint32_t sr = dap_read_word(G4_FLASH_SR);
-    if (sr & (SR_ERR_MASK | SR_EOP)) {
-        ESP_LOGI(FTAG, "erase_page: clearing stale SR=0x%08x", (unsigned)sr);
-        dap_write_word(G4_FLASH_SR, sr & (SR_ERR_MASK | SR_EOP));
-    }
-
-    /* Прочитать актуальный CR — наш shadow мог расходиться с реальностью */
-    uint32_t cr = dap_read_word(G4_FLASH_CR);
-    g_cr_shadow = cr;
-
-    /* Подготовить CR для erase: сброс режимных битов, ставим PER+PNB+BKER+STRT */
-    cr &= ~(CR_PNB_MSK | CR_BKER | CR_PG | CR_PER | CR_STRT | CR_MER1 | CR_MER2);
-    cr |= CR_PER;
-    
-    /* PNB маска: STM32G4 PNB поле — биты [9:3], 7 бит (0x7F).
-     * G431 (cat.2, 128KB single bank) = 64 страницы (0..63).
-     * Старое значение 0x1F (5 бит, 0..31) — наследие F4, обрезало
-     * страницы 32..63 и стирало неверную страницу. */
-    cr |= ((page & 0x7Fu) << CR_PNB_POS);
-    
-    if (bank) {
-        cr |= CR_BKER;
-    }
-    
-    cr |= CR_STRT;
-
-    ESP_LOGI(FTAG, "erase_page %u bank=%u: CR=0x%08x", (unsigned)page, (unsigned)bank, (unsigned)cr);
-    
-    // Пишем через защищенную функцию (которая при необходимости шлет ключи)
-    g4_cr_write(cr); 
-
-    // === ЛОГИКА ОЖИДАНИЯ ДЛЯ SWD СТЕНДОВ ===
-    // После взвода STRT даем ядру короткий толчок RUN/HALT, если wait_bsy не может 
-    // достучаться до шины во время физического прожига кремния. 
-    // (Если g4_wait_bsy уже делает это внутри, строки ниже можно убрать)
-    dap_write_word(DAP_DHCSR, 0xA54F0001u); // RUN
-    vTaskDelay(pdMS_TO_TICKS(20));          // Стирание 1 страницы занимает ~20мс
-    dap_write_word(DAP_DHCSR, 0xA54F0003u); // HALT
-
-    if (!g4_wait_bsy(1000)) {
-        ESP_LOGE(FTAG, "erase_page: BSY timeout, SR=0x%08x", (unsigned)dap_read_word(G4_FLASH_SR));
-        return false;
-    }
-
-    /* Проверка SR с явным логом */
-    sr = dap_read_word(G4_FLASH_SR);
-    ESP_LOGI(FTAG, "erase_page %u: post-BSY SR=0x%08x", (unsigned)page, (unsigned)sr);
-
-    bool ok = true;
-    if (sr & SR_ERR_MASK) {
-        ESP_LOGE(FTAG, "erase_page %u FAILED: SR=0x%08x "
-                       "(PROGERR=%u PGSERR=%u SIZERR=%u PGAERR=%u WRPERR=%u "
-                       "OPERR=%u MISERR=%u FASTERR=%u)", 
-                 (unsigned)page, (unsigned)sr, 
-                 !!(sr & SR_PROGERR), !!(sr & SR_PGSERR), !!(sr & SR_SIZERR), 
-                 !!(sr & SR_PGAERR), !!(sr & SR_WRPERR), !!(sr & SR_OPERR), 
-                 !!(sr & SR_MISERR), !!(sr & SR_FASTERR));
-        dap_write_word(G4_FLASH_SR, sr & (SR_ERR_MASK | SR_EOP));
-        ok = false;
-    }
-
-    if (sr & SR_EOP) {
-        dap_write_word(G4_FLASH_SR, SR_EOP);
-    }
-
-    /* Сбросить PER, PNB, BKER, STRT в shadow */
-    g_cr_shadow &= ~(CR_PER | CR_PNB_MSK | CR_BKER | CR_STRT);
-    
-    // ФИКС БЛОКИРОВКИ: Сбрасываем биты режима ТОЛЬКО через g4_cr_write, 
-    // так как обычный dap_write_word будет проигнорирован из-за защелкнувшегося LOCK!
-    g4_cr_write(g_cr_shadow); 
-
-    return ok;
-}
 
 /* ------------------------------------------------------------------ */
 /*  Program a buffer  (STM32G4 requires 64-bit double-word writes)     */
@@ -239,9 +158,16 @@ bool stm_programBlock(uint32_t addr, const uint8_t *buf, uint32_t size) {
             memcpy(&word0, buf + i, 4);
             memcpy(&word1, buf + i + 4, 4);
 
-            // Атомарно пишем Word0, затем Word1 строго на максимальной скорости SWD
-            dap_write_word(addr + i, word0);
-            dap_write_word(addr + i + 4, word1);
+            // Атомарно пишем Word0, затем Word1. Проверяем шину: если взвёлся
+            // sticky-FAULT, нет смысла молотить по мёртвому AP до конца образа.
+            if (!dap_write_word(addr + i, word0) ||
+                !dap_write_word(addr + i + 4, word1)) {
+                printf("stm_programBlock: SWD write fault at addr 0x%08x\r\n",
+                       (unsigned)(addr + i));
+                dap_clear_sticky();
+                ok = false;
+                break;
+            }
 
             // Ждем завершения операции записи этой пары в кремний (обычно 20-40 мкс)
             if (!g4_wait_bsy(100)) {
@@ -270,54 +196,6 @@ bool stm_programBlock(uint32_t addr, const uint8_t *buf, uint32_t size) {
     return ok;
 }
 
-bool stm_erase_range(uint32_t addr, uint32_t size) {
-    if (addr < G4_FLASH_START) addr += G4_FLASH_START;
-
-    uint32_t first = (addr - G4_FLASH_START) / G4_PAGE_SIZE;
-    uint32_t last  = (addr + size - 1 - G4_FLASH_START) / G4_PAGE_SIZE;
-
-    if (!g4_flash_unlock()) {
-        ESP_LOGE(FTAG, "erase_range: unlock failed");
-        return false;
-    }
-
-    uint32_t optr = dap_read_word(0x40022020);
-
-    /* G431 (cat.2, <=128KB) — ВСЕГДА один физический банк, даже при DBANK=1.
-     * DBANK на G431 меняет только ширину чтения (64/128 бит), не число банков.
-     * Реальный второй банк (BKER) есть только у G473/G474/G48x (>=256KB).
-     * Старый код слепо смотрел на бит DBANK — это F4/cat.3-логика, на G431
-     * она ставила BKER для страниц >=32 и стирала неверную область. */
-    bool dual_bank = ((optr >> 22) & 1u) && (target_device.flash_size > 128 * 1024);
-    uint32_t pages_per_bank = 0;
-    if (dual_bank) {
-        pages_per_bank = (target_device.flash_size / 2) / G4_PAGE_SIZE;
-    }
-
-    ESP_LOGI(FTAG, "erase_range: pages %u..%u, dual_bank=%u, pages_per_bank=%u",
-             (unsigned)first, (unsigned)last,
-             (unsigned)dual_bank, (unsigned)pages_per_bank);
-
-    for (uint32_t p = first; p <= last; p++) {
-        uint32_t bank = 0;
-        uint32_t bp   = p;
-        if (dual_bank && p >= pages_per_bank) {
-            bank = 1;
-            bp   = p - pages_per_bank;
-        }
-        if (!g4_erase_page(bp, bank)) {
-            ESP_LOGE(FTAG, "erase_range: FAILED at logical page %u (bank=%u, bp=%u)",
-                     (unsigned)p, (unsigned)bank, (unsigned)bp);
-            g4_flash_lock();
-            return false;
-        }
-    }
-
-    ESP_LOGI(FTAG, "erase_range: all %u pages erased OK", 
-             (unsigned)(last - first + 1));
-    g4_flash_lock();
-    return true;
-}
 /* ------------------------------------------------------------------ */
 /*  Public entry points matching the existing API                      */
 /* ------------------------------------------------------------------ */

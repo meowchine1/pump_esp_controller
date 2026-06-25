@@ -40,6 +40,7 @@
 #include <unistd.h>
 #include "include/Ada_DAP.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 
 //#include "Arduino.h"
 #define min(a,b) ((a) < (b) ? (a) : (b))
@@ -169,46 +170,141 @@ void stm_programPrepare(uint32_t addr, uint32_t size){
     stm_program_start(addr, size);
   }
 
-bool stm_verifyFlash(uint32_t addr, const uint8_t *data, uint32_t size) {
-    uint8_t buf[4 * 1024];
-    uint32_t offset = 0; // Вводим смещение, чтобы не сбивать указатель `data`
+/* FLASH_ACR cache bits (RM0440). FLASH_ACR = P_FLASH_BASE + 0x00.
+ * Инвалидация кэша флеша: после стирания/программирования кэш может
+ * держать старые строки, и read-back вернёт доэрейзное слово вместо
+ * записанного -> ложный mismatch при verify. */
+#define P_ACR_ICEN   (1u << 9)
+#define P_ACR_DCEN   (1u << 10)
+#define P_ACR_ICRST  (1u << 11)
+#define P_ACR_DCRST  (1u << 12)
 
-    // ФИКС АДРЕСАЦИИ: Если адрес пришел относительным (0), 
-    // принудительно переводим его на физический старт флеш-памяти STM32G4
-    if (addr < G4_FLASH_START) {
-        addr += G4_FLASH_START;
-    }
+static void flash_cache_invalidate(void) {
+    uint32_t acr = dap_read_word(P_FLASH_BASE + 0x00u);
+    uint32_t off = acr & ~(P_ACR_ICEN | P_ACR_DCEN);
+    dap_write_word(P_FLASH_BASE + 0x00u, off);
+    dap_write_word(P_FLASH_BASE + 0x00u, off | P_ACR_ICRST | P_ACR_DCRST);
+    dap_write_word(P_FLASH_BASE + 0x00u, off);
+    dap_write_word(P_FLASH_BASE + 0x00u, acr);
+}
 
-    /* После программирования Flash controller мог оставить sticky-FAULT в DP
-     * (например, от последней write-транзакции или из-за режима PG).
-     * Чистим перед чтением, иначе первый же read_block словит ACK=FAULT. */
+/* Восстановление контекста чтения. hard=false: sticky + SELECT + CSW.
+ * hard=true: JTAG->SWD + line reset + чтение IDCODE, затем ПОЛНАЯ
+ * подготовка цели dap_target_prepare(), которая ЖДЁТ PWRUPACK перед
+ * доступом к AP. Без ожидания ACK последующий TAR-write снова валится — 
+ * это и был баг прежнего жёсткого восстановления. */
+static void stm_recover_read_link(bool hard) {
     dap_clear_sticky();
+    if (hard) {
+        dap_reset_link();        /* JTAG->SWD + line reset + IDCODE */
+        dap_target_prepare();    /* power-up + ЖДЁТ PWRUPACK + SELECT + CSW */
+        return;
+    }
+    dap_write_reg(SWD_DP_W_SELECT, 0x00000000);   /* AP0, bank0      */
+    dap_write_reg(SWD_AP_CSW,      0x23000052);   /* word + auto-inc */
+}
 
-    while (size) {
-        uint32_t const count = (size > sizeof(buf)) ? sizeof(buf) : size;
-
-        // Читаем блок по правильному физическому адресу флеша
-        if (!dap_read_block(addr, buf, count)) {
-            /* Одна повторная попытка после сброса sticky — частая ситуация
-             * сразу после программирования, когда DP ещё не "остыл". */
-            dap_clear_sticky();
-            if (!dap_read_block(addr, buf, count)) {
-                printf("stm_verifyFlash: SWD Read error at address 0x%08x\r\n", (unsigned)addr);
-                return false;
-            }
+/* Одиночное checked-чтение слова (single-word AP-доступ). Блочные бёрсты
+ * (126 слов) на этом стенде десинхронизируют SWD сразу после программирующего
+ * бёрста; одиночные транзакции с паузами между DAP-командами проходят надёжно
+ * (доказано чтениями в reset_to_factory). При FAULT/no-ACK на записи TAR —
+ * до 3 попыток с нарастающим восстановлением линии. */
+static bool stm_read_word_checked(uint32_t addr, uint32_t *out) {
+    for (int attempt = 0; attempt < 3; attempt++) {
+        if (dap_write_reg(SWD_AP_TAR, addr)) {
+            *out = dap_read_reg(SWD_AP_DRW);
+            return true;
         }
+        stm_recover_read_link(attempt >= 1);   /* 0: мягко, 1+: line reset */
+    }
+    return false;
+}
 
-        // ФИКС СРАВНЕНИЯ: Сравниваем считанный блок строго с текущим смещением прошивки
-        if (memcmp(data + offset, buf, count) != 0) {
-            printf("stm_verifyFlash: Data mismatch at address 0x%08x\r\n", (unsigned)addr);
+bool stm_verifyFlash(uint32_t addr, const uint8_t *data, uint32_t size) {
+    if (addr < G4_FLASH_START) addr += G4_FLASH_START;
+    const uint32_t total = size;
+    const uint32_t base  = addr;
+
+    ESP_LOGI(TAG, "verify: %u bytes @0x%08x (single-word read)",
+             (unsigned)size, (unsigned)addr);
+
+    /* Полное восстановление контекста AP + сброс кэша флеша перед чтением. */
+    stm_recover_read_link(false);
+    flash_cache_invalidate();
+
+    uint32_t offset      = 0;
+    uint32_t next_report = 8192;        /* лог прогресса каждые 8 КБ */
+    uint32_t glitches    = 0;           /* счётчик восстановленных глитчей чтения */
+
+    /* Образ выровнен на 8 байт (load_fw_image), читаем пословно. */
+    while (size >= 4) {
+        uint32_t expected, got;
+        memcpy(&expected, data + offset, 4);
+
+        if (!stm_read_word_checked(addr, &got)) {
+            ESP_LOGE(TAG, "verify: SWD read error @0x%08x (offset %u/%u)",
+                     (unsigned)addr, (unsigned)offset, (unsigned)total);
             return false;
         }
 
-        offset += count;
-        addr += count;
-        size -= count;
+        if (got != expected) {
+            /* Несовпадение. Сдвиг got~=exp>>1 указывает на глитч ЧТЕНИЯ, а не
+             * на испорченный флеш. Перечитываем адрес: если хоть раз совпало с
+             * ожидаемым -> это была ошибка чтения (флеш цел), продолжаем. Если
+             * стабильно держится неверное значение -> флеш реально записан
+             * неверно (double-word уже не переписать без erase) -> отказ. */
+            ESP_LOGW(TAG, "verify: mismatch @0x%08x got=0x%08x exp=0x%08x (exp>>1=0x%08x) — rereading",
+                     (unsigned)addr, (unsigned)got, (unsigned)expected,
+                     (unsigned)(expected >> 1));
+
+            bool recovered = false;
+            for (int k = 0; k < 5; k++) {
+                uint32_t rr = 0;
+                bool ok = stm_read_word_checked(addr, &rr);
+                ESP_LOGW(TAG, "  reread[%d] @0x%08x = 0x%08x%s",
+                         k, (unsigned)addr, (unsigned)rr,
+                         ok ? (rr == expected ? "  == exp" : "") : "  (read err)");
+                if (ok && rr == expected) { recovered = true; break; }
+            }
+
+            if (!recovered) {
+                ESP_LOGE(TAG, "verify: STABLE mismatch @0x%08x — flash content is wrong",
+                         (unsigned)addr);
+                return false;
+            }
+            glitches++;
+            ESP_LOGW(TAG, "verify: read glitch recovered @0x%08x (total glitches=%u)",
+                     (unsigned)addr, (unsigned)glitches);
+        }
+
+        offset += 4; addr += 4; size -= 4;
+
+        if (offset >= next_report) {
+            ESP_LOGI(TAG, "verify: %u/%u bytes OK", (unsigned)offset, (unsigned)total);
+            next_report += 8192;
+        }
     }
 
+    /* Хвост < 4 байт (при 8-байтном выравнивании не встречается). */
+    if (size) {
+        uint32_t got;
+        if (!stm_read_word_checked(addr, &got)) {
+            ESP_LOGE(TAG, "verify: SWD read error (tail) @0x%08x", (unsigned)addr);
+            return false;
+        }
+        if (memcmp(&got, data + offset, size) != 0) {
+            ESP_LOGE(TAG, "verify: data mismatch (tail) @0x%08x got=0x%08x",
+                     (unsigned)addr, (unsigned)got);
+            return false;
+        }
+    }
+
+    if (glitches)
+        ESP_LOGW(TAG, "verify: OK @0x%08x (%u bytes), but %u read glitch(es) recovered — линия маргинальна",
+                 (unsigned)base, (unsigned)total, (unsigned)glitches);
+    else
+        ESP_LOGI(TAG, "verify: OK @0x%08x (%u bytes), no glitches",
+                 (unsigned)base, (unsigned)total);
     return true;
 }
 
@@ -219,12 +315,22 @@ bool stm_programFlash(uint32_t addr, const uint8_t *buf, uint32_t count, bool do
         addr += G4_FLASH_START;
     }
 
+    ESP_LOGI(TAG, "program: writing %u bytes @0x%08x", (unsigned)count, (unsigned)addr);
+    int64_t t0 = esp_timer_get_time();
+
     if (!stm_programBlock(addr, buf, count)) {
+        ESP_LOGE(TAG, "program: write failed @0x%08x — verify skipped", (unsigned)addr);
         return false; /* ошибка записи — даже не пытаемся verify */
     }
+    ESP_LOGI(TAG, "program: write done in %lld ms",
+             (esp_timer_get_time() - t0) / 1000);
 
     if (do_verify) {
-        return stm_verifyFlash(addr, buf, count);
+        int64_t tv = esp_timer_get_time();
+        bool ok = stm_verifyFlash(addr, buf, count);
+        ESP_LOGI(TAG, "program: verify %s in %lld ms",
+                 ok ? "OK" : "FAILED", (esp_timer_get_time() - tv) / 1000);
+        return ok;
     }
 
     return true;

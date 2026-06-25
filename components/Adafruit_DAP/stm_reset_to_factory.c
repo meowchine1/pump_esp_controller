@@ -42,6 +42,11 @@
 //#define P_FLASH_WRP1AR   0x4002202Cu
 //#define P_FLASH_WRP1BR   0x40022030u
 #define P_FLASH_SEC1R    (P_FLASH_BASE + 0x70u)  /* 0x40022070 — Secure area + BOOT_LOCK */
+#define P_FLASH_ACR      (P_FLASH_BASE + 0x00u)  /* 0x40022000 — Access control / caches */
+#define P_ACR_ICEN       (1u << 9)
+#define P_ACR_DCEN       (1u << 10)
+#define P_ACR_ICRST      (1u << 11)
+#define P_ACR_DCRST      (1u << 12)
 
 /* FLASH_CR bits */
 #define P_CR_LOCK       (1u << 31)
@@ -710,6 +715,20 @@ static bool perform_direct_regression(void) {
 
 /* ── Mass erase (for CLEAN_WITH_FW) ──────────────────────────── */
 
+/* Инвалидация кэшей флеша STM32G4 (ICACHE/DCACHE).
+ * После mass erase массив чист, но кэш хранит доэрейзные строки —
+ * чтение 0x08000000 через DAP вернёт старое слово (page 0 фетчился
+ * ядром на reset). RM0440: сброс кэша допустим только при выключенном
+ * кэше. FLASH_ACR не под защитой KEYR, пишется свободно. */
+static void flash_cache_invalidate(void) {
+    uint32_t acr = dap_read_word(P_FLASH_ACR);
+    uint32_t off = acr & ~(P_ACR_ICEN | P_ACR_DCEN);
+    dap_write_word(P_FLASH_ACR, off);                              /* выключить кэши   */
+    dap_write_word(P_FLASH_ACR, off | P_ACR_ICRST | P_ACR_DCRST);  /* assert reset     */
+    dap_write_word(P_FLASH_ACR, off);                              /* снять reset      */
+    dap_write_word(P_FLASH_ACR, acr);                              /* вернуть как было */
+}
+
 static bool perform_mass_erase(void) {
     ESP_LOGI(TAG, "mass_erase: starting");
 
@@ -742,6 +761,11 @@ static bool perform_mass_erase(void) {
     cr = dap_read_word(P_FLASH_CR);
     cr &= ~P_CR_MER1;
     dap_write_word(P_FLASH_CR, cr);
+
+    /* Инвалидировать кэш флеша: иначе validate_clean_empty прочитает
+     * доэрейзное слово из кэша на 0x08000000 и решит, что стирание не
+     * сработало (хотя массив чист). */
+    flash_cache_invalidate();
 
     ESP_LOGI(TAG, "mass_erase: complete");
     return true;
