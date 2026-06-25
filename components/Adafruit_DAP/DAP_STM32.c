@@ -215,9 +215,41 @@ static bool stm_read_word_checked(uint32_t addr, uint32_t *out) {
             *out = dap_read_reg(SWD_AP_DRW);
             return true;
         }
-        stm_recover_read_link(attempt >= 1);   /* 0: мягко, 1+: line reset */
     }
     return false;
+}
+
+/* Self-test ЧТЕНИЯ: измеряет надёжность чтения по SWD независимо от записи.
+ * Многократно читает один и тот же стабильный адрес и считает расхождения с
+ * первым (golden) значением и ошибки линии. value-glitches > 0 => проблема
+ * именно на чтении (строб/целостность), а не во флеше. */
+static void stm_read_selftest(uint32_t addr, uint32_t iters) {
+    uint32_t golden = 0;
+    if (!stm_read_word_checked(addr, &golden)) {
+        ESP_LOGE(TAG, "read self-test: link down, cannot read golden @0x%08x", (unsigned)addr);
+        return;
+    }
+    uint32_t vglitch = 0, rerr = 0, shown = 0;
+    for (uint32_t k = 0; k < iters; k++) {
+        uint32_t v = 0;
+        if (!stm_read_word_checked(addr, &v)) { rerr++; continue; }
+        if (v != golden) {
+            vglitch++;
+            if (shown < 8) {
+                ESP_LOGW(TAG, "  rd-glitch[%u] @0x%08x got=0x%08x golden=0x%08x (g>>1=0x%08x)",
+                         (unsigned)k, (unsigned)addr, (unsigned)v, (unsigned)golden,
+                         (unsigned)(golden >> 1));
+                shown++;
+            }
+        }
+    }
+    if (vglitch || rerr)
+        ESP_LOGW(TAG, "read self-test @0x%08x golden=0x%08x: %u/%u value-glitches, %u read-errors - READ path marginal",
+                 (unsigned)addr, (unsigned)golden, (unsigned)vglitch,
+                 (unsigned)iters, (unsigned)rerr);
+    else
+        ESP_LOGI(TAG, "read self-test @0x%08x golden=0x%08x: %u reads CLEAN",
+                 (unsigned)addr, (unsigned)golden, (unsigned)iters);
 }
 
 bool stm_verifyFlash(uint32_t addr, const uint8_t *data, uint32_t size) {
@@ -231,6 +263,11 @@ bool stm_verifyFlash(uint32_t addr, const uint8_t *data, uint32_t size) {
     /* Полное восстановление контекста AP + сброс кэша флеша перед чтением. */
     stm_recover_read_link(false);
     flash_cache_invalidate();
+
+    /* Перед самой проверкой измеряем надёжность ЧТЕНИЯ на первом слове
+     * флеша (стабильное значение). Если тут value-glitches > 0 — verify
+     * нельзя доверять как индикатору качества ЗАПИСИ. */
+    stm_read_selftest(base, 256);
 
     uint32_t offset      = 0;
     uint32_t next_report = 8192;        /* лог прогресса каждые 8 КБ */
@@ -253,28 +290,47 @@ bool stm_verifyFlash(uint32_t addr, const uint8_t *data, uint32_t size) {
              * ожидаемым -> это была ошибка чтения (флеш цел), продолжаем. Если
              * стабильно держится неверное значение -> флеш реально записан
              * неверно (double-word уже не переписать без erase) -> отказ. */
-            ESP_LOGW(TAG, "verify: mismatch @0x%08x got=0x%08x exp=0x%08x (exp>>1=0x%08x) — rereading",
+            ESP_LOGW(TAG, "verify: mismatch @0x%08x got=0x%08x exp=0x%08x (exp>>1=0x%08x) - rereading",
                      (unsigned)addr, (unsigned)got, (unsigned)expected,
                      (unsigned)(expected >> 1));
 
-            bool recovered = false;
+            bool     recovered = false;
+            int      rerr = 0, valid = 0;
+            uint32_t last_valid = 0;
+            bool     valid_stable = true;
             for (int k = 0; k < 5; k++) {
                 uint32_t rr = 0;
                 bool ok = stm_read_word_checked(addr, &rr);
                 ESP_LOGW(TAG, "  reread[%d] @0x%08x = 0x%08x%s",
                          k, (unsigned)addr, (unsigned)rr,
                          ok ? (rr == expected ? "  == exp" : "") : "  (read err)");
-                if (ok && rr == expected) { recovered = true; break; }
+                if (!ok) { rerr++; continue; }
+                if (valid == 0) last_valid = rr;
+                else if (rr != last_valid) valid_stable = false;
+                valid++;
+                if (rr == expected) { recovered = true; break; }
             }
 
-            if (!recovered) {
-                ESP_LOGE(TAG, "verify: STABLE mismatch @0x%08x — flash content is wrong",
-                         (unsigned)addr);
+            if (recovered) {
+                glitches++;
+                ESP_LOGW(TAG, "verify: read glitch recovered @0x%08x (total glitches=%u)",
+                         (unsigned)addr, (unsigned)glitches);
+            } else if (valid == 0) {
+                /* все перечитывания — ошибки линии: состояние флеша НЕИЗВЕСТНО */
+                ESP_LOGE(TAG, "verify: link LOST @0x%08x (%d read errors) - flash state UNKNOWN (not necessarily corrupt)",
+                         (unsigned)addr, rerr);
+                return false;
+            } else if (valid_stable) {
+                /* валидные чтения стабильны и != ожидаемому => флеш реально неверен */
+                ESP_LOGE(TAG, "verify: STABLE wrong data @0x%08x got=0x%08x exp=0x%08x - flash content is wrong",
+                         (unsigned)addr, (unsigned)last_valid, (unsigned)expected);
+                return false;
+            } else {
+                /* валидные чтения скачут, ни одно != ожидаемому => глитчи чтения */
+                ESP_LOGE(TAG, "verify: UNSTABLE reads @0x%08x (read glitches, %d errs) - line marginal, write NOT confirmed",
+                         (unsigned)addr, rerr);
                 return false;
             }
-            glitches++;
-            ESP_LOGW(TAG, "verify: read glitch recovered @0x%08x (total glitches=%u)",
-                     (unsigned)addr, (unsigned)glitches);
         }
 
         offset += 4; addr += 4; size -= 4;
@@ -300,7 +356,7 @@ bool stm_verifyFlash(uint32_t addr, const uint8_t *data, uint32_t size) {
     }
 
     if (glitches)
-        ESP_LOGW(TAG, "verify: OK @0x%08x (%u bytes), but %u read glitch(es) recovered — линия маргинальна",
+        ESP_LOGW(TAG, "verify: OK @0x%08x (%u bytes), but %u read glitch(es) recovered - line marginal",
                  (unsigned)base, (unsigned)total, (unsigned)glitches);
     else
         ESP_LOGI(TAG, "verify: OK @0x%08x (%u bytes), no glitches",
@@ -319,7 +375,7 @@ bool stm_programFlash(uint32_t addr, const uint8_t *buf, uint32_t count, bool do
     int64_t t0 = esp_timer_get_time();
 
     if (!stm_programBlock(addr, buf, count)) {
-        ESP_LOGE(TAG, "program: write failed @0x%08x — verify skipped", (unsigned)addr);
+        ESP_LOGE(TAG, "program: write failed @0x%08x - verify skipped", (unsigned)addr);
         return false; /* ошибка записи — даже не пытаемся verify */
     }
     ESP_LOGI(TAG, "program: write done in %lld ms",
