@@ -585,7 +585,7 @@ void extract_registers_data(void) {
 
     if (REG_CHANGED(15)) {
         temp.unix_time = aspep_packet.regs[15].value;
-		ESP_LOGD(LOG_TAG, "Time string %s UTC %lu", unix_time_str, temp.unix_time);
+		ESP_LOGI(LOG_TAG, "Time string %s UTC %lu", unix_time_str, temp.unix_time);
         if (format_time_mmddyyyy_hhmm_ampm(temp.unix_time, unix_time_str,
                                    sizeof(unix_time_str), true)) {
         time_update_flag = 1;
