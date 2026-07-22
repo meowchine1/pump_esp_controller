@@ -14,6 +14,7 @@
 
 #include "tb_limits_screen.h"
 
+#include <stdbool.h>
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,15 +24,17 @@
 
 // ---- layout constants (как в tb_metadata_screen.c) -------------------------
 
-#define KB_HEIGHT_PCT     45
+#define KB_HEIGHT_PCT     36
 #define BTN_BAR_H         48
 #define STATUS_H          24
 
 #define CAPTION_W        170
-#define ROW_H_f           32     // высота поля-значения
-#define ROW_GAP           16
+#define ROW_H_f           30     // высота поля-значения
+#define ROW_GAP           12
 #define ROW_PAD            8
 #define FIELD_STATUS_W    28    // место под маленький индикатор справа от поля
+
+#define VALUE_W    90    // под ~5 символов ("600.0")
 
 // ---- параметры --------------------------------------------------------------
 
@@ -46,16 +49,18 @@ typedef enum {
 
 typedef struct {
     const char *label;
+    const char *unit;
     float min;
     float max;
+    bool  show_decimal; 
 } param_def_t;
 
 static const param_def_t param_defs[PARAM_COUNT] = {
-    { "Pressure max",   0, 600 },
-    { "Flow max",       0, 300 },
-    { "Oil max temp",   0, 150 },
-    { "Motor max temp", 0, 150 },
-    { "Board max temp", 0, 100 },
+    { "Pressure",          "PSI",    0, 9999,  false},
+    { "Max Stroke Length", "Inch",   0, 12,     true},
+    { "Oil max temp",      "F",      0, 180,   false},
+    { "Motor max temp",    "F",      0, 250,   false},
+    { "Board max temp",    "F",      0, 230,   false},
 };
 
 typedef enum {
@@ -65,6 +70,7 @@ typedef enum {
 typedef struct {
     lv_obj_t *box;         // кликабельный контейнер-"поле"
     lv_obj_t *lbl_value;   // текст значения внутри box
+    lv_obj_t *lbl_unit;    // удиницы измерения
     lv_obj_t *lbl_status;  // маленький индикатор справа
 
     char  edit_buf[16];    // буфер, который редактируется клавиатурой
@@ -74,14 +80,26 @@ typedef struct {
     row_state_t state;
 } row_ui_t;
 
+//----helper
+
+static void format_value(char *buf, size_t buf_size, float val, bool with_decimal) {
+    if (with_decimal) {
+        int int_part = (int)val;
+        int frac_part = (int)((val - int_part) * 10.0f + 0.5f);
+        if (frac_part >= 10) { frac_part -= 10; int_part += 1; }
+        snprintf(buf, buf_size, "%d.%d", int_part, frac_part);
+    } else {
+        int rounded = (int)(val + 0.5f);
+        snprintf(buf, buf_size, "%d", rounded);
+    }
+}
 // ---- числовая клавиатура (аналог kb_map_num, только цифры) -----------------
 
 static const char *kb_map_num[] = {
     "7","8","9","\n",
     "4","5","6","\n",
     "1","2","3","\n",
-    ".","0",LV_SYMBOL_BACKSPACE,"\n",
-    LV_SYMBOL_OK,""
+    ".","0",LV_SYMBOL_BACKSPACE,""
 };
 
 // ---- состояние экрана --------------------------------------------------------
@@ -114,6 +132,7 @@ static void update_row_status_ui(int idx);
 static void unfocus_current_row(void) {
     if (S.focused_row < 0) return;
     lv_obj_set_style_border_color(S.rows[S.focused_row].box, lv_color_hex(0x606060), 0);
+    lv_obj_invalidate(S.rows[S.focused_row].box); 
     S.focused_row = -1;
 }
 
@@ -131,15 +150,18 @@ static void commit_focused_row(void) {
 
     float val = atof(r->edit_buf);
     if (val < def->min || val > def->max) {
-        tb_limits_screen_set_status("Значение вне допустимого диапазона");
+        tb_limits_screen_set_status("Out of range");
         lv_obj_set_style_border_color(r->box, lv_color_hex(0xE74C3C), 0);
+        lv_obj_invalidate(r->box);
         return; // не выходим — даём исправить
     }
 
     r->pending_value = val;
     r->dirty = (fabsf(val - r->current_value) > 0.0001f);
     r->state = r->dirty ? ROW_DIRTY : ROW_IDLE;
-    lv_label_set_text_fmt(r->lbl_value, "%.1f", val);
+    char buf[16];
+    format_value(buf, sizeof(buf), val, def->show_decimal);
+    lv_label_set_text(r->lbl_value, buf);
     update_row_status_ui(idx);
     update_save_button_state();
     unfocus_current_row();
@@ -149,12 +171,16 @@ static void row_box_clicked_cb(lv_event_t *e) {
     if (S.save_in_progress) return;
     int idx = (int)(intptr_t)lv_event_get_user_data(e);
 
-    if (S.focused_row == idx) return;
-    if (S.focused_row >= 0) commit_focused_row(); // завершаем предыдущее поле
+    if (S.focused_row == idx) {
+        commit_focused_row();   // повторный тап = подтвердить введённое
+        return;
+    }
+    if (S.focused_row >= 0) commit_focused_row();
 
     S.focused_row = idx;
     S.rows[idx].edit_buf[0] = '\0';
     lv_obj_set_style_border_color(S.rows[idx].box, lv_color_hex(0x3B82F6), 0); // подсветка "в фокусе"
+	lv_obj_invalidate(S.rows[idx].box); 
 }
 
 static void kb_event_cb(lv_event_t *e) {
@@ -166,10 +192,6 @@ static void kb_event_cb(lv_event_t *e) {
 
     row_ui_t *r = &S.rows[S.focused_row];
 
-    if (strcmp(txt, LV_SYMBOL_OK) == 0) {
-        commit_focused_row();
-        return;
-    }
     if (strcmp(txt, LV_SYMBOL_BACKSPACE) == 0) {
         size_t len = strlen(r->edit_buf);
         if (len > 0) r->edit_buf[len - 1] = '\0';
@@ -214,7 +236,7 @@ static void read_timeout_guard_cb(lv_timer_t *t) {
     if (S.rows[S.save_current_row].state == ROW_VERIFYING) {
         S.rows[S.save_current_row].state = ROW_ERROR;
         update_row_status_ui(S.save_current_row);
-        tb_limits_screen_set_status("Устройство не ответило");
+        tb_limits_screen_set_status("No response");
         process_next_dirty_row();
     }
 }
@@ -224,7 +246,7 @@ static void write_settle_timeout_cb(lv_timer_t *t) {
     int idx = S.save_current_row;
     S.rows[idx].state = ROW_VERIFYING;
     update_row_status_ui(idx);
-    tb_limits_screen_set_status("Проверка...");
+    tb_limits_screen_set_status("Checking...");
 
     /* TODO: замените на вашу реальную функцию запроса чтения параметра */
     //device_request_param(idx);
@@ -239,7 +261,7 @@ static void process_next_dirty_row(void) {
             S.save_current_row = i;
             S.rows[i].state = ROW_SENDING;
             update_row_status_ui(i);
-            tb_limits_screen_set_status("Отправка...");
+            tb_limits_screen_set_status("Sending...");
 
             /* TODO: замените на вашу реальную функцию записи параметра */
             //device_write_param(i, S.rows[i].pending_value);
@@ -251,7 +273,7 @@ static void process_next_dirty_row(void) {
     }
     S.save_in_progress = false;
     S.save_current_row = -1;
-    tb_limits_screen_set_status("Готово");
+    tb_limits_screen_set_status("Ready");
     update_save_button_state();
 }
 
@@ -286,10 +308,10 @@ static void save_clicked(lv_event_t *e) {
 }
 
 // ---- построение строки -------------------------------------------------------
+#define UNIT_W     50    // ширина под "Inches" — самое длинное слово
 
-static void create_param_row(lv_obj_t *parent, int idx, int x, int y, int total_w) {
+static void create_param_row(lv_obj_t *parent, int idx, int x, int y) {
     const param_def_t *def = &param_defs[idx];
-    int value_w = total_w - CAPTION_W - FIELD_STATUS_W;
 
     lv_obj_t *caption = lv_label_create(parent);
     lv_label_set_text(caption, def->label);
@@ -300,25 +322,33 @@ static void create_param_row(lv_obj_t *parent, int idx, int x, int y, int total_
     row_ui_t *r = &S.rows[idx];
 
     r->box = lv_obj_create(parent);
-    lv_obj_set_size(r->box, value_w, ROW_H_f);
+    lv_obj_set_size(r->box, VALUE_W, ROW_H_f);
     lv_obj_set_pos(r->box, x + CAPTION_W, y);
     lv_obj_set_style_bg_color(r->box, lv_color_hex(0x202020), 0);
     lv_obj_set_style_bg_opa(r->box, LV_OPA_COVER, 0);
     lv_obj_set_style_border_color(r->box, lv_color_hex(0x606060), 0);
     lv_obj_set_style_border_width(r->box, 1, 0);
+    lv_obj_set_style_border_side(r->box, LV_BORDER_SIDE_FULL, 0);  
     lv_obj_set_style_radius(r->box, 4, 0);
     lv_obj_clear_flag(r->box, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(r->box, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(r->box, row_box_clicked_cb, LV_EVENT_CLICKED, (void *)(intptr_t)idx);
 
     r->lbl_value = lv_label_create(r->box);
-    lv_label_set_text(r->lbl_value, LOADING_PLACEHOLDER);
+    lv_label_set_text(r->lbl_value, "0000");
     lv_obj_set_style_text_color(r->lbl_value, lv_color_white(), 0);
     lv_obj_center(r->lbl_value);
 
+    // единицы измерения — сразу после поля
+    r->lbl_unit = lv_label_create(parent);
+    lv_label_set_text(r->lbl_unit, def->unit);
+    lv_obj_set_style_text_color(r->lbl_unit, lv_color_hex(0xA0A0A0), 0);
+    lv_obj_set_pos(r->lbl_unit, x + CAPTION_W + VALUE_W + 8, y + 7);
+
+    // статус-индикатор — теперь после единиц измерения
     r->lbl_status = lv_label_create(parent);
     lv_label_set_text(r->lbl_status, "");
-    lv_obj_set_pos(r->lbl_status, x + CAPTION_W + value_w + 4, y + 8);
+    lv_obj_set_pos(r->lbl_status, x + CAPTION_W + VALUE_W + 8 + UNIT_W, y + 7);
 
     r->state = ROW_IDLE;
     r->dirty = false;
@@ -342,7 +372,7 @@ void tb_limits_screen_create(const tb_limits_screen_callbacks_t *cb) {
     int kb_h = h * KB_HEIGHT_PCT / 100;
     int btn_y = h - kb_h - BTN_BAR_H;
     int fields_h_avail = btn_y - STATUS_H;
-
+/* 
     S.root = lv_obj_create(lv_scr_act());
     lv_obj_set_size(S.root, w, h);
     lv_obj_set_pos(S.root, 0, 0);
@@ -353,8 +383,28 @@ void tb_limits_screen_create(const tb_limits_screen_callbacks_t *cb) {
     lv_obj_set_style_bg_opa(S.root, LV_OPA_COVER, 0);
     lv_obj_clear_flag(S.root, LV_OBJ_FLAG_SCROLLABLE);
 
+int w = lv_disp_get_hor_res(NULL);
+int h = lv_disp_get_ver_res(NULL);
+*/
+lv_obj_t *parent_scr = lv_scr_act();
+int pad_top    = lv_obj_get_style_pad_top(parent_scr,    LV_PART_MAIN);
+int pad_bottom = lv_obj_get_style_pad_bottom(parent_scr, LV_PART_MAIN);
+int pad_left   = lv_obj_get_style_pad_left(parent_scr,   LV_PART_MAIN);
+int pad_right  = lv_obj_get_style_pad_right(parent_scr,  LV_PART_MAIN);
+
+S.root = lv_obj_create(parent_scr);
+lv_obj_set_size(S.root, w + pad_left + pad_right, h + pad_top + pad_bottom);
+lv_obj_set_pos(S.root, -pad_left, -pad_top);
+lv_obj_set_style_pad_all(S.root, 0, 0);
+lv_obj_set_style_border_width(S.root, 0, 0);
+lv_obj_set_style_radius(S.root, 0, 0);
+lv_obj_set_style_bg_color(S.root, lv_color_hex(0x1A1A1A), 0);
+lv_obj_set_style_bg_opa(S.root, LV_OPA_COVER, 0);
+lv_obj_clear_flag(S.root, LV_OBJ_FLAG_SCROLLABLE);
+
+
     S.status = lv_label_create(S.root);
-    lv_label_set_text(S.status, LOADING_PLACEHOLDER);
+    lv_label_set_text(S.status, "");
     lv_obj_set_style_text_color(S.status, lv_color_white(), 0);
     lv_obj_align(S.status, LV_ALIGN_TOP_MID, 0, 4);
 
@@ -366,12 +416,12 @@ void tb_limits_screen_create(const tb_limits_screen_callbacks_t *cb) {
     lv_obj_set_pos(S.fields, 0, STATUS_H);
     lv_obj_clear_flag(S.fields, LV_OBJ_FLAG_SCROLLABLE);
 
-    int row_w = w - 2 * ROW_PAD;
-    int y = 0;
-    for (int i = 0; i < PARAM_COUNT; i++) {
-        create_param_row(S.fields, i, 0, y, row_w);
-        y += ROW_H_f + ROW_GAP;
-    }
+    //int row_w = w - 2 * ROW_PAD;
+	int y = 0;
+	for (int i = 0; i < PARAM_COUNT; i++) {
+	    create_param_row(S.fields, i, 0, y);
+	    y += ROW_H_f + ROW_GAP;
+	}
 
     // ---- нижняя панель: Back слева, Save справа ---------------------------
     S.btn_bar = lv_obj_create(S.root);
@@ -423,6 +473,8 @@ void tb_limits_screen_create(const tb_limits_screen_callbacks_t *cb) {
 
     // запрашиваем текущие значения всех параметров сразу при открытии экрана
     for (int i = 0; i < PARAM_COUNT; i++) {
+        S.rows[i].current_value = 0;
+        lv_label_set_text(S.rows[i].lbl_value, "****");
         /* TODO: замените на вашу реальную функцию запроса чтения параметра */
         //device_request_param(i);
     }
@@ -442,12 +494,15 @@ void tb_limits_screen_set_status(const char *text) {
 void tb_limits_screen_on_device_value(int param_id, float value) {
     if (!S.root || param_id < 0 || param_id >= PARAM_COUNT) return;
     row_ui_t *r = &S.rows[param_id];
+    const param_def_t *def = &param_defs[param_id];
 
     r->current_value = value;
     if (S.focused_row != param_id) {
         // не мешаем пользователю, если он прямо сейчас редактирует это поле
-        lv_label_set_text_fmt(r->lbl_value, "%.1f", value);
-    }
+      	char buf[16];
+        format_value(buf, sizeof(buf), value, def->show_decimal);
+        lv_label_set_text(r->lbl_value, buf);   // было: lv_label_set_text_fmt(r->lbl_value, "%.1f", value);
+      }
 
     if (S.save_in_progress && param_id == S.save_current_row &&
         r->state == ROW_VERIFYING) {
