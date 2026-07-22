@@ -216,7 +216,7 @@ void ui_update_callback(void) {
 	if (ui_data.pressure_psi != prev_data.pressure_psi) {
 		sprintf(str, "%d", ui_data.pressure_psi);
 		lv_label_set_text(ui_PressureVolLblpsi, str);
-		lv_label_set_text(ui_lblPressureCalib1, str);
+	//	lv_label_set_text(ui_lblPressureCalib1, str);
 		prev_data.pressure_psi = ui_data.pressure_psi;
 	}
 
@@ -225,7 +225,7 @@ void ui_update_callback(void) {
 		sprintf(str, "%d", ui_data.pressure_threshold);
 		lv_label_set_text(ui_PressureThreshold, str);
 		if (!calib_pressure_editing)
-			lv_label_set_text(uic_lblPressureCalib, str);
+			//lv_label_set_text(uic_lblPressureCalib, str);
 		prev_data.pressure_threshold = ui_data.pressure_threshold;
 	}
 

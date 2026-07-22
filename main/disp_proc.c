@@ -53,7 +53,7 @@ extern esp_err_t get_password_by_ssid(const char *ssid, char *password_out, size
 void btn_event_handler(TouchButtonType btn_code) {
 	switch (btn_code) {
 	case Touch_Calib_Save:
-		esp_err_t save_ret = SavePressCalib(PressCalib);
+		/*esp_err_t save_ret = SavePressCalib(PressCalib);
 		if (save_ret == ESP_OK) {
 			ESP_LOGD(TAG_CALIB, "PressCalib сохранен: %d\n", PressCalib);
 			lv_obj_set_style_text_color(ui_lblPressureCalib,
@@ -65,7 +65,7 @@ void btn_event_handler(TouchButtonType btn_code) {
 			lv_obj_set_style_text_color(ui_lblPressureCalib,
 										lv_color_hex(0x000000),
 										LV_PART_MAIN | LV_STATE_DEFAULT);
-		}
+		}*/
 		break;
 		case Touch_Motor:
 		case Touch_Elong:

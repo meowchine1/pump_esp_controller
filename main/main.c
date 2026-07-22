@@ -147,11 +147,11 @@ void app_main() {
 	// esp_log_level_set("wifi", ESP_LOG_WARN);
 	// esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
 	// esp_log_level_set("event", ESP_LOG_WARN);
-	//esp_log_level_set("tb_glue", ESP_LOG_DEBUG);
-	//esp_log_level_set("tb_screen", ESP_LOG_DEBUG);
-	//esp_log_level_set("tb_metadata", ESP_LOG_DEBUG);
+	esp_log_level_set("tb_glue", ESP_LOG_DEBUG);
+	esp_log_level_set("tb_screen", ESP_LOG_DEBUG);
+	esp_log_level_set("tb_metadata", ESP_LOG_DEBUG);
 	esp_log_level_set("net_http", ESP_LOG_DEBUG);
-	//esp_log_level_set("WalterModem", ESP_LOG_DEBUG);
+	esp_log_level_set("WalterModem", ESP_LOG_DEBUG);
 	esp_log_level_set("DAP", ESP_LOG_DEBUG);
 	esp_log_level_set("STM", ESP_LOG_DEBUG);
 	esp_log_level_set("CUR", ESP_LOG_DEBUG);
