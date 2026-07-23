@@ -1,0 +1,23 @@
+--- a/main/data_proc.h
++++ b/main/data_proc.h
+@@ -22,6 +22,7 @@ typedef enum {
+     FW_NAME,
+     REGISTERS,
+     COMMAND,
++    LIMITS_REQ,
+     NONE
+ } requested_type_t;
+ 
+@@ -36,10 +37,12 @@ typedef struct {
+     requested_type_t  type;
+     requested_status_t status;
+     uint32_t          command;
+     bool              command_pending;  // флаг отложенной команды
+     bool              fw_name_pending;  // флаг запроса fw_name
++    bool              limits_pending;   // флаг запроса набора LIMITS_REQ
+ } request_status_t;
+ extern request_status_t Requested;
+ 
+ void send_command(uint16_t mc_reg, uint32_t cmd_value);
+ void request_fw_name(void);
++void request_limits_read(void);

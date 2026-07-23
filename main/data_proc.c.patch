@@ -1,0 +1,93 @@
+--- a/main/data_proc.c
++++ b/main/data_proc.c
+@@ -71,7 +71,8 @@ request_status_t Requested = {
+     .status          = PREPARED,
+     .command         = 0,
+     .command_pending = false,
+-    .fw_name_pending = false
++    .fw_name_pending = false,
++    .limits_pending  = false
+ };
+ 
+@@ -458,6 +459,17 @@ void extract_command_answer(void) {
+     }*/
+ }
+ 
++static void extract_limits_data(void) {
++    static uint32_t prev_limit_raw[5] = {0};
++
++    for (int i = 0; i < 5; i++) {
++        uint32_t v = aspep_packet.regs[i].value;
++        if (v != prev_limit_raw[i]) {
++            prev_limit_raw[i] = v;
++            tb_limits_screen_on_device_value(i, (float)v);
++        }
++    }
++}
++
+ void extract_registers_data(void) {
+     static uint32_t prev_raw[18] = {0};
+     static uint16_t temp_state   = 0;
+@@ -612,10 +624,18 @@ static requested_type_t next_request_type(void) {
+     if (Requested.command_pending) {
+         Requested.command_pending = false;
+         return COMMAND;
+     }
++    // LIMITS_REQ — запрос набора для экрана лимитов
++    if (Requested.limits_pending) {
++        Requested.limits_pending = false;
++        return LIMITS_REQ;
++    }
+     // REGISTERS — фоновый непрерывный поток
+     return REGISTERS;
+ }
+ 
++void request_limits_read(void) {
++    Requested.limits_pending = true;
++}
++
+ void dataProc(void) {
+     if (Requested.status != RECEIVED) {
+         return;
+@@ -636,6 +656,14 @@ void dataProc(void) {
+         }
+         break;
+ 
++    case LIMITS_REQ:
++        if (!Data_CRC_Valid) {
++            Requested.status = PREPARED;
++            return;
++        }
++        extract_limits_data();
++        ESP_LOGI(LOG_TAG, "LIMITS_REQ received");
++        break;
++
+     case COMMAND:
+         extract_command_answer();
+         ESP_LOGI(LOG_TAG, "COMMAND received");
+@@ -737,6 +765,25 @@ void create_data(void) {
+ 
+ 		break;
++	case LIMITS_REQ:
++		aspep_packet.regs[len++].id = MC_REG_PUMP_OIL_PRESSURE_THRESHOLD;
++		aspep_packet.regs[len++].id = MC_REG_PUMP_FLOWMETER_MAXLEN;
++		aspep_packet.regs[len++].id = MC_REG_PUMP_OIL_MAXTEMP;
++		aspep_packet.regs[len++].id = MC_REG_PUMP_MOTOR_MAXTEMP;
++		aspep_packet.regs[len++].id = MC_REG_PUMP_BOARD_MAXTEMP;
++		aspep_packet.regs[len++].id = MC_REG_PUMP_DATA_CRC;
++		aspep_packet.regs_nums = len;
++
++		aspep_packet.tx_data[ind++] =
++			(uint8_t)get_command(GET_DATA_ELEMENT, MOTOR_ID) & 0x00ff;
++		aspep_packet.tx_data[ind++] =
++			(uint8_t)get_command(GET_DATA_ELEMENT, MOTOR_ID) >> 8U;
++
++		for (int i = 0; i < len; i++) {
++			b16.source = aspep_packet.regs[i].id;
++			aspep_packet.tx_data[ind++] = b16.res[0] | MOTOR_ID;
++			aspep_packet.tx_data[ind++] = b16.res[1];
++		}
++		ESP_LOGD(LOG_TAG, "LIMITS_REQ");
++		break;
+ 	case COMMAND:
+ 		aspep_packet.regs[len++].id = mc_reg_name;
