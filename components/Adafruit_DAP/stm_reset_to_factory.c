@@ -31,6 +31,11 @@
 #include "dap.h"
 #include "dap_config.h"
 
+/* Валидатор тракта ЧТЕНИЯ: после подготовки чипа (flash гарантированно 0xFF
+ * после mass erase) потоково читаем всю память и ловим любые отклонения —
+ * это отделяет глитчи ЧТЕНИЯ от записи. 1 = включить, 0 = выключить. */
+#define TEST_AFTER_RESET_TO_FACTORY 1
+
 /* STM32G4 flash controller (base 0x40022000) */
 //#define P_FLASH_KEYR     0x40022008u
 //#define P_FLASH_OPTKEYR  0x4002200Cu
@@ -42,6 +47,11 @@
 //#define P_FLASH_WRP1AR   0x4002202Cu
 //#define P_FLASH_WRP1BR   0x40022030u
 #define P_FLASH_SEC1R    (P_FLASH_BASE + 0x70u)  /* 0x40022070 — Secure area + BOOT_LOCK */
+#define P_FLASH_ACR      (P_FLASH_BASE + 0x00u)  /* 0x40022000 — Access control / caches */
+#define P_ACR_ICEN       (1u << 9)
+#define P_ACR_DCEN       (1u << 10)
+#define P_ACR_ICRST      (1u << 11)
+#define P_ACR_DCRST      (1u << 12)
 
 /* FLASH_CR bits */
 #define P_CR_LOCK       (1u << 31)
@@ -710,6 +720,20 @@ static bool perform_direct_regression(void) {
 
 /* ── Mass erase (for CLEAN_WITH_FW) ──────────────────────────── */
 
+/* Инвалидация кэшей флеша STM32G4 (ICACHE/DCACHE).
+ * После mass erase массив чист, но кэш хранит доэрейзные строки —
+ * чтение 0x08000000 через DAP вернёт старое слово (page 0 фетчился
+ * ядром на reset). RM0440: сброс кэша допустим только при выключенном
+ * кэше. FLASH_ACR не под защитой KEYR, пишется свободно. */
+static void flash_cache_invalidate(void) {
+    uint32_t acr = dap_read_word(P_FLASH_ACR);
+    uint32_t off = acr & ~(P_ACR_ICEN | P_ACR_DCEN);
+    dap_write_word(P_FLASH_ACR, off);                              /* выключить кэши   */
+    dap_write_word(P_FLASH_ACR, off | P_ACR_ICRST | P_ACR_DCRST);  /* assert reset     */
+    dap_write_word(P_FLASH_ACR, off);                              /* снять reset      */
+    dap_write_word(P_FLASH_ACR, acr);                              /* вернуть как было */
+}
+
 static bool perform_mass_erase(void) {
     ESP_LOGI(TAG, "mass_erase: starting");
 
@@ -742,6 +766,11 @@ static bool perform_mass_erase(void) {
     cr = dap_read_word(P_FLASH_CR);
     cr &= ~P_CR_MER1;
     dap_write_word(P_FLASH_CR, cr);
+
+    /* Инвалидировать кэш флеша: иначе validate_clean_empty прочитает
+     * доэрейзное слово из кэша на 0x08000000 и решит, что стирание не
+     * сработало (хотя массив чист). */
+    flash_cache_invalidate();
 
     ESP_LOGI(TAG, "mass_erase: complete");
     return true;
@@ -887,6 +916,81 @@ stm_chip_state_t stm_diagnose(stm32_target_module_t target) {
 
 /* ── Main entry point ────────────────────────────────────────── */
 
+#if TEST_AFTER_RESET_TO_FACTORY
+/* Checked single-word read (как в verify): запись TAR с проверкой, чтение DRW. */
+static bool memtest_read_word(uint32_t addr, uint32_t *out) {
+    if (!dap_write_reg(SWD_AP_TAR, addr)) return false;
+    *out = dap_read_reg(SWD_AP_DRW);
+    return true;
+}
+
+/* Полный реконнект после каскада чтения (line reset + power-up с ожиданием). */
+static void memtest_reconnect(void) {
+    dap_clear_sticky();
+    dap_reset_link();
+    dap_target_prepare();
+    dap_write_reg(SWD_DP_W_SELECT, 0x00000000);
+    dap_write_reg(SWD_AP_CSW,      0x23000052);
+}
+
+/* Потоковое чтение range пословно против эталона 0xFFFFFFFF (стёртый flash).
+ * Не останавливается на первом отклонении; копит статистику. */
+static void stm_read_memtest(uint32_t base, uint32_t bytes) {
+    const uint32_t words = bytes / 4u;
+    ESP_LOGI(TAG, "read memtest: %u bytes @0x%08x vs 0xFFFFFFFF (erased)",
+             (unsigned)bytes, (unsigned)base);
+
+    /* стёртый flash мог закэшироваться при connect/halt-фетче ядра */
+    flash_cache_invalidate();
+
+    uint32_t bit_glitch = 0;   /* валидное чтение, но != 0xFFFFFFFF */
+    uint32_t link_drop  = 0;   /* ошибка чтения -> реконнект        */
+    uint32_t reconnects = 0;
+    uint32_t shown      = 0;
+    int64_t  t0 = esp_timer_get_time();
+
+    for (uint32_t i = 0; i < words; i++) {
+        uint32_t a = base + i * 4u;
+        uint32_t v;
+
+        if (!memtest_read_word(a, &v)) {
+            link_drop++;
+            if (reconnects < 64u) { memtest_reconnect(); reconnects++; }
+            else {
+                ESP_LOGE(TAG, "read memtest: link unrecoverable, abort @0x%08x", (unsigned)a);
+                break;
+            }
+            if (!memtest_read_word(a, &v)) {
+                if (shown < 16u) {
+                    ESP_LOGW(TAG, "  memtest: link down @0x%08x (drop #%u)",
+                             (unsigned)a, (unsigned)link_drop);
+                    shown++;
+                }
+                continue;
+            }
+        }
+
+        if (v != 0xFFFFFFFFu) {
+            bit_glitch++;
+            if (shown < 16u) {
+                ESP_LOGW(TAG, "  memtest: @0x%08x got=0x%08x xor=0x%08x",
+                         (unsigned)a, (unsigned)v, (unsigned)(v ^ 0xFFFFFFFFu));
+                shown++;
+            }
+        }
+    }
+
+    int64_t ms = (esp_timer_get_time() - t0) / 1000;
+    if (bit_glitch || link_drop)
+        ESP_LOGW(TAG, "read memtest DONE in %lld ms: %u bit-glitches, %u link-drops (%u reconnects) over %u words - READ path marginal",
+                 ms, (unsigned)bit_glitch, (unsigned)link_drop,
+                 (unsigned)reconnects, (unsigned)words);
+    else
+        ESP_LOGI(TAG, "read memtest DONE in %lld ms: %u words all 0xFFFFFFFF, READ path CLEAN",
+                 ms, (unsigned)words);
+}
+#endif /* TEST_AFTER_RESET_TO_FACTORY */
+
 bool stm_reset_to_factory(stm32_target_module_t target) {
     stm_chip_state_t state;
     bool ok = false;
@@ -984,6 +1088,12 @@ bool stm_reset_to_factory(stm32_target_module_t target) {
         ESP_LOGI(TAG, "=== stm_reset_to_factory: SUCCESS (chip ready for programming) ===");
     else
         ESP_LOGE(TAG, "=== stm_reset_to_factory: FAILED ===");
+
+#if TEST_AFTER_RESET_TO_FACTORY
+    /* Валидация тракта чтения: flash после подготовки == 0xFF, любое
+     * отклонение = глитч ЧТЕНИЯ (не записи). Только на успешной подготовке. */
+    if (ok) stm_read_memtest(0x08000000u, 128u * 1024u);
+#endif
 
     stm_deselect();
     dap_disconnect();

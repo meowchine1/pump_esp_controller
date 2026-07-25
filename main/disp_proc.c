@@ -12,6 +12,7 @@
 #include "esp_wifi.h"
 #include "bleprph.h"
 #include "pump_data.h"
+#include "tb_limits_screen.h"
 
 #define NVS_STORAGE_NAMESPACE "nvs"
 static const char *TAG = "DISP";
@@ -52,7 +53,7 @@ extern esp_err_t get_password_by_ssid(const char *ssid, char *password_out, size
 void btn_event_handler(TouchButtonType btn_code) {
 	switch (btn_code) {
 	case Touch_Calib_Save:
-		esp_err_t save_ret = SavePressCalib(PressCalib);
+		/*esp_err_t save_ret = SavePressCalib(PressCalib);
 		if (save_ret == ESP_OK) {
 			ESP_LOGD(TAG_CALIB, "PressCalib сохранен: %d\n", PressCalib);
 			lv_obj_set_style_text_color(ui_lblPressureCalib,
@@ -64,7 +65,7 @@ void btn_event_handler(TouchButtonType btn_code) {
 			lv_obj_set_style_text_color(ui_lblPressureCalib,
 										lv_color_hex(0x000000),
 										LV_PART_MAIN | LV_STATE_DEFAULT);
-		}
+		}*/
 		break;
 		case Touch_Motor:
 		case Touch_Elong:
@@ -324,7 +325,16 @@ void btnCalibElong01sec_pressed(lv_event_t * e)
 void btnCalibRetract1sec_pressed(lv_event_t * e)
 {
 	// Your code here
-	btn_event_handler(Touch_Retract);
+	//btn_event_handler(Touch_Retract); 
+	// Testinig new calibration screen
+	    tb_limits_screen_callbacks_t cb = {
+        .on_back         = NULL, //limits_on_back,
+        .on_param_saved  = NULL, //limits_on_param_saved,
+    };
+
+    tb_limits_screen_create(&cb);
+	
+	
 }
 
 void btnCalibRetract01sec_pressed(lv_event_t * e)

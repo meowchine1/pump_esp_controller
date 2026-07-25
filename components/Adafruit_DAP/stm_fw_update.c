@@ -405,18 +405,15 @@ uint8_t stm_fw_update(firmware_type_t target) {
             break;
         }
 
-        /* --- erase + program + verify --- */
-        int64_t t0 = esp_timer_get_time();
-        if (!stm_program_start(0, fw_size)) {
-            ESP_LOGE(TAG, "Erase failed");
-            stm_deselect(); dap_disconnect();
-            break;
-        }
-        ESP_LOGI(TAG, "Erased %u KB in %lld ms",
-                 (unsigned)(fw_size / 1024),
-                 (esp_timer_get_time() - t0) / 1000);
+        /* --- program + verify ---
+         * Стирание здесь НЕ делаем: чип уже приведён к 0xFF полным
+         * mass-erase'ом в stm_reset_to_factory (обязателен для
+         * будущего Level 1). stm_program_start был пустышкой-заглушкой
+         * из F4-ветки и только вводил в заблуждение логом "Erased". */
+        ESP_LOGI(TAG, "Skip erase: chip already mass-erased (%u KB image)",
+                 (unsigned)(fw_size / 1024));
 
-        t0 = esp_timer_get_time();
+        int64_t t0 = esp_timer_get_time();
         bool ok = stm_programFlash(0, fw_buf, fw_size, true);
         int64_t dur_ms = (esp_timer_get_time() - t0) / 1000;
 
